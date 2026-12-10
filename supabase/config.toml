@@ -435,3 +435,12 @@ verify_jwt = false
 # (the x-sync-secret header), so Supabase's login-token check is switched off.
 [functions.sync]
 verify_jwt = false
+
+# The guide's conversation. The function checks the student's login token itself and answers
+# as a stream, so Supabase's own login-token check is switched off.
+[functions.chat]
+verify_jwt = false
+
+# "Talk to a person". Checks the student's login token itself, like the chat function.
+[functions.talk-request]
+verify_jwt = false

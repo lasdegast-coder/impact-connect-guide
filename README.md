@@ -43,6 +43,27 @@ For `npm run dev`, copy `.env.example` to `.env.local` and fill in the test proj
 
 `web/src/` is a small React app without a router library: `App.tsx` decides which screen to show from the login state and the conversation's step. All text lives in `web/src/i18n.ts`, in Dutch and English; a test fails when a key is missing in one language. Students sign in with an email link or the code from that email (`web/src/screens/Login.tsx`); the Supabase settings for this are in [SETUP.md](SETUP.md#5-login-emails-phase-2).
 
+## The guide's conversation
+
+The website never talks to Claude directly. It calls two server functions, which check the student's login first:
+
+| Function | Where | What it does |
+|---|---|---|
+| `chat` | `supabase/functions/chat/` | Everything the guide does: start a conversation, answer a message, present the analysis, take a correction, confirm, choose. The guide's text arrives in the browser while it is being written. |
+| `talk-request` | `supabase/functions/talk-request/` | The "talk to a person" button. **Still a stub:** the address and field names of the team's conversation-request form are not known yet, so nothing is sent (`deliver.ts` says what is missing). |
+
+Where to look when you want to change something:
+
+- **How the guide talks:** `supabase/functions/chat/instructions.ts`. This is the only place the instructions live: one set of common rules, one block per route (island, land, on track), and the rules for reading a CV. A change here must pass the conversation test set before it goes live.
+- **The rules that are checked in code,** whatever Claude writes: `supabase/functions/_shared/analysis.ts`. A point whose quote is not word for word in one of the student's own messages is dropped; a point never holds an email address or phone number; a correction by the student keeps the original quote; the question round stops after 12 (island), 8 (land) or 2 (on track) answers. The database checks the quote rule a second time.
+- **Which Claude model, and what it costs:** `supabase/functions/_shared/claude.ts`. Every other file calls Claude through this one, so the model can be swapped in one place.
+- **Limits:** the top of `supabase/functions/chat/handler.ts` (60 messages and 5 new conversations per student per day, 80 messages per conversation, 4,000 characters per message).
+- **A CV or pasted experience** is cleaned of contact details, read once and thrown away (`supabase/functions/chat/experience.ts`). Only the points that pass the checks are saved.
+
+The conversation is sent to Claude exactly as it was saved, in the order it was written, and rows are only ever added. Anything the website wants the guide to know (the chosen route, a correction, the turn limit) goes in as a "website note" rather than by changing the instructions.
+
+Every message is saved with the Claude model that wrote it, its token use and its cost in dollars (`messages` table), so the cost per conversation can be added up.
+
 ## Tests
 
 Every pull request runs three sets of tests on GitHub (see the Actions tab), and they run once more after it is merged into `main`:
