@@ -43,6 +43,20 @@ For `npm run dev`, copy `.env.example` to `.env.local` and fill in the test proj
 
 `web/src/` is a small React app without a router library: `App.tsx` decides which screen to show from the login state and the conversation's step. All text lives in `web/src/i18n.ts`, in Dutch and English; a test fails when a key is missing in one language. Students sign in with an email link or the code from that email (`web/src/screens/Login.tsx`); the Supabase settings for this are in [SETUP.md](SETUP.md#5-login-emails-phase-2).
 
+The screens, one file each in `web/src/screens/`:
+
+| Step | Screen | File |
+|---|---|---|
+| 1 | Consent, the route (island, land, on track), optional experience or CV | `Start.tsx` |
+| 2 | The conversation, with the guide's answer appearing as it is written | `Chat.tsx` |
+| 3 and 4 | The analysis with the student's own words, and the check with one button per point | `AnalysisScreen.tsx` |
+| 5, 6 and 9 | The choice, a placeholder for the recommendations (phase 3), and "I still don't know" | `Choice.tsx` |
+| 9 | "Talk to a person": the button that is always in the top bar, and its form | `Talk.tsx` |
+
+Behind the screens: `guide.ts` (what a conversation and an analysis look like, plus small shared logic), `state.ts` (how the conversation on screen changes with every event), `useGuide.ts` (connects the two to the server), `api.ts` (calls to the server functions) and `data.ts` (what the website reads from the database, which is what lets a student come back later). A CV is read in the student's own browser (`pdf.ts`): the file never leaves their device, and the student sees and can edit the text before it is sent.
+
+**Trying the screens without the guide.** With `npm run dev` running, open http://localhost:5173/demo.html. It shows the real screens with a pretend student and a pretend guide that follows a short fixed script (`web/src/demo/`). Nothing is saved, nothing is sent and it costs nothing. Type `busy`, `limit` or `offline` as a message to see how the website handles a problem. The demo page is not part of the published website.
+
 ## The guide's conversation
 
 The website never talks to Claude directly. It calls two server functions, which check the student's login first:

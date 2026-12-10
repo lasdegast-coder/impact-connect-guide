@@ -1,0 +1,251 @@
+// What the website knows about a conversation with the guide, and the small pieces of logic the
+// screens share. Nothing in this file talks to the network (that is api.ts and data.ts), so
+// everything here can be tested directly.
+
+import type { Language, TextKey } from "./i18n";
+
+export type Route = "island" | "land" | "on_track";
+export const ROUTES: Route[] = ["island", "land", "on_track"];
+
+// The kinds of points in an analysis, in the order the analysis shows them. The same list lives
+// in supabase/functions/_shared/analysis.ts; a test checks that the two stay equal.
+export const CATEGORIES = [
+  "enjoy",
+  "energy",
+  "strengths",
+  "experience",
+  "sectors",
+  "opportunity_type",
+  "time",
+  "practical",
+  "avoid",
+  "archetype",
+  "doubt",
+] as const;
+export type Category = (typeof CATEGORIES)[number];
+
+// The same limits as the server functions (a test checks this). The server enforces them; the
+// website only uses them to warn before sending.
+export const MAX_MESSAGE_LENGTH = 4_000;
+export const MAX_EXPERIENCE_LENGTH = 20_000;
+export const MAX_CORRECTION_LENGTH = 500;
+export const MAX_TALK_MESSAGE_LENGTH = 2_000;
+export const LAST_STEP = 9;
+
+export type Point = {
+  id: string;
+  category: Category;
+  text: string; // the guide's sentence
+  quote: string; // the student's literal words
+  source: "message" | "cv";
+  message_id: string | null;
+  field: string | null;
+  corrected_text: string | null; // the student's own version, when they corrected the point
+  corrected_at: string | null;
+};
+
+export type Practical = {
+  hours_per_week?: number;
+  period?: string;
+  languages?: string[];
+  locations?: string[];
+  paid?: "paid_only" | "unpaid_ok";
+  study_level?: string;
+};
+
+export type Analysis = {
+  id: string;
+  conversation_id: string;
+  version: number;
+  route: Route;
+  points: Point[];
+  practical_constraints: Practical;
+  avoid: string[];
+  open_questions: string[];
+  written_by: "guide" | "student";
+  confirmed_at: string | null;
+  created_at: string;
+};
+
+export type Conversation = {
+  id: string;
+  route: Route;
+  language: Language;
+  step: number; // 2 to 9
+  presented_at: string | null;
+  created_at: string;
+  ended_at: string | null;
+};
+
+export type ChatMessage = { id: string; role: "student" | "guide"; text: string };
+
+export type Student = { id: string; email: string; language: Language; consent_given_at: string | null };
+
+// Reading the guide's answers -------------------------------------------------------------------------
+
+// What arrives while the guide is writing.
+export type Progress =
+  | { type: "text"; delta: string } // the next piece of the message
+  | { type: "reset" } // forget the text so far: the guide starts its message again
+  | { type: "conversation"; conversation: Conversation }; // a new conversation was opened
+
+// How a request to the guide ended. `analysis` is left out when the request didn't touch it.
+export type GuideResult =
+  | { ok: true; text?: string | null; conversation?: Conversation; analysis?: Analysis | null; experienceRead?: boolean | null }
+  | { ok: false; code: string; conversation?: Conversation };
+
+// The guide's answers arrive as lines of "data: {...}", separated by an empty line, and a line
+// can be cut in two by the network. This glues the pieces together and hands over whole events.
+export function eventReader(onEvent: (event: Record<string, unknown>) => void): (chunk: string) => void {
+  let rest = "";
+  return (chunk) => {
+    rest += chunk;
+    for (let end = rest.indexOf("\n\n"); end !== -1; end = rest.indexOf("\n\n")) {
+      const block = rest.slice(0, end);
+      rest = rest.slice(end + 2);
+      for (const line of block.split("\n")) {
+        if (!line.startsWith("data:")) continue;
+        try {
+          const event: unknown = JSON.parse(line.slice("data:".length));
+          if (typeof event === "object" && event !== null && typeof (event as { type?: unknown }).type === "string") {
+            onEvent(event as Record<string, unknown>);
+          }
+        } catch {
+          // A line that isn't JSON is skipped; the final event decides how the request ended.
+        }
+      }
+    }
+  };
+}
+
+// Reads an answer of a server function to its end. Answers come either as one piece of JSON or
+// as a stream of events; a stream that stops without a final event counts as a lost connection.
+export async function readGuideResponse(
+  response: Response,
+  onProgress: (progress: Progress) => void = () => {},
+): Promise<GuideResult> {
+  const kind = response.headers.get("Content-Type") ?? "";
+  if (!kind.startsWith("text/event-stream")) {
+    const body = (await response.json().catch(() => null)) as Record<string, unknown> | null;
+    if (body?.ok === true) {
+      return {
+        ok: true,
+        conversation: body.conversation as Conversation | undefined,
+        ...("analysis" in body ? { analysis: body.analysis as Analysis | null } : {}),
+      };
+    }
+    return { ok: false, code: typeof body?.code === "string" ? body.code : "failed" };
+  }
+
+  let result: GuideResult | undefined;
+  const push = eventReader((event) => {
+    if (event.type === "done") {
+      result = {
+        ok: true,
+        text: typeof event.text === "string" ? event.text : null,
+        conversation: event.conversation as Conversation | undefined,
+        analysis: (event.analysis ?? null) as Analysis | null,
+        experienceRead: typeof event.experience_read === "boolean" ? event.experience_read : null,
+      };
+    } else if (event.type === "error") {
+      result = {
+        ok: false,
+        code: typeof event.code === "string" ? event.code : "failed",
+        conversation: event.conversation as Conversation | undefined,
+      };
+    } else if (event.type === "text" && typeof event.delta === "string") {
+      onProgress({ type: "text", delta: event.delta });
+    } else if (event.type === "reset") {
+      onProgress({ type: "reset" });
+    } else if (event.type === "conversation" && event.conversation) {
+      onProgress({ type: "conversation", conversation: event.conversation as Conversation });
+    }
+  });
+
+  try {
+    const reader = response.body!.getReader();
+    const decoder = new TextDecoder();
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      push(decoder.decode(value, { stream: true }));
+    }
+    push(decoder.decode() + "\n\n");
+  } catch {
+    return result ?? { ok: false, code: "connection" };
+  }
+  return result ?? { ok: false, code: "connection" };
+}
+
+// Showing a message -----------------------------------------------------------------------------------
+
+// The guide can end a message with a few "- " lines: answers the student could give. The website
+// shows those as buttons. Returns the message without them, and the answers.
+export function splitSuggestions(text: string): { body: string; suggestions: string[] } {
+  const lines = text.trimEnd().split("\n");
+  const suggestions: string[] = [];
+  while (lines.length > 0) {
+    const last = lines[lines.length - 1].trim();
+    if (last === "" && suggestions.length === 0) {
+      lines.pop();
+      continue;
+    }
+    const match = /^[-•]\s+(.+)$/.exec(last);
+    if (!match) break;
+    suggestions.unshift(match[1].trim());
+    lines.pop();
+  }
+  const body = lines.join("\n").trimEnd();
+  // Only a real choice becomes buttons: at least two answers, a handful at most, and a question
+  // above them. Anything else is just a list in the message.
+  if (suggestions.length < 2 || suggestions.length > 6 || body === "") return { body: text.trim(), suggestions: [] };
+  return { body, suggestions };
+}
+
+// The analysis grouped by kind of point, in the fixed order, without empty groups.
+export function groupPoints(points: Point[]): { category: Category; points: Point[] }[] {
+  return CATEGORIES.map((category) => ({ category, points: points.filter((point) => point.category === category) }))
+    .filter((group) => group.points.length > 0);
+}
+
+export function correctedCount(analysis: Analysis | null): number {
+  return analysis ? analysis.points.filter((point) => point.corrected_text !== null).length : 0;
+}
+
+// Which screen belongs to a step -----------------------------------------------------------------------
+
+export type Screen = "chat" | "analysis" | "check" | "choice" | "recommendations" | "talk";
+
+export function screenForStep(step: number): Screen {
+  if (step <= 2) return "chat";
+  if (step === 3) return "analysis";
+  if (step === 4) return "check";
+  if (step === 5) return "choice";
+  if (step >= 9) return "talk";
+  return "recommendations"; // steps 6 to 8
+}
+
+// Friendly texts for what can go wrong -----------------------------------------------------------------
+
+const ERROR_TEXTS: Record<string, TextKey> = {
+  not_signed_in: "errorSignedOut",
+  too_long: "errorTooLong",
+  daily_limit: "errorDailyLimit",
+  conversation_limit: "errorConversationLimit",
+  ended: "errorEnded",
+  busy: "errorBusy",
+  connection: "errorConnection",
+  contact_details: "errorContactDetails",
+  nothing_to_share: "errorNothingToShare",
+  delivery_failed: "errorDeliveryFailed",
+};
+
+export function errorTextKey(code: string): TextKey {
+  return ERROR_TEXTS[code] ?? "errorFailed";
+}
+
+// After these, asking the guide once more can help. After the others it can't (a limit, a
+// message that is too long), so the website doesn't offer it.
+export function canRetry(code: string): boolean {
+  return code === "busy" || code === "connection" || code === "failed";
+}
