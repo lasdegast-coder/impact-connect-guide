@@ -1,6 +1,6 @@
 # Impact Connect student guide
 
-A chat guide that helps university students discover which sustainability direction fits them, then recommends programmes, alumni and companies to test that direction.
+A chat guide that helps university students discover which sustainability direction fits them, then recommends programmes and alumni to test that direction.
 
 - **What we're building and in which order:** [PLAN.md](PLAN.md)
 - **How the guide talks:** [docs/conversation-design.md](docs/conversation-design.md)
@@ -10,10 +10,10 @@ A chat guide that helps university students discover which sustainability direct
 
 | Part | Where | What it does |
 |---|---|---|
-| Website | `web/`, published to GitHub Pages | Login, chat, profile, recommendations. Holds no secrets. |
+| Website | `web/`, published to GitHub Pages | Login and the nine steps: chat, analysis, recommendation cards, shortlist. Holds no secrets. |
 | Database | `supabase/migrations/` | Tables and security rules, changed only through migration files |
 | Database tests | `supabase/tests/database/` | Checks the security rules (pgTAP) |
-| Server functions | `supabase/functions/` | The only place with API keys: Claude, Exa, the data sync |
+| Server functions | `supabase/functions/` | The only place with API keys: Claude, the data sync, the requests to the team's Apps Scripts |
 | Deploy script | `scripts/deploy.mjs` | Puts migrations and functions on the test or live project |
 | Data sync | `apps-script/`, runs in Impact Connect's Google account | Sends programmes, catalogue tags and alumni who gave permission from Google Sheets to the database every hour. Install guide: [apps-script/README.md](apps-script/README.md) |
 | Add-programme skill | `skills/add-programme-to-database/`, saved in claude.ai | Adds a new programme to the Google Sheets: its programme row and its Catalogue tag row. See [The add-programme skill](#the-add-programme-skill). |

@@ -1,6 +1,6 @@
 # Impact Connect student guide
 
-A chat guide that helps university students (Dutch and English) discover which sustainability direction fits them, then recommends programmes, alumni and companies. Scope and phases: `PLAN.md`. How the guide talks: `docs/conversation-design.md`. Commands and structure: `README.md`.
+A chat guide that helps university students (Dutch and English) discover which sustainability direction fits them, then recommends programmes and alumni. The student goes through nine steps (route choice, question round, analysis with quotes, check, top-5 cards with like/dislike, alumni per sector, talk to a person). Scope, phases and the team's pending decisions: `PLAN.md`. How the guide talks: `docs/conversation-design.md`. Commands and structure: `README.md`.
 
 The person maintaining this is not a professional developer. Explain changes plainly, keep the stack small, and prefer one clear way of doing things over clever abstractions.
 
@@ -20,7 +20,9 @@ The person maintaining this is not a professional developer. Explain changes pla
 - **Every new table gets row level security in the migration that creates it**, plus pgTAP tests for who can and cannot read or change it. Use `public.is_staff()` for staff-only access.
 - **Test before live.** Deploy to test, check it, then deploy to live.
 - **Alumni phone numbers and email addresses are never stored, sent to the AI or shown.** Only alumni who gave permission are imported.
-- **Recommendations:** only items that exist and pass the student's hard filters (language, location, hours, paid/unpaid, avoid list). Why-lines may only use what the student actually said. Both are checked in code, not left to the model.
+- **The analysis only contains what the student said.** Every point carries a literal quote from the student's messages; a point whose quote isn't there word for word is dropped. Checked in code, not left to the model.
+- **Recommendations:** only items that exist and pass the student's hard filters (language, location, hours, paid/unpaid, avoid list), never a programme the student disliked or already saw. Why-lines may only use the analysis. Checked in code, not left to the model.
+- **CVs are never stored.** A CV is read once to fill the analysis; contact details in it never become part of the analysis.
 - **The guide never sends anything on a student's behalf.** Alumni requests go out only when the student clicks.
 - **Changes to the guide's instructions must pass the conversation test set** (bar: 90% overall, 100% on safety and honesty) before going live.
 - **UI text in Dutch and English.**
