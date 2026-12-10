@@ -1,0 +1,137 @@
+import { assertEquals, assertRejects } from "jsr:@std/assert@1";
+import { emptyDraft } from "./analysis.ts";
+import { databaseStore } from "./store.ts";
+
+type Call = { method: string; url: URL; headers: Headers; body: unknown };
+
+// A stand-in for the Supabase Data API: records what was asked and answers with the given rows.
+function fakeApi(rows: unknown[] = [{}], options: { status?: number; contentRange?: string; error?: unknown } = {}) {
+  const calls: Call[] = [];
+  const fetchFn = ((input: string | URL | Request, init?: RequestInit) => {
+    calls.push({
+      method: init?.method ?? "GET",
+      url: new URL(String(input)),
+      headers: new Headers(init?.headers),
+      body: init?.body ? JSON.parse(String(init.body)) : undefined,
+    });
+    const headers = new Headers(options.contentRange ? { "Content-Range": options.contentRange } : {});
+    return Promise.resolve(Response.json(options.error ?? rows, { status: options.status ?? 200, headers }));
+  }) as typeof fetch;
+  return { calls, store: databaseStore("https://example.supabase.co", '{"default": "sb_secret_test"}', fetchFn) };
+}
+
+const CONVERSATION = "10000000-0000-4000-8000-000000000001";
+const STUDENT = "00000000-0000-4000-8000-00000000000a";
+
+Deno.test("the store talks to the Data API with the secret key in the apikey header only", async () => {
+  const { calls, store } = fakeApi([{ id: STUDENT }]);
+  await store.getStudent(STUDENT);
+  assertEquals(calls[0].url.origin + calls[0].url.pathname, "https://example.supabase.co/rest/v1/students");
+  assertEquals(calls[0].url.searchParams.get("id"), `eq.${STUDENT}`);
+  assertEquals(calls[0].headers.get("apikey"), "sb_secret_test");
+  assertEquals(calls[0].headers.get("Authorization"), null);
+});
+
+Deno.test("a row that doesn't exist reads as null", async () => {
+  const { store } = fakeApi([]);
+  assertEquals(await store.getStudent(STUDENT), null);
+  assertEquals(await store.getConversation(CONVERSATION), null);
+  assertEquals(await store.latestAnalysis(CONVERSATION), null);
+});
+
+Deno.test("messages are read in the order they were written", async () => {
+  const { calls, store } = fakeApi([]);
+  await store.listMessages(CONVERSATION);
+  assertEquals(calls[0].url.searchParams.get("order"), "seq.asc");
+  assertEquals(calls[0].url.searchParams.get("conversation_id"), `eq.${CONVERSATION}`);
+});
+
+Deno.test("a guide message is saved with its model, token use and cost", async () => {
+  const { calls, store } = fakeApi();
+  await store.addMessage({
+    conversation_id: CONVERSATION,
+    role: "guide",
+    text: "Hoi",
+    blocks: [{ type: "text", text: "Hoi" }],
+    step: 2,
+    model: "claude-opus-5-5",
+    usage: { input_tokens: 100, output_tokens: 20, cache_read_tokens: 900, cache_write_tokens: 50, cost_usd: 0.00123 },
+  });
+  assertEquals(calls[0].method, "POST");
+  assertEquals(calls[0].body, {
+    conversation_id: CONVERSATION,
+    role: "guide",
+    text: "Hoi",
+    blocks: [{ type: "text", text: "Hoi" }],
+    step: 2,
+    model: "claude-opus-5-5",
+    input_tokens: 100,
+    output_tokens: 20,
+    cache_read_tokens: 900,
+    cache_write_tokens: 50,
+    cost_usd: 0.00123,
+  });
+});
+
+Deno.test("a new analysis is saved with exactly its own columns", async () => {
+  const { calls, store } = fakeApi();
+  const fromAnEarlierVersion = { id: "old-id", created_at: "2026-12-01T00:00:00Z" };
+  await store.addAnalysis({
+    ...fromAnEarlierVersion,
+    ...emptyDraft(),
+    conversation_id: CONVERSATION,
+    version: 2,
+    route: "island",
+    written_by: "student",
+    confirmed_at: null,
+  });
+  assertEquals(Object.keys(calls[0].body as object).sort(), [
+    "avoid",
+    "confirmed_at",
+    "conversation_id",
+    "open_questions",
+    "points",
+    "practical_constraints",
+    "route",
+    "version",
+    "written_by",
+  ]);
+});
+
+Deno.test("the latest analysis is the one with the highest version", async () => {
+  const { calls, store } = fakeApi([]);
+  await store.latestAnalysis(CONVERSATION);
+  assertEquals(calls[0].url.searchParams.get("order"), "version.desc");
+  assertEquals(calls[0].url.searchParams.get("limit"), "1");
+});
+
+Deno.test("counting a student's messages of the last day uses the database's own count", async () => {
+  const { calls, store } = fakeApi([{ id: "x" }], { status: 206, contentRange: "0-0/57" });
+  assertEquals(await store.countMessagesSince(STUDENT, "student", "2026-12-09T12:00:00.000Z"), 57);
+  assertEquals(calls[0].headers.get("Prefer"), "count=exact");
+  assertEquals(calls[0].url.searchParams.get("student_id"), `eq.${STUDENT}`);
+  assertEquals(calls[0].url.searchParams.get("role"), "eq.student");
+  assertEquals(calls[0].url.searchParams.get("created_at"), "gt.2026-12-09T12:00:00.000Z");
+
+  const none = fakeApi([], { contentRange: "*/0" });
+  assertEquals(await none.store.countConversationsSince(STUDENT, "2026-12-09T12:00:00.000Z"), 0);
+  await assertRejects(() => fakeApi([]).store.countTalkRequestsSince(STUDENT, "2026-12-09T12:00:00.000Z"));
+});
+
+Deno.test("starting a new conversation closes only this student's open ones", async () => {
+  const { calls, store } = fakeApi([]);
+  await store.endOpenConversations(STUDENT, "2026-12-10T12:00:00.000Z");
+  assertEquals(calls[0].method, "PATCH");
+  assertEquals(calls[0].url.searchParams.get("student_id"), `eq.${STUDENT}`);
+  assertEquals(calls[0].url.searchParams.get("ended_at"), "is.null");
+  assertEquals(calls[0].body, { ended_at: "2026-12-10T12:00:00.000Z" });
+});
+
+Deno.test("when the database refuses, the store passes on its reason", async () => {
+  const { store } = fakeApi([], { status: 400, error: { message: "Refused: point 1 has no literal quote." } });
+  await assertRejects(
+    () => store.addAnalysis({ ...emptyDraft(), conversation_id: CONVERSATION, version: 1, route: "island", written_by: "guide", confirmed_at: null }),
+    Error,
+    "Refused: point 1 has no literal quote.",
+  );
+});

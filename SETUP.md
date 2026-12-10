@@ -74,6 +74,18 @@ The login itself needs no code changes when you switch senders.
 
 ---
 
+## 6. The "talk to a person" button (Phase 2)
+
+Not possible yet: it waits for the address of the team's conversation-request form (the Apps Script web app behind it) and the names of its fields. Until then the button saves the request in the database and, on the test project, tells you it was not sent.
+
+When the details are there:
+
+1. I fill in the field names in `supabase/functions/talk-request/deliver.ts`.
+2. You add a secret named `TALK_REQUEST_URL` with the form's address in **each** project: **Edge Functions → Secrets**. The address goes into Supabase only, not into the chat or the code.
+3. We send a test request from the test project and check that it arrives in the conversation-request sheet, with the analysis.
+
+---
+
 ## Later phases (not now)
 
 - **Phase 1:** an Apps Script in your Google account for the data sync. I'll write it; you paste it in.
