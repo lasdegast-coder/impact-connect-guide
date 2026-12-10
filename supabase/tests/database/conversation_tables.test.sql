@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(66);
+select plan(67);
 
 -- The tables and their security rules ------------------------------------------------------------
 select has_table('public', 'students', 'the students table exists');
@@ -58,6 +58,11 @@ select is(
   (select student_id from public.messages where id = '20000000-0000-0000-0000-000000000002'),
   '00000000-0000-0000-0000-00000000000a'::uuid,
   'a message gets its student from the conversation'
+);
+select ok(
+  (select seq from public.messages where id = '20000000-0000-0000-0000-000000000001')
+    < (select seq from public.messages where id = '20000000-0000-0000-0000-000000000002'),
+  'messages are numbered in the order they were written'
 );
 select throws_ok(
   $$ insert into public.messages (conversation_id, student_id, role, text, blocks, step)
