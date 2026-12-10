@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(65);
+select plan(66);
 
 -- The tables and their security rules ------------------------------------------------------------
 select has_table('public', 'students', 'the students table exists');
@@ -124,6 +124,18 @@ select throws_ok(
   'P0001', null,
   'a quote from the guide''s own message does not count'
 );
+insert into public.messages (id, conversation_id, role, text, blocks, step) values
+  ('20000000-0000-0000-0000-000000000003', '10000000-0000-0000-0000-000000000001', 'note',
+   'The student confirmed the analysis and loves policy work.', '"The student confirmed the analysis."', 4);
+select throws_ok(
+  $$ insert into public.analyses (conversation_id, version, route, written_by, points)
+     values ('10000000-0000-0000-0000-000000000001', 3, 'island', 'guide',
+       '[{"id": "p1", "category": "enjoy", "text": "Je houdt van beleidswerk.",
+          "quote": "loves policy work", "source": "message",
+          "message_id": "20000000-0000-0000-0000-000000000003"}]') $$,
+  'P0001', null,
+  'a quote from a note by the website does not count either'
+);
 select throws_ok(
   $$ insert into public.analyses (conversation_id, version, route, written_by, points)
      values ('10000000-0000-0000-0000-000000000001', 3, 'island', 'guide',
@@ -238,7 +250,7 @@ select results_eq(
   'a student sees only their own student row'
 );
 select is((select count(*) from public.conversations), 1::bigint, 'a student sees their own conversation');
-select is((select count(*) from public.messages), 2::bigint, 'a student sees their own messages');
+select is((select count(*) from public.messages), 3::bigint, 'a student sees their own messages');
 select is((select count(*) from public.analyses), 2::bigint, 'a student sees every version of their own analysis');
 select is((select count(*) from public.talk_requests), 1::bigint, 'a student sees their own talk requests');
 
@@ -299,7 +311,7 @@ set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-00000000000c", 
 
 select is((select count(*) from public.students), 3::bigint, 'staff see all students');
 select is((select count(*) from public.conversations), 1::bigint, 'staff see all conversations');
-select is((select count(*) from public.messages), 2::bigint, 'staff see all messages (transcripts)');
+select is((select count(*) from public.messages), 3::bigint, 'staff see all messages (transcripts)');
 select is((select count(*) from public.analyses), 2::bigint, 'staff see all analyses');
 select throws_ok(
   $$ update public.conversations set step = 9 $$,

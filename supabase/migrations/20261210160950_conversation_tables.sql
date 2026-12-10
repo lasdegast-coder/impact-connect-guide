@@ -81,6 +81,7 @@ create table public.conversations (
   language text not null check (language in ('nl', 'en')),
   step smallint not null default 2 check (step between 2 and 9),   -- the nine-step flow
   guide_turns integer not null default 0 check (guide_turns >= 0),  -- guide replies in step 2
+  presented_at timestamptz,                       -- when the analysis was first shown (step 3)
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   ended_at timestamptz
@@ -151,7 +152,10 @@ create table public.messages (
   id uuid primary key default gen_random_uuid(),
   conversation_id uuid not null references public.conversations (id) on delete cascade,
   student_id uuid not null references public.students (id) on delete cascade,
-  role text not null check (role in ('student', 'guide', 'tool_result')),
+  -- student: typed by the student. guide: written by Claude. tool_result: the answer to a tool
+  -- call. note: something the website tells the guide (the route chosen, "the student confirmed
+  -- the analysis"); never typed by the student, so it can never be quoted in the analysis.
+  role text not null check (role in ('student', 'guide', 'tool_result', 'note')),
   text text,                                      -- shown in the transcript; null for tool results
   blocks jsonb not null,                          -- the message as sent to or received from Claude
   step smallint not null check (step between 2 and 9),
@@ -333,6 +337,7 @@ create table public.talk_requests (
   conversation_id uuid references public.conversations (id) on delete set null,
   analysis_id uuid references public.analyses (id) on delete set null,   -- the version that was shared
   analysis_shared boolean not null default false,
+  message text check (char_length(message) <= 2000),   -- what the student wants to talk about (optional)
   created_at timestamptz not null default now(),
   delivered_at timestamptz,                       -- when the team's conversation-request flow accepted it
   error text,                                     -- why delivery failed, if it did
