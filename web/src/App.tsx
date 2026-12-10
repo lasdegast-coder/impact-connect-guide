@@ -1,18 +1,31 @@
 import { useEffect, useState } from "react";
 import { type Backend, realBackend } from "./backend";
-import { screenForStep } from "./guide";
+import { AccountMenu } from "./components/AccountMenu";
+import { BridgeMark } from "./components/BridgeMark";
+import { Icon } from "./components/Icon";
+import { InfoNote } from "./components/InfoNote";
+import { FILM_SCREEN } from "./components/RoutePanorama";
+import { StepBridge, stepCount, stepHelp, stepName } from "./components/Steps";
+import { applyTheme, pickTheme, type Theme } from "./components/theme";
+import { screenForStep, shownStep } from "./guide";
 import { fetchHealth, type Health } from "./health";
 import { type Language, pickLanguage, t } from "./i18n";
 import { AnalysisScreen } from "./screens/AnalysisScreen";
 import { Chat } from "./screens/Chat";
 import { Choice, Recommendations, StillUnsure } from "./screens/Choice";
+import { HowDialog } from "./screens/HowItWorks";
 import { Login } from "./screens/Login";
+import { Profile } from "./screens/Profile";
+import { SettingsDialog } from "./screens/Settings";
 import { Start } from "./screens/Start";
 import { TalkDialog } from "./screens/Talk";
 import { getConfig, getSupabase } from "./supabase";
 import { type Guide, useGuide } from "./useGuide";
 
 const LANGUAGE_KEY = "impact-connect-guide.language";
+const THEME_KEY = "impact-connect-guide.theme";
+// From this width the menu stands next to the screen. Narrower, it slides over it.
+const WIDE_SCREEN = "(min-width: 48rem)";
 
 type Connection =
   | { state: "loading" }
@@ -39,6 +52,16 @@ export function App({ demo }: { demo?: Demo }) {
   // While set, the start screen is shown instead of this conversation ("Start over").
   const [startingOverFrom, setStartingOverFrom] = useState<string | null>(null);
   const [talkOpen, setTalkOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [howOpen, setHowOpen] = useState(false);
+  // What the menu at the side shows: the guide (the steps of the conversation) or the profile.
+  const [view, setView] = useState<"guide" | "profile">("guide");
+  const [theme, setTheme] = useState<Theme>(() => pickTheme(readSaved(THEME_KEY)));
+  // The menu at the side. "auto" shows it on a wide screen and hides it on a phone, until the
+  // student opens or closes it themself.
+  const [menu, setMenu] = useState<"auto" | "open" | "closed">("auto");
+  const wide = useScreen(WIDE_SCREEN);
+  const filmScreen = useScreen(FILM_SCREEN);
 
   // The page's language attribute follows the chosen language (screen readers use it).
   useEffect(() => {
@@ -47,10 +70,15 @@ export function App({ demo }: { demo?: Demo }) {
     save(LANGUAGE_KEY, language);
   }, [language]);
 
+  useEffect(() => {
+    applyTheme(theme);
+    save(THEME_KEY, theme);
+  }, [theme]);
+
   // The team writes back in the language the student uses the website in.
   useEffect(() => {
     guide.setLanguage(language);
-    // Only when the language changes or the student has just agreed; `guide` is new on every render.
+    // Only when the language changes or the student has just agreed. `guide` is new on every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [language, student?.id, student?.consent_given_at]);
 
@@ -106,6 +134,16 @@ export function App({ demo }: { demo?: Demo }) {
     setInChat(false);
   }, [conversation?.id, conversation?.step]);
 
+  // On a phone the menu lies over the screen: moving to another step closes it.
+  useEffect(() => {
+    setMenu((current) => (current === "open" && !window.matchMedia(WIDE_SCREEN).matches ? "auto" : current));
+  }, [conversation?.id, conversation?.step]);
+
+  // Signed out: the next student on this computer starts at the guide, not at a profile.
+  useEffect(() => {
+    setView("guide");
+  }, [userId]);
+
   // A new conversation has arrived: "Start over" is done.
   useEffect(() => {
     setStartingOverFrom(null);
@@ -114,113 +152,264 @@ export function App({ demo }: { demo?: Demo }) {
   const otherLanguage: Language = language === "nl" ? "en" : "nl";
   const signedIn = auth.state === "signed-in" && status === "ready";
   const starting = !conversation || conversation.id === startingOverFrom || !student?.consent_given_at;
-  // On the step-9 screen the form is already on the page; the button then only scrolls to it.
+  // On the step-9 screen the form is already on the page. The button then only scrolls to it.
   const onTalkScreen = !starting && !inChat && screenForStep(conversation.step) === "talk";
+  // The step bridge and "Step 2 of 9" are shown on every screen of the conversation.
+  const step = signedIn ? shownStep(starting, conversation?.step) : null;
 
-  function startOver() {
-    if (!conversation || !window.confirm(t(language, "startOverConfirm"))) return;
+  // Returns whether the student went through with it.
+  function startOver(): boolean {
+    if (!conversation || !window.confirm(t(language, "startOverConfirm"))) return false;
     guide.clearError();
     setStartingOverFrom(conversation.id);
+    return true;
   }
 
+  // The question "Where are you now?" fills the whole screen on a wide screen, like the opening
+  // of a film (the styles are under "The film" in styles.css).
+  const film = filmScreen && signedIn && view === "guide" && starting && Boolean(student?.consent_given_at);
+  // The menu is a drawer that slides over the screen on a phone, and during the film.
+  const drawer = !wide || film;
+  const hasMenu = auth.state === "signed-in";
+  const menuShown = hasMenu && (menu === "open" || (menu === "auto" && !drawer));
+  // While the menu lies over the screen, Escape closes it.
+  useEffect(() => {
+    if (menu !== "open" || !drawer) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMenu("auto");
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [menu, drawer]);
+  const shellClass = ["shell", hasMenu ? (menuShown ? "menu-shown" : "menu-hidden") : "no-menu", hasMenu && drawer && "drawer", film && "film"]
+    .filter(Boolean)
+    .join(" ");
+  const connectionText =
+    connection.state === "loading"
+      ? t(language, "checkingConnection")
+      : connection.state === "connected"
+        ? t(language, "connectedTo", { environment: connection.health.environment })
+        : t(language, "notConnected", { message: connection.message });
+  const openTalk = () => (onTalkScreen && view === "guide" ? window.scrollTo({ top: 0, behavior: "smooth" }) : setTalkOpen(true));
+  const signOut = () => (demo ? window.location.reload() : getSupabase().auth.signOut());
+  // A choice in the menu shows that screen. A menu that lies over the screen then gets out of the way.
+  const show = (next: "guide" | "profile") => {
+    setView(next);
+    if (drawer) setMenu("auto");
+  };
+  const profile = signedIn && view === "profile";
+  // A window opened from the menu: a menu that lies over the screen gets out of the way first.
+  const fromMenu = (open: () => void) => () => {
+    if (drawer) setMenu("auto");
+    open();
+  };
+
   return (
-    <>
+    <div className={shellClass}>
       <a className="skip-link" href="#content">
         {t(language, "skipToContent")}
       </a>
+
       <header className="top-bar">
-        <span className="brand">{t(language, "appName")}</span>
+        {hasMenu && (
+          <button
+            type="button"
+            className="icon-button menu-button"
+            aria-label={t(language, menuShown ? "menuClose" : "menuOpen")}
+            aria-expanded={menuShown}
+            aria-controls="menu"
+            onClick={() => setMenu(menuShown ? (drawer ? "auto" : "closed") : "open")}
+          >
+            <Icon name="menu" />
+          </button>
+        )}
+        <span className="brand">
+          <span className="lockup">
+            Impact <BridgeMark /> Connect
+          </span>{" "}
+          <span className="brand-kind">{t(language, "appKind")}</span>
+        </span>
         <span className="top-actions">
           {signedIn && (
-            <button
-              type="button"
-              className="secondary small-button"
-              onClick={() => (onTalkScreen ? window.scrollTo({ top: 0, behavior: "smooth" }) : setTalkOpen(true))}
-            >
+            <button type="button" className="secondary small-button" onClick={openTalk}>
               {t(language, "talkButton")}
             </button>
           )}
           <button
             type="button"
-            className="link"
+            className="link language-switch"
             lang={otherLanguage}
             aria-label={t(language, "languageSwitchLabel")}
             onClick={() => setLanguage(otherLanguage)}
           >
-            {t(language, "languageSwitch")}
+            <span className="long">{t(language, "languageSwitch")}</span>
+            <span className="short">{t(language, "languageSwitchShort")}</span>
           </button>
         </span>
       </header>
+      {step !== null && <StepBridge step={step} />}
 
-      <main id="content" className="page">
-        {(auth.state === "loading" || (auth.state === "signed-in" && status === "loading")) && (
-          <p className="muted" role="status">
-            {t(language, "loading")}
-          </p>
+      <div className="body">
+        {/* The menu at the side: the guide with its steps, the profile, and the settings at the
+            bottom. On a phone it slides over the screen when the student opens it. */}
+        {hasMenu && (
+          <>
+            <aside id="menu" className="sidebar">
+              <div className="sidebar-top">
+                <span>{t(language, "navLabel")}</span>
+                <button type="button" className="icon-button" aria-label={t(language, "menuClose")} onClick={() => setMenu("auto")}>
+                  <Icon name="close" />
+                </button>
+              </div>
+              <nav className="side-nav" aria-label={t(language, "navLabel")}>
+                <button type="button" className="nav-item" aria-current={!profile ? "page" : undefined} onClick={() => show("guide")}>
+                  <Icon name="compass" />
+                  {t(language, "navGuide")}
+                </button>
+                {signedIn && (
+                  <button type="button" className="nav-item" aria-current={profile ? "page" : undefined} onClick={() => show("profile")}>
+                    <Icon name="user" />
+                    {t(language, "navProfile")}
+                  </button>
+                )}
+              </nav>
+              <AccountMenu
+                language={language}
+                email={auth.email}
+                onLanguage={setLanguage}
+                onTalk={signedIn ? fromMenu(openTalk) : undefined}
+                onHow={fromMenu(() => setHowOpen(true))}
+                onSettings={fromMenu(() => setSettingsOpen(true))}
+                onSignOut={signOut}
+              />
+            </aside>
+            <div className="sidebar-backdrop" onClick={() => setMenu("auto")} />
+          </>
         )}
-        {auth.state === "signed-out" && <Login language={language} />}
-        {auth.state === "signed-in" && status === "unavailable" && (
-          <section className="card">
-            <h2>{t(language, "unavailableTitle")}</h2>
-            <p>{t(language, "unavailableText")}</p>
-            <button type="button" className="secondary" onClick={() => window.location.reload()}>
-              {t(language, "tryAgain")}
-            </button>
-          </section>
-        )}
-        {signedIn && starting && (
-          <Start
+
+        <div className="main">
+          <main id="content" className="page">
+            {/* The name of the screen, with a small "i" that says what happens in this step. */}
+            {profile && (
+              <div className="page-head">
+                <h1 className="page-title">{t(language, "navProfile")}</h1>
+                <InfoNote label={t(language, "profileInfoLabel")} text={t(language, "profileInfo")} />
+              </div>
+            )}
+            {!profile && step !== null && (
+              <div className="page-head">
+                <h1 className="page-title">{t(language, stepName(step))}</h1>
+                <InfoNote key={step} label={t(language, "stepInfoLabel")} text={t(language, stepHelp(step))} />
+                <span className="step-count">{stepCount(language, step)}</span>
+              </div>
+            )}
+            {connection.state === "error" && (
+              <p className="notice notice-error" role="alert">
+                {connectionText}
+              </p>
+            )}
+            {(auth.state === "loading" || (auth.state === "signed-in" && status === "loading")) && (
+              <p className="muted" role="status">
+                {t(language, "loading")}
+              </p>
+            )}
+            {auth.state === "signed-out" && <Login language={language} />}
+            {auth.state === "signed-in" && status === "unavailable" && (
+              <section className="card">
+                <h2>{t(language, "unavailableTitle")}</h2>
+                <p>{t(language, "unavailableText")}</p>
+                <button type="button" className="secondary" onClick={() => window.location.reload()}>
+                  {t(language, "tryAgain")}
+                </button>
+              </section>
+            )}
+            {profile && <Profile language={language} guide={guide} email={auth.email} onBack={() => show("guide")} />}
+            {signedIn && !profile && starting && (
+              <Start
+                language={language}
+                guide={guide}
+                onCancel={
+                  conversation && startingOverFrom
+                    ? () => {
+                        guide.clearError();
+                        setStartingOverFrom(null);
+                      }
+                    : undefined
+                }
+              />
+            )}
+            {signedIn && !profile && !starting && (
+              <CurrentScreen
+                language={language}
+                guide={guide}
+                inChat={inChat}
+                setInChat={setInChat}
+                onTalk={() => setTalkOpen(true)}
+              />
+            )}
+            {!hasMenu && connection.state !== "error" && (
+              <p className="connection-note" role="status">
+                {connectionText}
+              </p>
+            )}
+          </main>
+        </div>
+      </div>
+
+      {signedIn && <TalkDialog open={talkOpen} onClose={() => setTalkOpen(false)} language={language} guide={guide} />}
+      {hasMenu && (
+        <>
+          <HowDialog
+            open={howOpen}
+            onClose={() => setHowOpen(false)}
             language={language}
-            guide={guide}
-            onCancel={
-              conversation && startingOverFrom
+            onTalk={
+              signedIn
                 ? () => {
-                    guide.clearError();
-                    setStartingOverFrom(null);
+                    setHowOpen(false);
+                    setTalkOpen(true);
                   }
                 : undefined
             }
           />
-        )}
-        {signedIn && !starting && (
-          <CurrentScreen
+          <SettingsDialog
+            open={settingsOpen}
+            onClose={() => setSettingsOpen(false)}
             language={language}
-            guide={guide}
-            inChat={inChat}
-            setInChat={setInChat}
-            onTalk={() => setTalkOpen(true)}
+            onLanguage={setLanguage}
+            theme={theme}
+            onTheme={setTheme}
+            email={auth.email}
+            note={connectionText}
+            onStartOver={
+              signedIn && !starting && !guide.state.busy
+                ? () => {
+                    if (!startOver()) return;
+                    setSettingsOpen(false);
+                    setView("guide");
+                  }
+                : undefined
+            }
+            onSignOut={signOut}
           />
-        )}
-      </main>
-
-      {signedIn && <TalkDialog open={talkOpen} onClose={() => setTalkOpen(false)} language={language} guide={guide} />}
-
-      <footer className="status">
-        {auth.state === "signed-in" && (
-          <p>
-            {t(language, "signedInAs", { email: auth.email })}
-            {" · "}
-            <button type="button" className="link" onClick={() => (demo ? window.location.reload() : getSupabase().auth.signOut())}>
-              {t(language, "signOut")}
-            </button>
-            {signedIn && !starting && (
-              <>
-                {" · "}
-                <button type="button" className="link" disabled={guide.state.busy} onClick={startOver}>
-                  {t(language, "startOver")}
-                </button>
-              </>
-            )}
-          </p>
-        )}
-        <p role="status">
-          {connection.state === "loading" && t(language, "checkingConnection")}
-          {connection.state === "connected" && t(language, "connectedTo", { environment: connection.health.environment })}
-          {connection.state === "error" && t(language, "notConnected", { message: connection.message })}
-        </p>
-      </footer>
-    </>
+        </>
+      )}
+    </div>
   );
+}
+
+// Whether the screen fits a description such as WIDE_SCREEN, kept up to date while the window
+// changes size.
+function useScreen(description: string): boolean {
+  const [fits, setFits] = useState(() => window.matchMedia(description).matches);
+  useEffect(() => {
+    const query = window.matchMedia(description);
+    const onChange = () => setFits(query.matches);
+    onChange();
+    query.addEventListener("change", onChange);
+    return () => query.removeEventListener("change", onChange);
+  }, [description]);
+  return fits;
 }
 
 // The screen that belongs to the step the conversation is in.

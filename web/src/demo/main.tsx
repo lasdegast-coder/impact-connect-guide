@@ -5,7 +5,7 @@ import "../styles.css";
 import { fakeBackend } from "./fakeBackend";
 
 // The demo page: the real screens, a pretend student and a pretend guide. Nothing is saved and
-// nothing is sent anywhere; reloading the page starts from the beginning.
+// nothing is sent anywhere. Reloading the page starts from the beginning.
 const backend = fakeBackend();
 
 createRoot(document.getElementById("root")!).render(

@@ -20,6 +20,7 @@ import {
   type Progress,
   readGuideResponse,
   screenForStep,
+  shownStep,
   splitSuggestions,
 } from "./guide";
 import { TEXTS } from "./i18n";
@@ -163,6 +164,17 @@ describe("the analysis", () => {
   });
 });
 
+describe("shownStep", () => {
+  it("is step 1 until the conversation has started, whatever the old conversation says", () => {
+    expect(shownStep(true, undefined)).toBe(1);
+    expect(shownStep(true, 5)).toBe(1);
+  });
+
+  it("follows the conversation, with one number for the screens that share a step", () => {
+    expect([undefined, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((step) => shownStep(false, step))).toEqual([2, 2, 3, 4, 5, 6, 6, 6, 9, 9]);
+  });
+});
+
 describe("screenForStep", () => {
   it("gives every step of the conversation its screen", () => {
     expect([2, 3, 4, 5, 6, 7, 8, 9].map(screenForStep)).toEqual([
@@ -214,7 +226,7 @@ describe("the website and the server functions", () => {
       for (const match of source.matchAll(/(?:refuse\([0-9]+, |code: )"([a-z_]+)"/g)) codes.add(match[1]);
     }
     expect(codes.size).toBeGreaterThan(8);
-    // Codes that mean "our side is broken" share the general text; every other code has its own,
+    // Codes that mean "our side is broken" share the general text. Every other code has its own,
     // or can't be caused by the website's own screens.
     const general = ["failed", "not_configured", "invalid_request", "no_consent", "not_found", "not_presented", "not_confirmed"];
     for (const code of codes) {

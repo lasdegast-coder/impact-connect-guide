@@ -19,21 +19,21 @@ const now = () => new Date().toISOString();
 const SCRIPT: Record<Language, { welcome: string; second: string; present: string; thanks: string; again: string }> = {
   nl: {
     welcome:
-      "Welkom! Ik stel je een paar vragen en schrijf daarna in jouw woorden op wat ik heb begrepen; dat kun je controleren en aanpassen.\n\nWelk moment in je studie of bijbaan gaf je het laatst energie?\n\n- Een project waarbij ik buiten of in het veld bezig was.\n- Een moment waarop ik iets uitlegde aan anderen.\n- Ik weet het eigenlijk niet zo goed.",
+      "Welkom! Ik stel je een paar vragen en schrijf daarna in jouw woorden op wat ik heb begrepen. Dat kun je controleren en aanpassen.\n\nWelk moment in je studie of bijbaan gaf je het laatst energie?\n\n- Een project waarbij ik buiten of in het veld bezig was.\n- Een moment waarop ik iets uitlegde aan anderen.\n- Ik weet het eigenlijk niet zo goed.",
     second:
       "Dat is een duidelijk beeld: je noemt het zelf al concreet.\n\nNog even praktisch: hoeveel uur per week heb je naast je studie, en moet het betaald zijn?",
     present:
-      "Dit is wat ik van je heb begrepen. Je vertelde over een moment dat je energie gaf, en je gaf aan hoeveel tijd je hebt. Een keuze voor een sector heb ik niet opgeschreven; dat zou verder gaan dan wat je nu weet.\n\nHieronder staan de punten, elk naast jouw eigen woorden. Op het volgende scherm kun je alles aanpassen.",
+      "Dit is wat ik van je heb begrepen. Je vertelde over een moment dat je energie gaf, en je gaf aan hoeveel tijd je hebt. Een keuze voor een sector heb ik niet opgeschreven. Dat zou verder gaan dan wat je nu weet.\n\nHieronder staan de punten, elk naast jouw eigen woorden. Op het volgende scherm kun je alles aanpassen.",
     thanks: "Dank je, dat is helder. Ik heb het aangepast zoals jij het zegt.",
     again: "Goed dat je het aanvult. Ik heb het erbij gezet.",
   },
   en: {
     welcome:
-      "Welcome! I'll ask you a few questions and then write down, in your words, what I understood; you can check and change that.\n\nWhich moment in your studies or side job last gave you energy?\n\n- A project where I was outside or in the field.\n- A moment when I explained something to others.\n- I honestly don't really know.",
+      "Welcome! I'll ask you a few questions and then write down, in your words, what I understood. You can check and change that.\n\nWhich moment in your studies or side job last gave you energy?\n\n- A project where I was outside or in the field.\n- A moment when I explained something to others.\n- I honestly don't really know.",
     second:
       "That's a clear picture: you already put it concretely yourself.\n\nOne practical thing: how many hours a week do you have next to your studies, and does it have to be paid?",
     present:
-      "This is what I understood. You told me about a moment that gave you energy, and how much time you have. I haven't written down a choice of sector; that would go further than what you know now.\n\nThe points are below, each next to your own words. On the next screen you can change anything.",
+      "This is what I understood. You told me about a moment that gave you energy, and how much time you have. I haven't written down a choice of sector. That would go further than what you know now.\n\nThe points are below, each next to your own words. On the next screen you can change anything.",
     thanks: "Thank you, that's clear. I've changed it to the way you put it.",
     again: "Good that you add that. I've put it in.",
   },

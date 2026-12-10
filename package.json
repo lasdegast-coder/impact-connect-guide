@@ -17,6 +17,8 @@
     "db:new": "supabase migration new"
   },
   "dependencies": {
+    "@fontsource-variable/familjen-grotesk": "^5.3.1",
+    "@fontsource-variable/fraunces": "^5.3.1",
     "@supabase/supabase-js": "^2.120.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

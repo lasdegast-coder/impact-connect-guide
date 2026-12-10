@@ -19,6 +19,8 @@
     "packageJson": {
       "dependencies": [
         "npm:@anthropic-ai/sdk@1.18.0",
+        "npm:@fontsource-variable/familjen-grotesk@^5.3.1",
+        "npm:@fontsource-variable/fraunces@^5.3.1",
         "npm:@supabase/supabase-js@^2.120.0",
         "npm:@types/react-dom@^19.3.0",
         "npm:@types/react@^19.3.0",

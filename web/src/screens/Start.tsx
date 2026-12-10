@@ -1,16 +1,20 @@
 import { type ChangeEvent, type FormEvent, useId, useState } from "react";
+import { BridgeMark } from "../components/BridgeMark";
 import { ErrorNotice } from "../components/Notice";
-import { Steps } from "../components/Steps";
+import { RoutePanorama } from "../components/RoutePanorama";
 import { useFocusOnMount } from "../components/focus";
 import { MAX_EXPERIENCE_LENGTH, type Route, ROUTES } from "../guide";
 import { type Language, t, type TextKey } from "../i18n";
 import { pdfProblem, readPdfText } from "../pdf";
 import type { Guide } from "../useGuide";
 
-const ROUTE_TEXTS: Record<Route, { name: TextKey; text: TextKey }> = {
-  island: { name: "routeIslandName", text: "routeIslandText" },
-  land: { name: "routeLandName", text: "routeLandText" },
-  on_track: { name: "routeOnTrackName", text: "routeOnTrackText" },
+// Per choice: its name, where the student stands (in their words), and what we do from there.
+// Per starting point: its name, what it means, what Impact Connect does for a student who
+// starts there, and what the start button says once it is chosen.
+const ROUTE_TEXTS: Record<Route, { name: TextKey; text: TextKey; help: TextKey; start: TextKey }> = {
+  island: { name: "routeIslandName", text: "routeIslandText", help: "routeIslandHelp", start: "startFromIsland" },
+  land: { name: "routeLandName", text: "routeLandText", help: "routeLandHelp", start: "startFromLand" },
+  on_track: { name: "routeOnTrackName", text: "routeOnTrackText", help: "routeOnTrackHelp", start: "startFromOnTrack" },
 };
 
 // Step 1: what is going to happen, the consent, the route, and (optionally) the student's
@@ -19,7 +23,6 @@ export function Start({ language, guide, onCancel }: { language: Language; guide
   const agreed = Boolean(guide.state.student?.consent_given_at);
   return (
     <>
-      <Steps language={language} step={1} />
       {agreed ? <RouteChoice language={language} guide={guide} onCancel={onCancel} /> : <Consent language={language} guide={guide} />}
     </>
   );
@@ -45,7 +48,7 @@ function Consent({ language, guide }: { language: Language; guide: Guide }) {
 
   return (
     <section className="card">
-      <h2 ref={heading} tabIndex={-1}>
+      <h2 ref={heading} tabIndex={-1} className="welcome-title">
         {t(language, "startTitle")}
       </h2>
       <p>{t(language, "startIntro")}</p>
@@ -84,6 +87,11 @@ function RouteChoice({ language, guide, onCancel }: { language: Language; guide:
   const [route, setRoute] = useState<Route | null>(null);
   const [experience, setExperience] = useState("");
   const [problem, setProblem] = useState<TextKey | null>(null);
+  // Picking a starting point, from the picture or from the words under it.
+  const choose = (option: Route) => {
+    setRoute(option);
+    setProblem(null);
+  };
   const [pdf, setPdf] = useState<{ state: "idle" | "reading" } | { state: "problem"; key: TextKey }>({ state: "idle" });
   const heading = useFocusOnMount<HTMLHeadingElement>();
   const experienceId = useId();
@@ -127,80 +135,101 @@ function RouteChoice({ language, guide, onCancel }: { language: Language; guide:
   }
 
   return (
-    <form className="card" onSubmit={submit} noValidate>
+    <form className="route-screen" onSubmit={submit} noValidate>
       <fieldset className="routes">
         <legend>
           <h2 ref={heading} tabIndex={-1}>
-            {t(language, "routeTitle")}
+            {t(language, "routeTitle")} <span className="muted">{t(language, "routeTitleHint")}</span>
           </h2>
         </legend>
-        {ROUTES.map((option) => (
-          <label key={option} className={route === option ? "route selected" : "route"}>
-            <input
-              type="radio"
-              name="route"
-              value={option}
-              checked={route === option}
-              onChange={() => {
-                setRoute(option);
-                setProblem(null);
-              }}
-            />
-            <span>
-              <strong>{t(language, ROUTE_TEXTS[option].name)}</strong>
-              <span>{t(language, ROUTE_TEXTS[option].text)}</span>
-            </span>
-          </label>
-        ))}
+        {/* One landscape with the three places in it, and under it the three choices in words.
+            Each choice is a radio button, so the keyboard and screen readers treat it as one
+            choice out of three. A click on a place in the picture picks the same choice. */}
+        <div className="route-choice">
+          <RoutePanorama
+            chosen={route}
+            names={{
+              island: t(language, ROUTE_TEXTS.island.name),
+              land: t(language, ROUTE_TEXTS.land.name),
+              on_track: t(language, ROUTE_TEXTS.on_track.name),
+            }}
+            onChoose={choose}
+          />
+          <div className="route-cards">
+            {ROUTES.map((option) => (
+              <label key={option} className={route === option ? "route selected" : "route"}>
+                <input type="radio" className="visually-hidden" name="route" value={option} checked={route === option} onChange={() => choose(option)} />
+                <span className="route-text">
+                  <strong>{t(language, ROUTE_TEXTS[option].name)}</strong>
+                  <span>{t(language, ROUTE_TEXTS[option].text)}</span>
+                  <span className="route-help">
+                    <BridgeMark />
+                    {t(language, ROUTE_TEXTS[option].help)}
+                  </span>
+                </span>
+                <span className="route-mark" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" focusable="false">
+                    <path d="M5 12.5l4.5 4.5L19 7.5" />
+                  </svg>
+                </span>
+              </label>
+            ))}
+          </div>
+        </div>
       </fieldset>
-      {problem && (
-        <p className="error" role="alert">
-          {t(language, problem)}
-        </p>
-      )}
 
-      <details className="experience">
-        <summary>{t(language, "experienceTitle")}</summary>
-        <p id={helpId}>{t(language, "experienceIntro")}</p>
-        <label htmlFor={experienceId}>{t(language, "experienceLabel")}</label>
-        <textarea
-          id={experienceId}
-          rows={6}
-          value={experience}
-          aria-describedby={helpId}
-          aria-invalid={tooLong}
-          onChange={(event) => setExperience(event.target.value)}
-        />
-        {experience.trim() !== "" && !tooLong && <p className="muted small">{t(language, "experienceSeen")}</p>}
-        {tooLong && (
+      <div className="route-rest">
+        <details className="experience">
+          <summary>{t(language, "experienceTitle")}</summary>
+          <p id={helpId}>{t(language, "experienceIntro")}</p>
+          <label htmlFor={experienceId}>{t(language, "experienceLabel")}</label>
+          <textarea
+            id={experienceId}
+            rows={6}
+            value={experience}
+            aria-describedby={helpId}
+            aria-invalid={tooLong}
+            onChange={(event) => setExperience(event.target.value)}
+          />
+          {experience.trim() !== "" && !tooLong && <p className="muted small">{t(language, "experienceSeen")}</p>}
+          {tooLong && (
+            <p className="error" role="alert">
+              {t(language, "experienceTooLong", {
+                count: String(experience.trim().length),
+                max: String(MAX_EXPERIENCE_LENGTH),
+              })}
+            </p>
+          )}
+          <label className="file">
+            <span>{pdf.state === "reading" ? t(language, "experiencePdfReading") : t(language, "experiencePdf")}</span>
+            <input type="file" accept="application/pdf,.pdf" disabled={pdf.state === "reading"} onChange={choosePdf} />
+          </label>
+          {pdf.state === "problem" && (
+            <p className="error" role="alert">
+              {t(language, pdf.key)}
+            </p>
+          )}
+        </details>
+      </div>
+
+      {/* Anything that went wrong is shown right above the start button. */}
+      <div className="route-start">
+        {problem && (
           <p className="error" role="alert">
-            {t(language, "experienceTooLong", {
-              count: String(experience.trim().length),
-              max: String(MAX_EXPERIENCE_LENGTH),
-            })}
+            {t(language, problem)}
           </p>
         )}
-        <label className="file">
-          <span>{pdf.state === "reading" ? t(language, "experiencePdfReading") : t(language, "experiencePdf")}</span>
-          <input type="file" accept="application/pdf,.pdf" disabled={pdf.state === "reading"} onChange={choosePdf} />
-        </label>
-        {pdf.state === "problem" && (
-          <p className="error" role="alert">
-            {t(language, pdf.key)}
-          </p>
-        )}
-      </details>
-
-      <ErrorNotice language={language} code={guide.state.error} />
-      <div className="actions">
-        <button type="submit" className="primary" disabled={busy || tooLong || pdf.state === "reading"}>
-          {busy ? t(language, "startStarting") : t(language, "startButton")}
-        </button>
-        {onCancel && (
-          <button type="button" className="link" onClick={onCancel} disabled={busy}>
-            {t(language, "cancel")}
+        <ErrorNotice language={language} code={guide.state.error} />
+        <div className="actions">
+          <button type="submit" className="primary" disabled={busy || tooLong || pdf.state === "reading"}>
+            {busy ? t(language, "startStarting") : t(language, route ? ROUTE_TEXTS[route].start : "startButton")}
           </button>
-        )}
+          {onCancel && (
+            <button type="button" className="link" onClick={onCancel} disabled={busy}>
+              {t(language, "cancel")}
+            </button>
+          )}
+        </div>
       </div>
     </form>
   );

@@ -28,7 +28,7 @@ export type Guide = {
 
 export function useGuide(userId: string | null, backend: Backend): Guide {
   const [state, dispatch] = useReducer(reduce, initialState);
-  // The actions below run over several moments; this always holds the newest state for them.
+  // The actions below run over several moments. This always holds the newest state for them.
   const latest = useRef(state);
   latest.current = state;
 
@@ -118,7 +118,7 @@ export function useGuide(userId: string | null, backend: Backend): Guide {
     async confirm() {
       if (!conversationId()) return;
       const result = await ask({ action: "confirm", conversation_id: conversationId() }, { writing: false });
-      // The analysis is confirmed even when the guide's short thank-you failed; that message is
+      // The analysis is confirmed even when the guide's short thank-you failed. That message is
       // not worth stopping the student for.
       if (!result.ok && result.conversation && result.conversation.step >= 5) dispatch({ type: "errorCleared" });
       if (result.ok) dispatch({ type: "reaction", text: result.text ?? null });
