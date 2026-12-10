@@ -18,6 +18,8 @@
   "workspace": {
     "packageJson": {
       "dependencies": [
+        "npm:@anthropic-ai/sdk@1.18.0",
+        "npm:@supabase/supabase-js@^2.120.0",
         "npm:@types/react-dom@^19.3.0",
         "npm:@types/react@^19.3.0",
         "npm:@vitejs/plugin-react@^6.2.1",
