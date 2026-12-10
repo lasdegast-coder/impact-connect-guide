@@ -1,0 +1,160 @@
+// Connects the screens to the guide: keeps the conversation's state (state.ts), reads what the
+// database holds when the page opens (data.ts) and sends the student's actions to the chat
+// function (api.ts).
+
+import { useCallback, useEffect, useReducer, useRef } from "react";
+import type { TalkResult } from "./api";
+import type { Backend } from "./backend";
+import type { GuideResult, Route } from "./guide";
+import type { Language } from "./i18n";
+import { type GuideState, initialState, reduce, waitsForGuide } from "./state";
+
+export type Guide = {
+  state: GuideState;
+  agree(language: Language): Promise<void>;
+  start(route: Route, language: Language, experienceText: string): Promise<GuideResult>;
+  send(text: string): Promise<void>;
+  retry(): Promise<void>;
+  open(screen: "analysis" | "check"): Promise<void>;
+  correct(pointId: string, text: string): Promise<GuideResult>;
+  confirm(): Promise<void>;
+  choose(choice: "recommendations" | "unsure"): Promise<void>;
+  // "I want a conversation with a person": only ever called from the button the student clicks.
+  talk(request: { shareAnalysis: boolean; message: string }): Promise<TalkResult>;
+  setLanguage(language: Language): void;
+  clearError(): void;
+  takeDraft(): void;
+};
+
+export function useGuide(userId: string | null, backend: Backend): Guide {
+  const [state, dispatch] = useReducer(reduce, initialState);
+  // The actions below run over several moments; this always holds the newest state for them.
+  const latest = useRef(state);
+  latest.current = state;
+
+  const load = useCallback(async (id: string, resumed: boolean) => {
+    try {
+      const loaded = await backend.load(id);
+      dispatch({ type: "loaded", ...loaded, resumed: resumed && loaded.conversation !== null });
+      return loaded;
+    } catch {
+      dispatch({ type: "unavailable" });
+      return null;
+    }
+  }, [backend]);
+
+  useEffect(() => {
+    if (!userId) {
+      dispatch({ type: "signedOut" });
+      return;
+    }
+    void load(userId, true);
+  }, [userId, load]);
+
+  // One request to the guide at a time.
+  const ask = useCallback(
+    async (body: Record<string, unknown>, options: { studentText?: string; writing: boolean }): Promise<GuideResult> => {
+      if (latest.current.busy) return { ok: false, code: "busy" };
+      dispatch({ type: "asking", ...options });
+      const result = await backend.ask(body, (progress) => dispatch({ type: "progress", progress }));
+      dispatch({ type: "answered", result });
+      return result;
+    },
+    [backend],
+  );
+
+  const conversationId = () => latest.current.conversation?.id;
+
+  return {
+    state,
+
+    async agree(language) {
+      if (!userId) return;
+      try {
+        dispatch({ type: "consented", at: await backend.saveConsent(userId, language) });
+      } catch {
+        dispatch({ type: "failed", code: "failed" });
+      }
+    },
+
+    start(route, language, experienceText) {
+      const experience = experienceText.trim();
+      return ask(
+        { action: "start", route, language, ...(experience ? { experience_text: experience } : {}) },
+        { writing: true },
+      );
+    },
+
+    async send(text) {
+      const message = text.trim();
+      if (message === "" || !conversationId()) return;
+      await ask({ action: "message", conversation_id: conversationId(), text: message }, { studentText: message, writing: true });
+    },
+
+    // "Try again" after a failure. First look at what was really saved: the answer may have
+    // arrived after all, or the student's message may never have reached the server.
+    async retry() {
+      if (!userId || latest.current.busy) return;
+      const unsent = latest.current.messages.filter((message) => message.pending).map((message) => message.text).join("\n");
+      dispatch({ type: "asking", writing: false });
+      const loaded = await load(userId, false);
+      if (!loaded?.conversation) return;
+      if (waitsForGuide(loaded.messages)) {
+        await ask({ action: "retry", conversation_id: loaded.conversation.id }, { writing: true });
+      } else if (unsent !== "" && !loaded.messages.some((message) => message.role === "student" && message.text === unsent)) {
+        dispatch({ type: "draft", text: unsent });
+      }
+    },
+
+    async open(screen) {
+      if (!conversationId()) return;
+      await ask({ action: "open", conversation_id: conversationId(), screen }, { writing: false });
+    },
+
+    correct(pointId, text) {
+      return ask({ action: "correct", conversation_id: conversationId(), point_id: pointId, text: text.trim() }, { writing: false });
+    },
+
+    async confirm() {
+      if (!conversationId()) return;
+      const result = await ask({ action: "confirm", conversation_id: conversationId() }, { writing: false });
+      // The analysis is confirmed even when the guide's short thank-you failed; that message is
+      // not worth stopping the student for.
+      if (!result.ok && result.conversation && result.conversation.step >= 5) dispatch({ type: "errorCleared" });
+      if (result.ok) dispatch({ type: "reaction", text: result.text ?? null });
+    },
+
+    async choose(choice) {
+      if (!conversationId()) return;
+      await ask({ action: "choose", conversation_id: conversationId(), choice }, { writing: false });
+    },
+
+    talk({ shareAnalysis, message }) {
+      const { conversation, analysis } = latest.current;
+      // The analysis can only go along when the student has seen it.
+      const canShare = Boolean(conversation?.presented_at && analysis && analysis.points.length > 0);
+      return backend.sendTalkRequest({
+        conversationId: conversation?.id ?? null,
+        shareAnalysis: shareAnalysis && canShare,
+        message,
+      });
+    },
+
+    // The team writes back in the language the student uses the website in. Not important
+    // enough to bother the student when saving it fails.
+    setLanguage(language) {
+      const { student } = latest.current;
+      if (userId && student?.consent_given_at && student.language !== language) {
+        void backend.saveLanguage(userId, language).catch(() => {});
+      }
+    },
+
+    clearError() {
+      dispatch({ type: "errorCleared" });
+    },
+
+    takeDraft() {
+      dispatch({ type: "draft", text: "" });
+    },
+  };
+}
