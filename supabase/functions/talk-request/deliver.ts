@@ -5,7 +5,7 @@
 // app) and the names of its fields are not known yet (PLAN.md, section 10, open question 5).
 // Until they are:
 //   - without the secret TALK_REQUEST_URL nothing is sent. On the test project the request is
-//     saved and the website says it was not sent to the team; on the live project the student
+//     saved and the website says it was not sent to the team. On the live project the student
 //     gets an error instead of a false "sent".
 //   - toFormFields() below uses placeholder field names. Replace them with the form's real ones.
 // When the details arrive: fill in toFormFields(), update the test in deliver_test.ts, and set
@@ -64,7 +64,7 @@ export function analysisAsText(analysis: Analysis): string {
   ];
   for (const point of analysis.points) {
     const sentence = point.corrected_text ?? point.text;
-    const correction = point.corrected_text ? ` [corrected by the student; the guide wrote: ${point.text}]` : "";
+    const correction = point.corrected_text ? ` [corrected by the student, the guide wrote: ${point.text}]` : "";
     lines.push(`- (${point.category}) ${sentence} — the student said: "${point.quote}"${correction}`);
   }
   const practical = Object.entries(analysis.practical_constraints)

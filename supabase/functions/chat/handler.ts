@@ -1,8 +1,8 @@
 // The chat function: everything the website asks of the guide.
 //
 //   start       a new conversation: route, language and (optionally) a CV or experience text
-//   message     the student says something; the guide answers
-//   retry       the guide's answer failed; try that turn again
+//   message     the student says something, the guide answers
+//   retry       the guide's answer failed, try that turn again
 //   open        go to the analysis screen (step 3) or the check screen (step 4)
 //   correct     the student rewrites one point of the analysis in their own words
 //   confirm     the student confirms the analysis (step 5)
@@ -94,7 +94,7 @@ async function handle(request: Request, dependencies: ChatDependencies): Promise
   const { store, callModel } = dependencies;
   const student = await store.getStudent(studentId);
   if (!student) return refuse(401, "not_signed_in");
-  // The start screen records the consent; without it nothing is stored or sent to Claude.
+  // The start screen records the consent. Without it nothing is stored or sent to Claude.
   if (!student.consent_given_at) return refuse(403, "no_consent");
 
   const context: Context = {
@@ -165,7 +165,7 @@ async function start({ store, callModel, now, student, body }: Context): Promise
           });
         }
       } catch (error) {
-        // The conversation starts anyway; the student can tell their experience in the chat.
+        // The conversation starts anyway. The student can tell their experience in the chat.
         if (!(error instanceof ModelError)) {
           console.error(`chat: reading the experience failed: ${error instanceof Error ? error.message : String(error)}`);
         }
@@ -217,7 +217,7 @@ async function message({ store, callModel, now, student, body }: Context): Promi
     // The stop criterion: at the turn limit of the route, the guide is told to present the analysis.
     const limit = MAX_TURNS[conversation.route];
     if (conversation.presented_at === null && answersGiven >= limit) {
-      const note = `This was answer ${answersGiven} from the student; the limit for this route is ${limit}. ` +
+      const note = `This was answer ${answersGiven} from the student. The limit for this route is ${limit}. ` +
         "Don't ask another question. Record what you still can, call update_analysis with present set to " +
         "true, and write your short summary. Put what is still missing in the open questions.";
       await store.addMessage({
@@ -333,7 +333,7 @@ async function confirm({ store, callModel, now, student, body }: Context): Promi
     const analysis = await store.confirmAnalysis(current.id, now().toISOString());
     const conversation = await store.updateConversation(found.id, { step: 5 });
     const corrections = analysis.points.filter((point) => point.corrected_text !== null).length;
-    // The guide only reacts when the student changed something; otherwise the screen says thanks.
+    // The guide only reacts when the student changed something. Otherwise the screen says thanks.
     const reacts = analysis.written_by === "student";
     const note = reacts
       ? `The student confirmed the analysis on the check screen, after correcting ${corrections} of the ` +
@@ -394,7 +394,7 @@ function firstNote(conversation: Conversation, experiencePoints: Point[] | null)
 }
 
 // Runs the guide's turn inside a stream and ends it with a "done" event (or an "error" event when
-// Claude couldn't answer; the student's message is saved by then, so the website can retry).
+// Claude couldn't answer: the student's message is saved by then, so the website can retry).
 async function guideTurn(
   turn: Parameters<typeof runGuideTurn>[0],
   extra: Record<string, unknown> = {},

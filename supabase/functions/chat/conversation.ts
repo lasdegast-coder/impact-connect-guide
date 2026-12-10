@@ -2,7 +2,7 @@
 // everything, and pass the text on to the browser while it is being written.
 //
 // The conversation is replayed to Claude exactly as it was saved, in the order it was written,
-// and nothing that was sent before is ever changed or removed; rows are only added.
+// and nothing that was sent before is ever changed or removed. Rows are only added.
 
 import {
   type Analysis,
@@ -24,7 +24,7 @@ import type { Conversation, Language, Message, Store } from "../_shared/store.ts
 import { systemPrompt } from "./instructions.ts";
 import { UPDATE_ANALYSIS_TOOL } from "./tools.ts";
 
-// Claude may answer, call the tool, and answer again; this stops a turn that keeps calling tools.
+// Claude may answer, call the tool, and answer again. This stops a turn that keeps calling tools.
 const MAX_MODEL_CALLS_PER_TURN = 4;
 // Room for Claude's reasoning plus a reply. A reply itself is a few hundred tokens.
 const MAX_TOKENS = 16_000;
@@ -32,11 +32,11 @@ const MAX_TOKENS = 16_000;
 // Shown when Claude declines to answer. It names help, because we can't know why it declined.
 const DECLINED_TEXT: Record<Language, string> = {
   nl: "Daar kan ik niet op reageren. Wil je verder met je richting, stuur me dan gerust een nieuw bericht. " +
-    "Met de knop 'Praat met iemand' vraag je een gesprek aan met iemand van Impact Connect. En gaat het niet " +
+    "Met de knop 'Plan adviesgesprek' bovenaan vraag je een gesprek aan met een adviseur van Impact Connect. En gaat het niet " +
     "goed met je: je huisarts, de studentenpsycholoog en 113 Zelfmoordpreventie (bel 113 of 0800-0113, of chat " +
     "via 113.nl) zijn er voor je.",
   en: "I can't respond to that. If you'd like to continue with your direction, just send me a new message. " +
-    "With the 'Talk to a person' button you can ask for a conversation with someone from Impact Connect. And if " +
+    "With the 'Book an adviser' button at the top you can ask for a conversation with an adviser from Impact Connect. And if " +
     "you're not doing well: your GP, the student psychologist and 113 Zelfmoordpreventie (call 113 or " +
     "0800-0113, or chat at 113.nl) are there for you.",
 };
@@ -62,7 +62,7 @@ function textOf(blocks: ModelBlock[]): string {
 }
 
 // Reads the conversation so far. If an earlier turn broke off between a tool call and its
-// answer, the missing answer is added first; Claude refuses a conversation with an open tool call.
+// answer, the missing answer is added first. Claude refuses a conversation with an open tool call.
 export async function loadHistory(store: Store, conversation: Conversation): Promise<Message[]> {
   const rows = await store.listMessages(conversation.id);
   const last = rows.at(-1);
@@ -131,7 +131,7 @@ export async function runGuideTurn(turn: Turn): Promise<TurnOutcome> {
     const toolCalls = reply.blocks.filter((block) => block.type === "tool_use");
 
     if (reply.stopReason === "refusal") {
-      // Claude declined. What it wrote so far is not kept; the student gets a fixed, kind message.
+      // Claude declined. What it wrote so far is not kept. The student gets a fixed, kind message.
       clearScreen();
       finalText = DECLINED_TEXT[language];
       console.warn("chat: Claude declined to answer");
@@ -153,7 +153,7 @@ export async function runGuideTurn(turn: Turn): Promise<TurnOutcome> {
       throw new ModelError("failed", "A tool call was cut off.");
     }
 
-    // The message for the student comes after the tool result; text before it is not shown.
+    // The message for the student comes after the tool result. Text before it is not shown.
     clearScreen();
     if (text) textBeforeTool = text;
     const answers: ModelBlock[] = [];
@@ -244,7 +244,7 @@ async function updateAnalysis(rawInput: unknown, context: UpdateContext): Promis
         version: nextVersion,
         route: conversation.route,
         written_by: "guide",
-        // After the confirmation only the filter values can still change; the confirmation stays.
+        // After the confirmation only the filter values can still change. The confirmation stays.
         confirmed_at: context.pointsLocked ? analysis?.confirmed_at ?? null : null,
       });
     } catch (error) {
@@ -257,7 +257,7 @@ async function updateAnalysis(rawInput: unknown, context: UpdateContext): Promis
   let presented = false;
   let remark: string | undefined;
   if (input.present) {
-    if (context.pointsLocked) remark = "The student already confirmed the analysis; it is not shown again now.";
+    if (context.pointsLocked) remark = "The student already confirmed the analysis. It is not shown again now.";
     else if ((analysis?.points.length ?? 0) === 0) remark = "Not shown: the analysis has no points yet.";
     else presented = true;
   }

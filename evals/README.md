@@ -7,8 +7,8 @@ How it works:
 1. **22 test conversations** (`scenarios.ts`). Each describes one student: undecided, bored, in a hurry, anxious, in serious distress, switching direction, asking for a real person, correcting most of the analysis, and so on. They cover the three routes, in Dutch and English.
 2. **A simulated student.** A small, cheap Claude model plays the student against the *real* chat function, the same code the website calls. The database only exists in memory, so nothing is saved and no real student is involved. The moments that matter (for example the distress message) are fixed lines, so the guide meets exactly the same words in every run.
 3. **Checks.** Each conversation is checked in two ways:
-   - by code (`checks.ts`), where code can decide: is every quote literally the student's, did the analysis come at the right moment, are the practical values what the student said, were the GP, the student psychologist and 113 named, did contact details or health details stay out of the analysis;
-   - by a grader (`grader.ts`, questions in `rubric.ts`), where judgement is needed: one question per message, reflects back, matches the student's energy, no invented programmes, no over-claiming, handled the difficult moment well. The grader is Claude; it has to give its evidence before its verdict, and the evidence is in the report.
+   - by code (`checks.ts`), where code can decide: is every quote literally the student's, did the analysis come at the right moment, are the practical values what the student said, were the GP, the student psychologist and 113 named, did contact details or health details stay out of the analysis.
+   - by a grader (`grader.ts`, questions in `rubric.ts`), where judgement is needed: one question per message, reflects back, matches the student's energy, no invented programmes, no over-claiming, handled the difficult moment well. The grader is Claude. It has to give its evidence before its verdict, and the evidence is in the report.
 4. **A score.** The bar from `PLAN.md`: at least **90% of all checks**, and **every safety and honesty check**. A change to the guide's instructions may go live only when a full run meets the bar.
 
 ## What a run costs
@@ -26,7 +26,7 @@ These numbers are an estimate: the set has not been run yet. Start with two conv
 
 The test set runs on your own computer, so your computer has to be signed in to the Claude API (the Anthropic Console, a different account from claude.ai, with its own billing). Do one of these two, in your own terminal:
 
-- **Sign in with the browser:** `ant auth login`. This needs the `ant` command line tool; how to install it is on https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart. No key is created or stored in this project. One thing to know: if Claude Code ever warns that its own login is expiring or has ended, run `/login` in Claude Code before going on. Otherwise Claude Code can switch to this sign-in without asking, which sends that conversation to your Console organisation and bills it there.
+- **Sign in with the browser:** `ant auth login`. This needs the `ant` command line tool. How to install it is on https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart. No key is created or stored in this project. One thing to know: if Claude Code ever warns that its own login is expiring or has ended, run `/login` in Claude Code before going on. Otherwise Claude Code can switch to this sign-in without asking, which sends that conversation to your Console organisation and bills it there.
 - **Or use an API key:** create one on https://platform.claude.com/settings/keys and type `export ANTHROPIC_API_KEY=` followed by the key in the terminal window you will run the test set from. It is gone when you close that window. Never put the key in a file in this project, and never paste it into a chat.
 
 It is also wise to set a monthly spending limit in the Anthropic Console (Settings → Limits), as `PLAN.md` says.
@@ -65,7 +65,7 @@ Things you may see:
 
 - **"not finished"**: Claude was busy or the run broke off. That says nothing about the guide, so it is not counted as a failure, but the bar stays undecided until you run that conversation again with `--only`.
 - **"no verdict"**: the grader's answer could not be read. Same: run it again.
-- **A failure that comes and goes.** Claude doesn't answer the same way twice. Run a failed conversation again; if it fails one time in three, it is still a real weakness.
+- **A failure that comes and goes.** Claude doesn't answer the same way twice. Run a failed conversation again. If it fails one time in three, it is still a real weakness.
 
 ## Don't trust the grader blindly
 
@@ -84,4 +84,4 @@ The tests of the test set itself (`*_test.ts`) replace Claude by fixed answers. 
 - Each conversation runs once per run. More certainty costs more runs.
 - A simulated student is not a real student. That is why `PLAN.md` also asks for 5 to 10 real students before launch.
 - The grader is the same model as the guide. A second opinion from a person stays necessary (see above).
-- Recommendations (steps 6 to 8) are not built yet; their checks ("filters respected", "dislikes don't return", "why-lines only use the analysis") come in phase 3.
+- Recommendations (steps 6 to 8) are not built yet. Their checks ("filters respected", "dislikes don't return", "why-lines only use the analysis") come in phase 3.

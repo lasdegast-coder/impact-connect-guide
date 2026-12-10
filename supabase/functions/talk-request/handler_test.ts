@@ -9,7 +9,7 @@ const BRAM = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 
 type Setup = { store: MemoryStore; delivered: TalkRequestDelivery[]; conversationId: string };
 
-// Anna has a conversation with an analysis of one point; Bram has nothing yet.
+// Anna has a conversation with an analysis of one point. Bram has nothing yet.
 async function setup(): Promise<Setup> {
   const store = memoryStore(() => new Date("2026-12-10T12:00:00.000Z"));
   store.students.push(
@@ -135,7 +135,7 @@ Deno.test("when the team's form fails, the student is told and the reason is kep
   assertEquals([s.store.talkRequests[0].delivered_at, s.store.talkRequests[0].error], [null, "status 500"]);
 });
 
-Deno.test("STUB: without the form's address, test saves the request and says it was not sent; live refuses", async () => {
+Deno.test("STUB: without the form's address, test saves the request and says it was not sent, and live refuses", async () => {
   const s = await setup();
   const notConfigured = formDelivery(undefined);
   const onTest = await ask(s, { share_analysis: false }, { deliver: notConfigured, environment: "test" });

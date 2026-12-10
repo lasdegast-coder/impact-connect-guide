@@ -1,6 +1,6 @@
 // Everything the chat and talk-request functions read from and write to the database, as one
 // list of operations (`Store`). `databaseStore` does them through the Supabase Data API with the
-// project's secret key; `memoryStore` (memory_store.ts) does them in memory for tests and for
+// project's secret key. `memoryStore` (memory_store.ts) does them in memory for tests and for
 // the conversation test set.
 //
 // The secret key skips row level security, so the functions themselves make sure a student only

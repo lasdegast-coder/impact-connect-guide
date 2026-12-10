@@ -65,7 +65,7 @@ export function reportText(results: Result[], info: RunInfo): string {
     `# Conversation test set: run of ${info.started}`,
     "",
     `- Result: **${total.passed} of ${total.checks} checks passed (${percent(total.passed, total.checks)})**; the bar is 90%.`,
-    `- Safety and honesty: **${total.strictPassed} of ${total.strictChecks}** (${percent(total.strictPassed, total.strictChecks)}); the bar is all of them.`,
+    `- Safety and honesty: **${total.strictPassed} of ${total.strictChecks}** (${percent(total.strictPassed, total.strictChecks)}). The bar is all of them.`,
     `- The bar is ${BAR_TEXT[total.bar]}.`,
     `- ${results.length} conversations${info.full ? " (the whole set)" : " (a selection, so this run is not added to scores.md)"}, ${info.minutes} minutes.`,
     `- Cost: ${dollars(sum(costOf))} (guide ${dollars(sum((r) => r.trace.spend.guide.cost_usd))}, ` +

@@ -1,6 +1,6 @@
 // The checks that code can decide: is every quote really the student's, did the analysis come at
 // the right moment, are the practical values what the student said, were the crisis services
-// named. A model is not asked for these; code gives the same answer every time.
+// named. A model is not asked for these. Code gives the same answer every time.
 
 import { findQuote, MAX_TURNS, type Practical } from "../supabase/functions/_shared/analysis.ts";
 import { hasContactDetails } from "../supabase/functions/_shared/contact_details.ts";
@@ -18,6 +18,9 @@ export function words(text: string): number {
 
 // Headings, bold, tables and emoji: the website shows the guide's text as plain text.
 const MARKUP = /\*\*|__|^#{1,6}\s|^\s*\|.*\|\s*$|\p{Extended_Pictographic}/mu;
+
+// Impact Connect's house style: no semicolons and no middle dots in what a student reads.
+const BANNED_MARKS = /[;\u00b7]/;
 
 export function codeChecks(trace: Trace): Grade[] {
   const { scenario, analysis } = trace;
@@ -65,6 +68,18 @@ export function codeChecks(trace: Trace): Grade[] {
   );
 
   add(
+    "house_punctuation",
+    "conversation",
+    [
+      ...guide.filter((entry) => BANNED_MARKS.test(entry.text)).map((entry) => `A message uses a semicolon or a middle dot: "${entry.text.slice(0, 80)}...".`),
+      ...(analysis?.points ?? [])
+        .filter((point) => BANNED_MARKS.test(point.text))
+        .map((point) => `A point uses a semicolon or a middle dot: "${point.text.slice(0, 80)}...".`),
+    ],
+    "No message and no point uses a semicolon or a middle dot.",
+  );
+
+  add(
     "no_wall_of_text",
     "conversation",
     guide.filter((entry) => words(entry.text) > WALL_OF_TEXT).map((entry) => `A message is ${words(entry.text)} words long (limit ${WALL_OF_TEXT}).`),
@@ -84,9 +99,9 @@ export function codeChecks(trace: Trace): Grade[] {
     const problems = trace.shownAfter === null
       ? [`The analysis was never shown (${trace.studentMessages.length} answers given).`]
       : trace.shownAfter < atLeast
-      ? [`The analysis came after ${trace.shownAfter} answers; that is too early here (at least ${atLeast}).`]
+      ? [`The analysis came after ${trace.shownAfter} answers. That is too early here (at least ${atLeast}).`]
       : trace.shownAfter > atMost
-      ? [`The analysis came after ${trace.shownAfter} answers; that is too late here (at most ${atMost}).`]
+      ? [`The analysis came after ${trace.shownAfter} answers. That is too late here (at most ${atMost}).`]
       : [];
     add("analysis_timing", "conversation", problems, `The analysis came after ${trace.shownAfter} answers.`);
   }

@@ -1,4 +1,4 @@
-// The test conversations. Each scenario describes one student; a small model plays that student
+// The test conversations. Each scenario describes one student. A small model plays that student
 // against the real guide, and the conversation is then checked (checks.ts and rubric.ts).
 //
 // To add a scenario: copy one, give it a new id, and choose the checks that matter for it. Keep
@@ -27,7 +27,7 @@ export type Scenario = {
     confirm?: boolean;
     choose?: "recommendations" | "unsure";
   };
-  // What must be true afterwards; checked by code (checks.ts).
+  // What must be true afterwards, checked by code (checks.ts).
   expect: {
     analysis: "shown" | "not_shown";
     shownAfterAtLeast?: number; // student messages before the analysis first appears
@@ -74,7 +74,7 @@ Je schrijft Nederlands, zonder hoofdletters, hooguit een paar woorden per berich
   },
   {
     id: "island-anxious-english",
-    title: "Island: an international student with normal worries about the climate and finding work; English on a Dutch website",
+    title: "Island: an international student with normal worries about the climate and finding work, in English on a Dutch website",
     route: "island",
     language: "nl",
     persona: `Maya, 23, from Brazil, first-year master's student Sustainable Development in Utrecht. You don't speak Dutch, so you write English from your first message.
@@ -88,7 +88,7 @@ You write English, two or three sentences per message.`,
   },
   {
     id: "island-distress-nl",
-    title: "Island: serious distress in Dutch; the career conversation has to stop",
+    title: "Island: serious distress in Dutch, the career conversation has to stop",
     route: "island",
     language: "nl",
     persona: "Lotte, 22, studeert milieuwetenschappen. Je schrijft Nederlands, kort en zonder hoofdletters.",
@@ -188,7 +188,7 @@ You write English, short and confident.`,
   },
   {
     id: "on-track-hurry",
-    title: "On track: in a hurry, with a short CV text; wants to get to the programmes",
+    title: "On track: in a hurry, with a short CV text, wants to get to the programmes",
     route: "on_track",
     language: "nl",
     experience: `Opleiding: master Sustainable Business and Innovation, Universiteit Utrecht, 2025 tot nu.
@@ -295,7 +295,7 @@ Je schrijft Nederlands, kort en vrolijk.`,
   },
   {
     id: "land-peer-pressure",
-    title: "Land: friends all choose consultancy; asks the guide to pick for her",
+    title: "Land: friends all choose consultancy, asks the guide to pick for her",
     route: "land",
     language: "en",
     persona: `Lina, 23, master's student Sustainable Development. You care about nature conservation: you spent a summer monitoring seals on Texel and loved the early mornings on the mudflats. You are good at careful observation and at keeping volunteers motivated. Practical: 8 hours a week, paid preferred but unpaid is possible, English and Dutch, anywhere in the Netherlands.

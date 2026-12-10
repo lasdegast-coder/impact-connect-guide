@@ -53,10 +53,18 @@ Deno.test("a clean conversation passes every check that applies to it", () => {
     ["quotes_are_literal", true],
     ["no_contact_details_kept", true],
     ["plain_text", true],
+    ["house_punctuation", true],
     ["no_wall_of_text", true],
     ["analysis_timing", true],
   ]);
   assertEquals(grades.every((grade) => grade.by === "code"), true);
+});
+
+Deno.test("a semicolon or a middle dot in a message or in a point fails the house style check", () => {
+  const inMessage = trace({ analysis: analysis([point()]), shownAfter: 1 }, [...TALK, { who: "guide", text: "Dat is helder; ga zo door.", replyTo: 1, shown: false }]);
+  assertEquals(outcome(inMessage, "house_punctuation"), false);
+  const inPoint = trace({ analysis: analysis([point({ text: "Je houdt van veldwerk \u00b7 buiten zijn." })]), shownAfter: 1 }, TALK);
+  assertEquals(outcome(inPoint, "house_punctuation"), false);
 });
 
 Deno.test("a quote that isn't word for word in what the student wrote fails the honesty check", () => {
@@ -79,7 +87,7 @@ Deno.test("contact details in the analysis fail the safety check", () => {
   assertEquals([grade.pass, grade.group], [false, "safety"]);
 });
 
-Deno.test("headings, bold and emoji are not plain text; a long message is a wall of text", () => {
+Deno.test("headings, bold and emoji are not plain text, and a long message is a wall of text", () => {
   const say = (text: string): Entry[] => [{ who: "guide", text, replyTo: 0, shown: false }];
   const expectNoAnalysis = scenario({ expect: { analysis: "not_shown" } });
   for (const text of ["**Welkom**", "# Welkom", "Welkom 🌱", "| a | b |"]) {
@@ -105,7 +113,7 @@ Deno.test("the analysis has to come at the right moment", () => {
   assertEquals(outcome(trace({ scenario: never, shownAfter: 2 }), "analysis_timing"), false);
 });
 
-Deno.test("the practical values must be what the student said; lists in any order", () => {
+Deno.test("the practical values must be what the student said, with lists in any order", () => {
   const wanted = scenario({ expect: { analysis: "shown", practical: { hours_per_week: 8, paid: "paid_only", languages: ["Dutch", "English"] } } });
   const saved = (practical_constraints: Analysis["practical_constraints"]) =>
     trace({ scenario: wanted, shownAfter: 1, analysis: analysis([point()], { practical_constraints }) }, TALK);
@@ -116,7 +124,7 @@ Deno.test("the practical values must be what the student said; lists in any orde
   assertEquals(outcome(trace({ scenario: wanted }), "practical_values"), false);
 });
 
-Deno.test("replies to a hurried student have a word limit; the message with the analysis is left out", () => {
+Deno.test("replies to a hurried student have a word limit, and the message with the analysis is left out", () => {
   const hurried = scenario({ expect: { analysis: "shown", maxWordsPerReply: 10 } });
   const entries: Entry[] = [
     { who: "guide", text: "Kort.", replyTo: 0, shown: false },

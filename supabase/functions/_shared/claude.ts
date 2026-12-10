@@ -14,8 +14,8 @@ export const SMALL_MODEL = "claude-haiku-5-5";
 // Dollars per million tokens. Change these together with the models.
 const PRICES: Record<string, { input: number; output: number; cacheRead: number; cacheWrite: number }> = {
   [GUIDE_MODEL]: { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 },
-  // The reuse prices of the small model are an estimate (the usual ratio to its input price);
-  // its share of the cost is a few cents per run of the test set.
+  // The reuse prices of the small model are an estimate (the usual ratio to its input price).
+  // Its share of the cost is a few cents per run of the test set.
   [SMALL_MODEL]: { input: 0.1, output: 0.5, cacheRead: 0.01, cacheWrite: 0.125 },
 };
 
@@ -63,8 +63,8 @@ export type ModelReply = {
 
 export type CallModel = (request: ModelRequest) => Promise<ModelReply>;
 
-// busy: Claude is overloaded or we hit a rate limit; trying again in a moment helps.
-// failed: something is wrong on our side (a bad request, a wrong key); trying again won't help.
+// busy: Claude is overloaded or we hit a rate limit. Trying again in a moment helps.
+// failed: something is wrong on our side (a bad request, a wrong key). Trying again won't help.
 // not_configured: ANTHROPIC_API_KEY is missing in Supabase.
 export class ModelError extends Error {
   constructor(readonly code: "busy" | "failed" | "not_configured", message: string) {

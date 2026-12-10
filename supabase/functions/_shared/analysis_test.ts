@@ -48,7 +48,7 @@ Deno.test("a quote is found word for word and says which message it comes from",
   });
 });
 
-Deno.test("capitals, line breaks and the kind of quote mark or dash don't matter; the saved quote is the student's own typing", () => {
+Deno.test("capitals, line breaks and the kind of quote mark or dash don't matter, and the saved quote is the student's own typing", () => {
   assertEquals(findQuote("ik vergat de tijd toen ik met boeren over een droogtekaart praatte", messages)?.quote, "Ik vergat de tijd toen ik met boeren\nover een droogtekaart praatte");
   assertEquals(findQuote("Liever geen groot bedrijf - dat past niet bij mij", messages)?.quote, "Liever geen groot bedrijf – dat past niet bij mij");
   assertEquals(findQuote("'alleen achter een scherm'", messages)?.quote, "‘alleen achter een scherm’");
@@ -129,7 +129,7 @@ Deno.test("a point with an email address or phone number is dropped", () => {
   const { draft, report } = applyUpdate(emptyDraft(), update({
     add_points: [
       point("enjoy", "Je werkt graag buiten.", "Mail me op anna@example.com of bel 06 12 34 56 78, ik werk graag buiten."),
-      point("enjoy", "Je werkt graag buiten; bereikbaar op 06 12 34 56 78.", "ik werk graag buiten"),
+      point("enjoy", "Je werkt graag buiten, bereikbaar op 06 12 34 56 78.", "ik werk graag buiten"),
       point("enjoy", "Je werkt graag buiten.", "ik werk graag buiten"),
     ],
   }), withContact, { nextVersion: 1 });
@@ -154,7 +154,7 @@ Deno.test("a sector needs one of the 13 fields, and there are at most three", ()
   assertEquals(report.dropped.map((item) => item.reason), ["unknown_field", "unknown_field", "too_many_sectors"]);
 });
 
-Deno.test("points can be replaced and removed by id; ids are never used twice", () => {
+Deno.test("points can be replaced and removed by id, and ids are never used twice", () => {
   const first = apply(emptyDraft(), {
     add_points: [
       point("doubt", "You're curious about water.", "I think maybe water"),
@@ -222,14 +222,14 @@ Deno.test("what the student doesn't want is kept as its own list", () => {
   assertEquals(draft.avoid, ["Je wilt niet bij een groot bedrijf werken."]);
 });
 
-Deno.test("open questions replace the earlier list; null leaves it", () => {
+Deno.test("open questions replace the earlier list, and null leaves it", () => {
   const first = apply(emptyDraft(), { open_questions: ["Direct impact or long-term policy?", "  "] }).draft;
   assertEquals(first.open_questions, ["Direct impact or long-term policy?"]);
   assertEquals(apply(first, { open_questions: null }, 2).draft.open_questions, ["Direct impact or long-term policy?"]);
   assertEquals(apply(first, { open_questions: [] }, 2).draft.open_questions, []);
 });
 
-Deno.test("after the student confirmed, points stay as they are; filter values can still change", () => {
+Deno.test("after the student confirmed, points stay as they are, but filter values can still change", () => {
   const first = apply(emptyDraft(), { add_points: [point("time", "You have about 8 hours a week.", "about 8 hours a week")] }).draft;
   const { draft, report } = apply(first, {
     add_points: [point("practical", "Unpaid is fine for you.", "unpaid is fine")],

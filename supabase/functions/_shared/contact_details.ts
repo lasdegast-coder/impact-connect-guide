@@ -1,5 +1,5 @@
 // What counts as contact details, in one place. The sync uses it so that alumni phone numbers
-// and email addresses never arrive; the chat uses it so that no analysis point holds any, and
+// and email addresses never arrive. The chat uses it so that no analysis point holds any, and
 // to clean a CV before the guide reads it. public.has_contact_details() in the database applies
 // the same two patterns as a second check.
 

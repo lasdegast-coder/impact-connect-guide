@@ -568,7 +568,7 @@ Deno.test("a value outside the allowed lists is a problem", async () => {
 
 Deno.test("more than two other fields, or an empty required tag, is a problem", async () => {
   const tooMany = await sync([withChanges({ tag: { "Other fields": "Climate & Energy, Nature & Biodiversity, Policy & Governance" } })]);
-  assertStringIncludes(tooMany.report, "Other fields: has 3 fields; use at most 2.");
+  assertStringIncludes(tooMany.report, "Other fields: has 3 fields, use at most 2.");
   for (const column of ["Specific topics", "Ways of contributing", "Good fit for", "Main field"]) {
     const result = await sync([withChanges({ tag: { [column]: "" } })]);
     assertEquals(result.body.saved.programmes, 139, column);

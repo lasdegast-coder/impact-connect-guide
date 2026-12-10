@@ -1,5 +1,5 @@
 // Runs one test conversation: a simulated student against the real chat function, with a
-// database that only exists in memory. Nothing here knows the guide's rules; it only plays the
+// database that only exists in memory. Nothing here knows the guide's rules. It only plays the
 // website (start, send a message, open the check screen, correct, confirm) and writes down
 // what happened.
 
@@ -132,7 +132,7 @@ export async function runScenario(scenario: Scenario, models: Models, options: R
     }
     conversation = conversationIn(answer) ?? conversation;
     if (conversation?.presented_at != null && trace.shownAfter === null) trace.shownAfter = said;
-    // Step 3 and later are the screens with the analysis; step 2 is the chat.
+    // Step 3 and later are the screens with the analysis. Step 2 is the chat.
     const shown = (conversation?.step ?? 2) >= 3;
     const text = typeof answer.done?.text === "string" ? answer.done.text : "";
     if (text !== "") trace.entries.push({ who: "guide", text, replyTo: said, shown });

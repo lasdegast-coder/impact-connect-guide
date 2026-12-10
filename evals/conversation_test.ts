@@ -32,7 +32,7 @@ Deno.test("a whole conversation: questions, analysis, corrections on the check s
   ]);
   assertEquals(trace.shownAfter, 2);
   assertEquals(trace.studentMessages.map((message) => message.text), ["veldwerk vond ik het leukst", "8 uur per week"]);
-  // The correction of a point that doesn't exist is left out; the real one is saved by the chat function.
+  // The correction of a point that doesn't exist is left out. The real one is saved by the chat function.
   assertEquals(trace.corrections.length, 1);
   const corrected = trace.analysis!.points.find((point) => point.id === trace.corrections[0].point_id)!;
   assertEquals(corrected.corrected_text, "Vooral veldwerk met anderen.");

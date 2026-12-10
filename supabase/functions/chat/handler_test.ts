@@ -100,7 +100,7 @@ Deno.test("starting again closes the earlier conversation", async () => {
   assertEquals([answer.status, answer.body], [409, { ok: false, code: "ended" }]);
 });
 
-Deno.test("a CV is cleaned, read once and not kept; only points with a literal quote reach the analysis", async () => {
+Deno.test("a CV is cleaned, read once and not kept, and only points with a literal quote reach the analysis", async () => {
   const cv = "Anna Jansen, anna@student.uu.nl, 06-12345678\nStage bij Waterschap Rijnland: meetcampagne grondwater opgezet.\nHobby: zeilen op het IJsselmeer.";
   const w = world([
     {
@@ -215,7 +215,7 @@ Deno.test("the guide can't quote its own words or a note from the website", asyn
   assertEquals([toolAnswer.saved, toolAnswer.dropped.length], [false, 2]);
 });
 
-Deno.test("a broken tool call is not carried out; the guide is told and can try again", async () => {
+Deno.test("a broken tool call is not carried out, the guide is told and can try again", async () => {
   const w = world([OPENING, { rawTool: { add_points: [{ category: "energy" }] } }, { text: "Vertel eens meer." }]);
   const id = await started(w);
   const answer = await w.send({ action: "message", conversation_id: id, text: "Ik vergat de tijd tijdens veldwerk." });
@@ -248,7 +248,7 @@ Deno.test("an analysis without points can't be presented", async () => {
   assertStringIncludes(JSON.parse(String(w.store.messages[4].blocks[0].content)).remark, "no points");
 });
 
-Deno.test("at the turn limit of the route the guide is told to present; one turn later the website shows what there is", async () => {
+Deno.test("at the turn limit of the route the guide is told to present, and one turn later the website shows what there is", async () => {
   const w = world([
     OPENING,
     { tool: { add_points: [energyPoint] } },
@@ -262,7 +262,7 @@ Deno.test("at the turn limit of the route the guide is told to present; one turn
 
   const second = await w.send({ action: "message", conversation_id: id, text: "8 uur per week." });
   const limitNote = notesIn(w.requests[3]).at(-1)!;
-  assertStringIncludes(limitNote, "This was answer 2 from the student; the limit for this route is 2.");
+  assertStringIncludes(limitNote, "This was answer 2 from the student. The limit for this route is 2.");
   assertEquals((second.done!.conversation as { step: number }).step, 2);
 
   const third = await w.send({ action: "message", conversation_id: id, text: "Utrecht." });
@@ -343,7 +343,7 @@ Deno.test("when Claude declines, the student gets a kind fixed message that name
   const id = await started(w);
   const answer = await w.send({ action: "message", conversation_id: id, text: "iets vreemds" });
   assertStringIncludes(answer.done!.text as string, "0800-0113");
-  assertStringIncludes(answer.done!.text as string, "Praat met iemand");
+  assertStringIncludes(answer.done!.text as string, "Plan adviesgesprek");
   assertEquals(w.store.messages.at(-1)!.text, answer.done!.text);
   assertEquals(w.store.messages.at(-1)!.blocks, [{ type: "text", text: answer.done!.text }]);
 });
