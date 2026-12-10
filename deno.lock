@@ -28,6 +28,7 @@
         "npm:react@^19.3.1",
         "npm:supabase@3",
         "npm:typescript@^7.0.2",
+        "npm:unpdf@3.0.0",
         "npm:vite@^8.3.6",
         "npm:vitest@^5.1.0"
       ]
