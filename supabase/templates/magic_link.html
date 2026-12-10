@@ -1,0 +1,22 @@
+<!-- Login email, in Dutch and English. Supabase fills in {{ .ConfirmationURL }} and {{ .Token }}.
+     Used locally through supabase/config.toml; for the test and live projects, paste this into
+     Authentication → Emails → Magic Link in the Supabase dashboard (see SETUP.md). -->
+<div style="font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 16px; line-height: 1.5; color: #1f2a24; max-width: 560px;">
+  <p style="font-size: 20px; font-weight: 600; color: #1f4e3d; margin: 0 0 16px;">Impact Connect</p>
+
+  <p lang="nl">Hoi! Met de knop hieronder log je in bij de Impact Connect gids.</p>
+  <p lang="en" style="color: #5b6660;">Hi! The button below signs you in to the Impact Connect guide.</p>
+
+  <p style="margin: 24px 0;">
+    <a href="{{ .ConfirmationURL }}" style="display: inline-block; padding: 14px 24px; background: #1f4e3d; color: #ffffff; text-decoration: none; border-radius: 12px; font-weight: 600;">
+      Inloggen / Sign in
+    </a>
+  </p>
+
+  <p lang="nl">Lees je deze e-mail op een ander apparaat? Typ dan deze code op de inlogpagina:</p>
+  <p lang="en" style="color: #5b6660;">Reading this on another device? Type this code on the sign-in page:</p>
+  <p style="font-size: 28px; letter-spacing: 4px; font-weight: 600; margin: 8px 0 24px;">{{ .Token }}</p>
+
+  <p lang="nl" style="font-size: 14px; color: #5b6660;">De link en de code zijn één uur geldig. Heb je dit niet aangevraagd? Dan kun je deze e-mail negeren.</p>
+  <p lang="en" style="font-size: 14px; color: #5b6660;">The link and the code are valid for one hour. Didn't request this? You can ignore this email.</p>
+</div>

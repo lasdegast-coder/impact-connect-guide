@@ -39,6 +39,10 @@ The website itself deploys automatically: every push to `main` builds it against
 
 For `npm run dev`, copy `.env.example` to `.env.local` and fill in the test project's URL and publishable key.
 
+## The website
+
+`web/src/` is a small React app without a router library: `App.tsx` decides which screen to show from the login state and the conversation's step. All text lives in `web/src/i18n.ts`, in Dutch and English; a test fails when a key is missing in one language. Students sign in with an email link or the code from that email (`web/src/screens/Login.tsx`); the Supabase settings for this are in [SETUP.md](SETUP.md#5-login-emails-phase-2).
+
 ## Tests
 
 Every pull request runs three sets of tests on GitHub (see the Actions tab), and they run once more after it is merged into `main`:

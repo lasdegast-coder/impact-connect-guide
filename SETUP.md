@@ -56,8 +56,25 @@ In the project folder:
 
 ---
 
+## 5. Login emails (Phase 2)
+
+Students sign in with a link (or a code) that Supabase emails them. Three settings in the Supabase dashboard make this work; do them for **each** project (test first, live later). Only step 3 needs a decision from you.
+
+1. **Where the link brings students back.** Authentication → URL Configuration:
+   - **Site URL:** for `guide-test`, `http://localhost:5173`; for `guide-live`, `https://lasdegast-coder.github.io/impact-connect-guide/`.
+   - **Redirect URLs:** add both addresses to both projects, so a test build of the website can also talk to the live login later.
+2. **The email itself.** Authentication → Emails → **Magic Link**. Set the subject to `Inloggen bij de Impact Connect gids / Sign in to the Impact Connect guide` and replace the body with the contents of `supabase/templates/magic_link.html` (open the file, copy everything, paste). The email is in Dutch and English and holds both the link and the code.
+3. **The sender.** Supabase's built-in sender is meant for testing: it only sends a few emails per hour and they can land in spam. Fine for the test project. Before real students use the live project, set up your own sender under Project Settings → Authentication → **SMTP Settings**. Two good options:
+   - **Your Google Workspace mail** (for example `gids@impactconnect.nl`): host `smtp-relay.gmail.com`, port 587, and an app password for that account (Google account → Security → App passwords; 2-step verification must be on). Google's relay allows about 2,000 emails a day.
+   - **An email service** such as Resend or Postmark: create a free account, verify your domain there, and copy the SMTP host, port, user and password they give you. Free tiers cover a pilot easily.
+
+   Either way: the SMTP password goes into the Supabase dashboard only, never into the chat or the code. After saving, raise Authentication → Rate Limits → "emails sent per hour" to about 100.
+
+The login itself needs no code changes when you switch senders.
+
+---
+
 ## Later phases (not now)
 
 - **Phase 1:** an Apps Script in your Google account for the data sync. I'll write it; you paste it in.
-- **Phase 2:** an email sender for the login emails (your own Google Workspace mail or an email service), because Supabase's built-in sender is only meant for testing.
 - **Phase 4, only if the team keeps companies** (PLAN.md, section 10, decision 1): an Exa account for the company search.
