@@ -24,6 +24,7 @@ import {
   TYPES,
   WAYS_OF_CONTRIBUTING,
 } from "./vocabulary.ts";
+import { hasContactDetails } from "../_shared/contact_details.ts";
 
 export type Problem = {
   where: string; // for example "Catalogue row 12 (IDP-11, Solve Consulting)"
@@ -151,14 +152,8 @@ type AlumnusKey = keyof typeof ALUMNI_COLUMNS;
 const MAX_ROWS = 2000;
 
 // The same two patterns as public.has_contact_details() in the database migration.
-const EMAIL_PATTERN = /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i;
-const PHONE_PATTERN = /(\+|00)?[0-9]([\s().-]*[0-9]){8,}/;
-
-// True when a text contains something that looks like an email address or a phone number
-// (at least 9 digits, optionally separated by spaces, dots, dashes or brackets).
-export function hasContactDetails(text: string): boolean {
-  return EMAIL_PATTERN.test(text) || PHONE_PATTERN.test(text);
-}
+// The check for email addresses and phone numbers is shared with the chat function.
+export { hasContactDetails };
 
 export function checkSyncRequest(body: unknown): CheckedSync {
   if (!isPlainObject(body)) {
