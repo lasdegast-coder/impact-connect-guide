@@ -172,17 +172,20 @@ Rough total: **100-150 hours of work**, most of it in phases 2 and 3 (conversati
 - **Still open, not blocking:** the team checks the auto-filled values and the other "Data to check" notes (the first item).
 
 ### Phase 2: Conversation (steps 1 to 5, and 9)
-- [ ] Login with email link, sent through your own email address or an email service (Supabase's built-in sender is only meant for testing).
-- [ ] Start screen: consent and the line that the team can read conversations; the choice island / land / on track; optional experience (paste text or upload a CV, read once and not stored: decision 2).
-- [ ] Chat screen for the question round: works well on phones, Dutch and English, accessible, replies appear as they're written, a step indicator (step 2 of 9, no percentage: decision 4).
-- [ ] Guide instructions written from `docs/conversation-design.md`: one set of rules, three route variants, the stop criterion.
-- [ ] Analysis tools: Claude writes and updates the analysis; the quote check in code; every version saved.
-- [ ] Check screen: one button per point, correction in the student's words, confirm.
-- [ ] Choice screen (step 5) and the always-visible "talk to a person" button (step 9), which sends the request through the existing conversation-request flow, with the analysis only after the student's consent. Needed first: that form's endpoint and field names (section 10).
-- [ ] Safety: distress handling as in the conversation design (student psychologist, 113).
-- [ ] Limits: a daily message cap per student and friendly messages when something fails.
-- [ ] Conversation test set and grader, version 1; improve the instructions until it passes.
-- [ ] Database security tests for students, analyses, conversations and requests.
+A box is ticked when the part is built and its automatic tests pass. What still has to happen outside the code is in the status below.
+- [ ] Login with email link, sent through your own email address or an email service (Supabase's built-in sender is only meant for testing). *Built with the built-in sender; your own sender still has to be set up (`SETUP.md`, section 5).*
+- [x] Start screen: consent and the line that the team can read conversations; the choice island / land / on track; optional experience (paste text or upload a CV, read once and not stored: decision 2).
+- [x] Chat screen for the question round: works well on phones, Dutch and English, accessible, replies appear as they're written, a step indicator (step 2 of 9, no percentage: decision 4).
+- [x] Guide instructions written from `docs/conversation-design.md`: one set of rules, three route variants, the stop criterion.
+- [x] Analysis tools: Claude writes and updates the analysis; the quote check in code; every version saved.
+- [x] Check screen: one button per point, correction in the student's words, confirm.
+- [ ] Choice screen (step 5) and the always-visible "talk to a person" button (step 9), which sends the request through the existing conversation-request flow, with the analysis only after the student's consent. Needed first: that form's endpoint and field names (section 10). *The screens and the button are built and the request is saved; sending it on to the team's sheet waits for the endpoint and field names (`SETUP.md`, section 6).*
+- [ ] Safety: distress handling as in the conversation design (student psychologist, 113). *Written into the instructions and covered by two test conversations; ticked when the test set passes.*
+- [x] Limits: a daily message cap per student and friendly messages when something fails.
+- [ ] Conversation test set and grader, version 1; improve the instructions until it passes. *Version 1 is built (`evals/`, 22 conversations). It has not run yet: a run costs about $10 and needs your sign-in to the Claude API.*
+- [x] Database security tests for students, analyses, conversations and requests.
+
+**Status (10 December 2026):** built, in five pull requests that build on each other (database, login, chat function, website screens, test set). Not merged, not deployed to the test project, and the guide has not talked to the real Claude yet. Still to do, in this order: deploy to the test project and try it; run the test set and improve the instructions until it meets the bar; connect the "talk to a person" request to the team's sheet; your own three test conversations.
 
 **Done when:** the test set passes the bar (section 5), the security tests pass, a test conversation request arrives in your conversation-request sheet with the analysis, and you've had at least three test conversations yourself (one per route) that you're happy with.
 

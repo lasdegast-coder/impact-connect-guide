@@ -31,6 +31,7 @@ Run these in the project folder.
 | `npm test` | Runs the website tests |
 | `npm run typecheck` | Checks the website code for type errors |
 | `npm run test:functions` | Runs the server function, Apps Script and skill tests |
+| `npm run evals` | Runs the conversation test set against Claude. **Costs money** (about $10 for the whole set); it asks first. See [evals/README.md](evals/README.md) |
 | `npm run deploy:test` | Deploys database changes and server functions to **test** |
 | `npm run deploy:live` | Deploys them to **live** (asks for confirmation) |
 | `npm run db:new <name>` | Creates a new, empty migration file |
@@ -85,6 +86,8 @@ Every pull request runs three sets of tests on GitHub (see the Actions tab), and
 - **Website:** type check, unit tests and a build.
 - **Server functions:** type check and Deno tests, including the Apps Script and add-programme skill tests.
 - **Database:** applies all migrations to a fresh database and runs the security tests. This needs Docker, so it runs on GitHub rather than on your Mac.
+
+There is a fourth test that GitHub does not run, because it costs money: the **conversation test set** in `evals/`. A simulated student has 22 conversations with the real guide (bored, in a hurry, in distress, correcting the analysis, and so on), and each conversation is checked against the rules of `docs/conversation-design.md`. Run it yourself before a change to the guide's instructions goes live; the bar is 90% of all checks and every safety and honesty check. How, what it costs and how to read the result: [evals/README.md](evals/README.md). The scores of full runs are kept in `evals/scores.md`.
 
 ## The add-programme skill
 
