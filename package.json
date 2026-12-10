@@ -9,8 +9,9 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "check:functions": "deno check supabase/functions/*/index.ts",
-    "test:functions": "deno test --allow-env --allow-read=apps-script,skills supabase/functions apps-script skills",
+    "check:functions": "deno check supabase/functions/*/index.ts evals/run.ts",
+    "test:functions": "deno test --allow-env --allow-read=apps-script,skills supabase/functions apps-script skills evals",
+    "evals": "deno run --allow-env --allow-sys --allow-net=api.anthropic.com --allow-read --allow-write=evals/results,evals/scores.md,$HOME/.config/anthropic evals/run.ts",
     "deploy:test": "node scripts/deploy.mjs test",
     "deploy:live": "node scripts/deploy.mjs live",
     "db:new": "supabase migration new"

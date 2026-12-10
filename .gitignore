@@ -13,3 +13,6 @@ supabase/.branches/
 
 # Private research notes (Jack & Jill testing) stay out of the repository
 research/
+
+# Results of runs of the conversation test set (evals/scores.md keeps the scores)
+evals/results/
