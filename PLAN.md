@@ -1,32 +1,49 @@
 # MVP build plan: Impact Connect student guide
 
-A chat guide that helps students discover which sustainability direction fits them, then recommends **programmes, alumni and companies** to test that direction. Built by Impact Connect with Claude Code.
+A chat guide that helps students discover which sustainability direction fits them, then recommends **programmes and alumni** to test that direction. Built by Impact Connect with Claude Code.
 
-**Approach: a good build, not a fast one.** Every phase ends when its "done when" checks pass, not on a date. Once live, running it takes about 2-3 hours a week (section 7).
+**Approach: a good build, not a fast one.** Every phase ends when its "done when" checks pass, not on a date. Once live, running it takes about 2 hours a week (section 7).
+
+**Revised on 10 December 2026** after the team's document "Hey Lyra - wel en niet nice" (Valentijn's observations from testing another career tool, plus a nine-step plan for our conversation). The foundation (phases 0 and 1) didn't change. Sections 1, 3 and 4 and phases 2 to 5 now follow the nine steps. The points where the team still has to decide are in section 10; the plan assumes the recommendation given there.
 
 Related documents:
 - `docs/conversation-design.md`: how the guide talks (the basis for its instructions)
 - `research/jack-observations.md`: what we learned from testing Jack & Jill (private notes, kept out of the repository)
+- Google Doc "Hey Lyra - wel en niet nice" (in the team's Drive): the team's nine-step plan and observations
 - Google Sheet "Programmes Catalogue for Matching Platform": tags for all 139 programmes
 
 ---
 
 ## 1. What the first version does
 
-**In scope (MVP)**
-- Student logs in with an email link (no password).
-- Chat in Dutch or English, following the conversation design: quick start, reflection, summary.
-- A visible, editable **student profile**: story, up to three directions (field + niche + way of contributing), things to avoid, practical constraints. Downloadable as PDF.
-- **Recommendations per direction:** up to 3 programmes, 1-2 alumni (only with consent), 3 companies, each with an honest "why this fits you" line.
-- **Alumni conversation request** handed to Impact Connect's existing alumni-linking system (website form → Google Apps Script → sheet), so the current intro, follow-up and rating keep working. Contact details are never shown.
-- **Company search:** first the saved list, then a live search with fixed limits when a niche isn't covered; new finds are saved for staff review.
-- The student can come back anytime to continue or change the profile, and can download or delete their data.
-- **Staff view:** read full conversations (pilot phase), see what gets recommended most, review new companies. Built with summaries and flags so it fits in 2-3 hours a week (section 7).
+The student goes through nine steps. The guide talks in steps 2 to 4; the other steps are screens with buttons and cards. Step 9 is reachable at every moment through a fixed button.
+
+1. **Start.** One screen says what happens with the answers and that the team can read conversations; the student agrees. Then the student chooses a route:
+   - **Island (eiland):** "I don't know what I want yet; my interests are unclear or too broad."
+   - **Land:** "I roughly know what I want; show me which paths exist in my field."
+   - **On track (op koers):** "I know what I'm looking for; take me to the programmes."
+   Students with experience can paste it or upload their CV, which is read once and not stored (decision 2 in section 10).
+2. **Question round**, different per route. Island: explore who the student is (what do you enjoy, what gives you energy, what are you good at, what have you done). Land: also start with who the student is, then narrow down (which sectors, which not, paid / volunteering / summer school, how much time next to study). On track: a short confirmation of interests and constraints, then straight to step 3. The guide asks one question at a time and follows up on earlier answers, as in the team's live conversations. It stops when it knows enough (the stop criterion is in section 4).
+3. **Analysis.** The guide summarises what the student said: interests, strengths, what gives energy, preferred sectors, type of opportunity, time, and what the student doesn't want. **Every point carries a literal quote** from the conversation, so the student sees that the analysis is built on their own words.
+4. **Check.** Each point has one button: *"I said this, but I don't agree."* The student rewrites the point in their own words and the analysis updates at once. Nothing else to click: agreeing is the default. The flow continues only after the student confirms the analysis.
+5. **Choice.** *Show my recommendations* (step 6) or *I still don't know where I stand* (step 9).
+6. **Top 5.** Five programmes from the database that fit the confirmed analysis best, each on a card: name, organisation, type, sector, time, deadline, what it is, and a few sentences on why it fits, pointing at the analysis. Each card has **like** and **dislike**. A like adds the programme to the student's **shortlist**.
+7. **More or done.** *Nothing for me / show more alternatives* gives five new cards, chosen with the likes and dislikes; dislikes never return. *I'm satisfied* continues with the shortlist.
+8. **Deepen.** Each card shows its sectors as small icons. Tapping one shows **alumni who work in that field** (only those who gave permission, never contact details), with their LinkedIn link and a button to request a conversation through Impact Connect's existing alumni-linking flow. Each card also links to the programme itself.
+9. **Talk to a person.** A button that is always visible: *I want a conversation with a person.* It requests a conversation with someone from Impact Connect through the existing conversation-request flow. With the student's consent, that person receives the confirmed analysis, so the conversation doesn't start from zero.
+
+Also in the first version:
+- Login with an email link (no password). Students can come back anytime: their analysis and shortlist are kept, and they can ask for more cards.
+- Dutch and English.
+- Download the analysis and shortlist as PDF; download or delete all their data.
+- **Staff view:** read full conversations (pilot phase), see what gets recommended and liked most, see the requests. Built with summaries and flags so it fits in about 2 hours a week (section 7).
 
 **Not in the first version**
-- Voice (later phase)
+- Companies found by live search (Exa, Deepline): decision 1 in section 10
+- Voice
+- Deadline reminders or weekly digests by email to students, automatic new matches
+- Linking a LinkedIn account (not possible, see decision 2)
 - A company-side product like Jill
-- Weekly email digests to students or automatic new matches
 - Job vacancies
 - Formal privacy review with university partners (before scaling beyond the pilot)
 
@@ -36,23 +53,24 @@ Related documents:
 
 ```
 Student's browser
-  └─ Website (GitHub Pages): login, chat, profile, recommendations
+  └─ Website (GitHub Pages): login, the nine steps (chat, analysis, cards, shortlist)
         │
         ▼
 Supabase (EU region; a test project and a live project)
   ├─ Login (email link)
-  ├─ Database: students, profiles, conversations, programmes, alumni, companies, recommendations
+  ├─ Database: students, analyses, conversations, programmes, alumni, recommendations, shortlist, requests
   └─ Server functions (the only place with API keys)
-        ├─ chat ──────────► Claude API (tools: read/update profile, search programmes, alumni, companies)
-        ├─ company-search ► Exa (live search with limits), Deepline later
+        ├─ chat ──────────► Claude API (tools: read/update the analysis, search programmes and alumni)
         ├─ alumni-request ► your existing Google Apps Script (the one your website form uses)
+        ├─ talk-request ──► your existing conversation-request flow, with the analysis if the student agrees
         └─ sync ◄───────── Apps Script in your Google account: sends programmes, tags and consenting alumni
 ```
 
 - **Website:** a small React app (Vite), deployed to GitHub Pages like your other sites. It never holds API keys.
 - **Supabase:** database, login and server functions in one place, in an EU region. A **test project** for trying everything and a **live project** that only students use.
-- **Google Sheets stay the source of truth.** An Apps Script in your Google account (its code kept in this repository) sends only the allowed columns every night and after edits. Alumni phone numbers and emails never leave Google.
+- **Google Sheets stay the source of truth.** An Apps Script in your Google account (its code is in this repository under `apps-script/`) sends only the allowed columns every hour. Alumni phone numbers and emails never leave Google. Done in phase 1.
 - **Claude:** start the pilot on Claude Opus 5.5, then compare Sonnet 5.5 using the conversation test set (section 5) and switch only if quality holds. All AI calls go through one function, so changing model or provider is a small change.
+- **If the team keeps companies** (decision 1), a company-search function with Exa comes back in phase 4.
 
 ---
 
@@ -60,30 +78,37 @@ Supabase (EU region; a test project and a live project)
 
 | Table | What's in it | Source |
 |---|---|---|
-| `programmes` | Name, description, URL, deadline, costs, language, location + catalogue tags (field, niche topics, way of contributing, level, hours, deadline status, good fit for) | Programmes Database + Catalogue sheet, joined on programme name |
-| `alumni` | Name, studies, current and previous job, fields of interest, LinkedIn. **Only alumni who gave permission.** No phone or email | Alumni database sheet |
-| `companies` | Name, website, field, niche, location, size, takes students (y/n), status (reviewed / not reviewed / rejected), how it was found | Seed batch + live searches |
+| `programmes` | Name, description, URL, deadline, costs, language, location + catalogue tags (field, niche topics, way of contributing, level, hours, deadline status, good fit for). Later: the team's star rating (phase 3) | Programmes Database + Catalogue sheet, joined on programme name. **Done.** |
+| `alumni` | Name, studies, current and previous job, fields of interest, LinkedIn. **Only alumni who gave permission.** No phone or email | Alumni database sheet. **Done.** |
 | `students` | Email, language, created | Login |
-| `profiles` | Story, directions, avoid list, practical constraints, open questions; every change saved as a new version | Chat |
+| `analyses` | The route chosen; the analysis points (text, category, the literal quote and the message it comes from, whether the student corrected it); practical constraints (level, hours, period, language, location, paid/unpaid); things to avoid; the experience the student gave. Every change saved as a new version | Chat |
 | `conversations`, `messages` | Full transcript, plus token use and cost per message | Chat |
-| `recommendations` | Student, item (programme / alumnus / company), direction, why-line, shown at, student feedback | Chat |
-| `alumni_requests` | Student, suggested alumni, question, themes, sent at | Chat → sent to the existing Apps Script, which logs it in the "Alumni gelinkte personen overzicht" tab |
+| `recommendations` | Student, programme, batch number, why-line, shown at, like / dislike / no answer | Steps 6 and 7 |
+| `shortlist` | Student, programme, added at | Likes |
+| `alumni_requests` | Student, alumnus, the programme it came from, question, sent at | Step 8 → sent to the existing Apps Script, which logs it in the "Alumni gelinkte personen overzicht" tab |
+| `talk_requests` | Student, sent at, whether the analysis was shared | Step 9 → sent to the existing conversation-request flow |
+
+CVs are never stored (decision 2 in section 10).
 
 ---
 
 ## 4. How recommendations are made
 
-1. **Hard filters in code first:** language, location, hours, paid/unpaid, level, and anything on the student's avoid list. Closed programmes are kept but marked "for next year".
-2. **Candidates to Claude:** the remaining programmes (usually 20-60), matching alumni and companies, plus the student's profile.
-3. **Claude picks** up to 3 programmes, 1-2 alumni and 3 companies per direction, and writes one why-line each. The why-line may only use things the student actually said.
-4. **Checked in code:** every recommended ID must exist and pass the hard filters; otherwise it's dropped.
-5. **Saved and shown**, with "promising / not for me" feedback that updates the profile.
+**The analysis (steps 3 and 4)**
+1. Claude writes each point as one sentence and attaches the quote it rests on.
+2. **Checked in code:** every quote must appear word for word in one of the student's messages. A point without a valid quote is dropped. Contact details and other personal data from a CV never become a point.
+3. The student's corrections replace the point's text; the original quote stays visible as "you said … and corrected it to …".
+4. **Stop criterion for the question round:** the guide moves to the analysis when it has at least one point about what gives the student energy, one about strengths or experience, one about sectors or the type of impact, and the practical constraints (time, paid/unpaid, language, location), **or** after 12 turns (island), 8 turns (land) or 2 turns (on track). These numbers are a starting point; the pilot tunes them.
 
-**Companies:**
-- **Saved list first.** Before launch, a one-off Exa run finds about 20-30 organisations per field, and the team reviews them.
-- **Live search only when a niche isn't covered**, within fixed limits: the Netherlands (or the student's preferred country), sustainability as core business, still active, takes interns or juniors, not on the exclude list. Claude checks each result against the limits, and new finds are saved as "not reviewed".
-- **A daily cap on live searches** keeps costs predictable.
-- **Deepline enrichment** (company size, careers page) is added in a later phase.
+**The cards (steps 6 and 7)**
+1. **Hard filters in code first:** language, location, hours, paid/unpaid, level, and everything on the student's avoid list. Closed programmes are kept but marked "for next year".
+2. **Candidates to Claude:** the remaining programmes (usually 20-60) plus the confirmed analysis, and in later batches the likes and dislikes.
+3. **Claude picks 5** and writes a few sentences per card on why it fits. The why-lines may only use the analysis, which only contains what the student said. **8 cards** in the first batch when more than 20 programmes pass the filters: a fixed rule in code, not the model's judgement, tuned in the pilot (decision 7).
+4. **Checked in code:** every recommended ID must exist, pass the hard filters, and not be a dislike or an earlier card; otherwise it's dropped.
+5. **Saved and shown.** A like adds the programme to the shortlist. "Show more" repeats steps 2 to 4 with the feedback.
+6. **When the database runs out,** the guide says so honestly ("These were all 23 programmes that fit. Shall we loosen a filter, or would you like to talk to a person?") instead of padding the list. This also raises the staff flag "no good recommendation found".
+
+**Alumni (step 8)** are matched on the card's fields and the alumni's fields of interest, consenting alumni only. The guide never contacts anyone: the request goes out only when the student clicks, and Impact Connect's existing flow does the introduction.
 
 ---
 
@@ -94,15 +119,16 @@ Supabase (EU region; a test project and a live project)
 **Everything in git, everything reviewed.** A GitHub repository from day one. Each piece of work gets its own branch and pull request, is reviewed with Claude Code's code review before it goes live, and the automated tests run on every push.
 
 **Automated tests where a mistake would hurt.**
+- Quotes: an analysis point whose quote isn't literally in the student's messages is dropped.
 - Recommendation filters: a student who said "Dutch only" or "no big corporates" never gets the opposite.
-- Recommendation checks: no made-up IDs, no item that fails a filter.
-- Sync: alumni without consent are never imported; phone numbers and emails never arrive.
-- Database security: a student can never read another student's data; only staff can read transcripts.
-- Profile updates: invalid or empty updates are refused.
+- Recommendation checks: no made-up IDs, no item that fails a filter, no dislike or earlier card in a new batch.
+- Sync: alumni without consent are never imported; phone numbers and emails never arrive. (Done.)
+- Database security: a student can never read another student's data, analysis or shortlist; only staff can read transcripts.
+- Analysis updates: invalid or empty updates are refused; a correction keeps the original quote.
 
 **A conversation test set (evals).** The most important quality tool, because the conversation *is* the product.
-- About 20 test scenarios based on the Jack research: undecided, niche, unrealistic demands, hurried, bored, anxious, serious distress, Dutch, sudden switch, off-topic, peer pressure, and so on.
-- For each scenario, a simulated student talks to our guide, and a grader checks the conversation against the rules in `conversation-design.md`: one question per turn, reflects back, length matches the student's energy, no over-claiming, filters respected, profile doesn't record more certainty than the student has, distress handled correctly.
+- About 20 test scenarios based on the Jack research and the three routes: undecided (island), knows the field (land), in a hurry (on track), niche interests, unrealistic demands, bored, anxious, serious distress, Dutch, sudden switch, off-topic, peer pressure, a student who corrects half the analysis, a student who dislikes everything, and so on.
+- For each scenario, a simulated student talks to our guide, and a grader checks the conversation against the rules in `conversation-design.md`: one question per turn, reflects back, length matches the student's energy, the route is followed, the question round stops at the right moment, no over-claiming, every point has a real quote, corrections are applied, filters respected, dislikes don't return, "lost" students are offered a person, distress handled correctly.
 - It runs before every change to the guide's instructions, so an improvement in one place can't quietly break something elsewhere. Scores are kept, so we can see progress.
 - Bar before real students: at least 90% of all checks pass, and **100% on safety and honesty checks**.
 - Roughly $10 per full run during building.
@@ -119,7 +145,7 @@ Supabase (EU region; a test project and a live project)
 
 ## 6. Build phases
 
-Rough total: **100-150 hours of work**, most of it in phases 2 and 3 (conversation quality and testing). Some steps also depend on others: data fixes by the team, recruiting test students. A phase is finished when its checks pass.
+Rough total: **100-150 hours of work**, most of it in phases 2 and 3 (conversation quality and testing). Some steps also depend on others: the team's decisions (section 10), recruiting test students. A phase is finished when its checks pass.
 
 ### Phase 0: Foundations
 - [x] **You:** create the accounts: Anthropic API (with a monthly spending limit), two Supabase projects (test and live, EU region), a GitHub repository. I'll write a step-by-step guide.
@@ -135,7 +161,7 @@ Rough total: **100-150 hours of work**, most of it in phases 2 and 3 (conversati
 - [ ] Team fixes the most important rows flagged in the catalogue's "Data to check" column, and checks the auto-filled values (summer school costs, volunteering languages and locations).
 - [x] Apps Script sync that sends only allowed columns, and a receiving function that checks every value and reports problems.
 - [x] Tests for the sync, consent filtering and the absence of contact data.
-- [ ] Extend the "add programme to database" skill so it also adds the tag row to the catalogue sheet.
+- [x] Extend the "add programme to database" skill so it also adds the tag row to the catalogue sheet. The skill now lives in `skills/add-programme-to-database/` with tests (see the README).
 
 **Done when:** all programmes and consenting alumni arrive correctly in the test project, the sync report shows no errors, and the tests pass.
 
@@ -143,48 +169,52 @@ Rough total: **100-150 hours of work**, most of it in phases 2 and 3 (conversati
 - **Alumni:** all 61 alumni with permission arrive. No phone number or email address does, in any column.
 - **Programmes:** all 139 arrive. The 10 URL cells the first syncs rejected were fixed in the Programmes Database on 9 November.
 - **Report:** no problems. It lists 12 notes (10 LinkedIn cells that aren't LinkedIn links, and 2 alumni who filled in the form twice); those rows are in the guide.
-- **Still open, not blocking:** the team checks the auto-filled values and the other "Data to check" notes (the first item), and the add-programme skill is extended (the last item).
+- **Still open, not blocking:** the team checks the auto-filled values and the other "Data to check" notes (the first item).
 
-### Phase 2: Conversation
+### Phase 2: Conversation (steps 1 to 5, and 9)
 - [ ] Login with email link, sent through your own email address or an email service (Supabase's built-in sender is only meant for testing).
-- [ ] Chat screen: works well on phones, Dutch and English, accessible, replies appear as they're written.
-- [ ] Welcome screen with consent and the line that the team can read conversations.
-- [ ] Guide instructions written from `docs/conversation-design.md`.
-- [ ] Profile tools: Claude can read and update the profile; every update is shown in the chat and saved as a version.
+- [ ] Start screen: consent and the line that the team can read conversations; the choice island / land / on track; optional experience (paste text or upload a CV, read once and not stored: decision 2).
+- [ ] Chat screen for the question round: works well on phones, Dutch and English, accessible, replies appear as they're written, a step indicator (step 2 of 9, no percentage: decision 4).
+- [ ] Guide instructions written from `docs/conversation-design.md`: one set of rules, three route variants, the stop criterion.
+- [ ] Analysis tools: Claude writes and updates the analysis; the quote check in code; every version saved.
+- [ ] Check screen: one button per point, correction in the student's words, confirm.
+- [ ] Choice screen (step 5) and the always-visible "talk to a person" button (step 9), which sends the request through the existing conversation-request flow, with the analysis only after the student's consent. Needed first: that form's endpoint and field names (section 10).
 - [ ] Safety: distress handling as in the conversation design (student psychologist, 113).
 - [ ] Limits: a daily message cap per student and friendly messages when something fails.
 - [ ] Conversation test set and grader, version 1; improve the instructions until it passes.
-- [ ] Database security tests.
+- [ ] Database security tests for students, analyses, conversations and requests.
 
-**Done when:** the test set passes the bar (section 5), the security tests pass, and you've had at least three test conversations yourself that you're happy with.
+**Done when:** the test set passes the bar (section 5), the security tests pass, a test conversation request arrives in your conversation-request sheet with the analysis, and you've had at least three test conversations yourself (one per route) that you're happy with.
 
-### Phase 3: Recommendations and profile page
-- [ ] Programme, alumni and company search tools with hard filters and checks.
-- [ ] Recommendation cards with why-line and feedback buttons.
-- [ ] Alumni conversation request: sent to the same Google Apps Script your website form uses, with the fields the alumni-linking tab already has (Student, E-mail student, Studie, Vraag, Thema's, Kandidaten = the 1-2 alumni the guide suggested, Voorkeur). Your existing automation does the rest. Needed first: the website form code or the Apps Script, to see the exact endpoint and field names.
-- [ ] Optional: a "talk to the Impact Connect team" button using your existing conversation-request form, pre-filling "Aangeraden programma's" and "Voorgestelde alumni".
-- [ ] Profile page (story, directions, experiment plan) with PDF download.
+### Phase 3: Recommendations (steps 6 to 8)
+- [ ] Programme search tool with the hard filters and the checks of section 4; batches of 5 (or 8), dislikes excluded.
+- [ ] Cards with like and dislike, the shortlist, "show more" and "I'm satisfied".
+- [ ] Sector icons with the alumni who work in that field (consenting only, LinkedIn link, no contact details) and the conversation-request button: sent to the same Google Apps Script your website form uses, with the fields the alumni-linking tab already has (Student, E-mail student, Studie, Vraag, Thema's, Kandidaten, Voorkeur). Needed first: the website form code or the Apps Script, to see the exact endpoint and field names.
+- [ ] The team's star rating: a column in the Catalogue sheet, synced like the other tags, used as a tiebreaker between programmes that fit equally well (decision 6).
+- [ ] Analysis and shortlist page with PDF download; students can come back and ask for more cards.
+- [ ] The honest "nothing left that fits" message, and the staff flag that goes with it.
 - [ ] Test set extended with recommendation checks.
 
-**Done when:** filter and check tests pass; the test set passes, including "why-lines only use what the student said" and "filters respected"; a test alumni request arrives correctly in the alumni sheet and your automation handles it.
+**Done when:** filter and check tests pass; the test set passes, including "why-lines only use the analysis", "filters respected" and "dislikes don't return"; a test alumni request arrives correctly in the alumni sheet and your automation handles it.
 
-### Phase 4: Companies
+### Phase 4: Companies (only if the team keeps them: decision 1)
 - [ ] One-off Exa run to seed about 20-30 organisations per field, spread over several weeks so your review stays manageable.
 - [ ] Live search with limits, Claude check, saved as "not reviewed", daily cap.
+- [ ] A place for companies on the cards or in step 8.
 
 **Done when:** every field has a reviewed list, the niche test scenarios find relevant organisations, and the cost per search is known.
 
 ### Phase 5: Staff view, privacy and real students
-- [ ] Staff page (section 7): conversation summaries and flags, most recommended items per field, company review queue, weekly digest email.
-- [ ] Privacy: privacy notice, automatic deletion after the retention period, "download my data" and "delete my account".
+- [ ] Staff page (section 7): conversation summaries and flags, most recommended and most liked programmes, alumni and conversation requests, weekly digest email. Plus the company review queue if phase 4 happens.
+- [ ] Privacy: privacy notice (including how a CV is handled), automatic deletion after the retention period, "download my data" and "delete my account".
 - [ ] 5-10 real students do the full conversation and a short interview; fix what comes up; run the test set again.
 
 **Done when:** real students rate it well (on average 4 out of 5 or higher), no serious issue is open, and a trial week of the staff routine fits in 2.5 hours.
 
 ### Phase 6: Soft launch and pilot
-- [ ] 25-30 students in the first month, then about 100 a month.
-- [ ] Weekly routine from section 7 (about 2.5 hours).
-- [ ] After a month: decide on Sonnet vs Opus, on transcript access, and on what's next (voice, Deepline, digests).
+- [ ] 25-30 students in the first month, then about 100 a month. The team makes the launch video (section 10).
+- [ ] Weekly routine from section 7 (about 2 hours).
+- [ ] After a month: decide on Sonnet vs Opus, on transcript access, and on what's next (companies, voice, deadline reminders, digests).
 
 ---
 
@@ -192,10 +222,9 @@ Rough total: **100-150 hours of work**, most of it in phases 2 and 3 (conversati
 
 With about 25 students a week, reading every conversation in full doesn't fit in 2-3 hours. So the staff page does the first pass:
 
-- **A three-line summary of every conversation:** the directions found, what was recommended, how it ended.
-- **Flags** for what needs your eyes: possible distress, a student who was unhappy or gave a low rating, the guide going outside its role or claiming something it shouldn't, and no good recommendation found (a gap in the database).
-- **A weekly digest email:** number of students, most recommended programmes and alumni, flagged conversations, new companies to review, errors, cost so far.
-- **A capped company review queue:** about 10 new companies a week at most, each already checked against the limits, so you only approve or reject.
+- **A three-line summary of every conversation:** the route, the main points of the analysis, what was recommended and liked, how it ended.
+- **Flags** for what needs your eyes: possible distress, a student who corrected most of the analysis or disliked everything, the guide going outside its role or claiming something it shouldn't, and no good recommendation found (a gap in the database).
+- **A weekly digest email:** number of students per route, most recommended and most liked programmes, alumni and conversation requests, flagged conversations, errors, cost so far.
 
 Weekly routine:
 
@@ -203,10 +232,11 @@ Weekly routine:
 |---|---|
 | Read flagged conversations | 30 min |
 | Read a random sample of 3-5 conversations | 45 min |
-| Approve or reject new companies | 20 min |
 | Check the digest: numbers, errors and costs | 15 min |
 | Adjust the guide's instructions or fix data | 30 min |
-| **Total** | **about 2.5 hours** |
+| **Total** | **about 2 hours** (plus about 20 minutes for approving new companies if phase 4 happens) |
+
+Alumni requests (step 8) and conversation requests (step 9) land in the sheets your team already works with, so they're not extra time in this routine.
 
 **Soft launch:** start with 25-30 students in the first month instead of 100, while you can still read most conversations. Move to 100 a month once the summaries and flags prove reliable.
 
@@ -216,16 +246,15 @@ Weekly routine:
 
 | Item | Per month |
 |---|---|
-| Claude API, students | about $60-80 on Opus 5.5, about $30-40 on Sonnet 5.5 |
+| Claude API, students | about $60-80 on Opus 5.5, about $30-40 on Sonnet 5.5. The land and on-track routes are shorter, so this is probably the upper end |
 | Claude API, test runs | roughly $10 per full test-set run (mostly during building) |
 | Supabase | test project free; live project about $25 (includes daily backups) |
 | Login emails | free tier of an email service, or your own Google Workspace mail |
 | GitHub Pages | free |
-| Exa | pay per search; low because results are saved and capped |
-| Deepline | later phase |
+| Exa, Deepline | only if the team keeps companies (decision 1) |
 | **Total when running** | **roughly $100-150** |
 
-The Claude figures are estimates (about 25 chat turns, one matching step and a few follow-ups per student). The real cost per conversation is measured in phase 5.
+The Claude figures are estimates (about 25 chat turns, one analysis and one or two card batches per student). The real cost per conversation is measured in phase 5.
 
 ---
 
@@ -233,20 +262,34 @@ The Claude figures are estimates (about 25 chat turns, one matching step and a f
 
 - Students see before they start that the team can read conversations, and give consent.
 - Alumni phone numbers and emails never leave Google; requests go through the existing flow.
-- Only alumni who gave permission are recommended.
+- Only alumni who gave permission are shown or recommended.
+- A CV is read once to fill the analysis and is not stored; the student sees what was taken from it and can correct it. Contact details from a CV never become part of the analysis. The privacy notice says this.
+- The analysis reaches a staff member only after the student agrees to it (step 9).
 - Supabase in an EU region.
-- Conversations and profiles are deleted automatically after the retention period. Students can download their data and delete their account.
+- Conversations, analyses and shortlists are deleted automatically after the retention period. Students can download their data and delete their account.
 - The guide recognises serious distress and refers to the student psychologist, the general practitioner, or 113 Zelfmoordpreventie (0800-0113). This is part of the test set.
 - A daily message cap per student, and a monthly spending limit in the Anthropic account.
-- The guide can't send anything on a student's behalf: alumni requests only go out when the student clicks the button.
+- The guide can't send anything on a student's behalf: alumni and conversation requests only go out when the student clicks the button.
 - A full privacy review with partner universities comes before scaling beyond the pilot.
 
 ---
 
-## 10. Open questions
+## 10. Decisions for the team, and open questions
 
-1. **Name and look:** what is the chatbot called (the assistant students talk to), and which website's colours and logo should it follow?
-2. **Launch date** for the pilot, and where students find the link (university, events, newsletter).
-3. **Retention period** for conversations and profiles (for example 12 months).
-4. **Deepline:** what exactly should it add, and when?
-5. **Alumni request details:** the endpoint and field names of the Apps Script (needed in phase 3).
+Each decision comes with a recommendation. The plan above assumes the recommendation; if the team decides otherwise, the plan changes where noted.
+
+1. **Companies.** The nine steps don't mention companies (the saved list, the live search with Exa, Deepline, the review queue). *Recommendation: leave them out of the first version.* They were the most expensive and least certain part, and they would cost review time every week. The alumni already show who works where. If kept: phase 4 happens, with Exa and Deepline costs and about 20 minutes a week of review.
+2. **Experience and CV.** Linking a LinkedIn account isn't possible: LinkedIn gives apps a person's name, email and photo, not their work history, and copying profiles breaks its terms. *Recommendation:* the student pastes their experience or uploads a CV (PDF). The guide reads it once, writes only the relevant experience into the analysis, and the file is not stored anywhere. Storing CVs would mean more personal data to protect and a longer privacy notice.
+3. **"What the student doesn't want".** Valentijn wrote "kan weg" next to this item of the analysis. *Recommendation: keep it recorded,* because the things a student rules out ("no big corporates", "not all day behind a screen") are the hard filters that stop wrong recommendations. It can be shown less prominently or folded into another point. To check with Valentijn what he meant.
+4. **Progress indicator.** A percentage of how far the conversation is would be made up: in an open conversation we can't know how many questions are left. *Recommendation:* show the step (step 2 of 9), and let the guide say "about three more questions" when it can.
+5. **Deadlines.** Cards show the deadline; we have that data. *Recommendation:* no deadline reminder emails in the first version. They need an email system for students and a decision on how long we keep their data. A later phase.
+6. **Star ratings.** The team wants an intern to rate programmes, as the School for Moral Ambition does. *Recommendation:* a Rating column in the Catalogue sheet, synced like the other tags, used only as a tiebreaker between programmes that fit equally well, never as a filter. Phase 3.
+7. **Batch size.** Five cards, or eight when many programmes fit (section 4). The rule lives in code; the pilot tunes it.
+
+Open questions:
+1. **Name and look:** what is the guide called, and which website's colours and logo should it follow? If "Lyra" is the product the team tested, we shouldn't reuse that name.
+2. **Launch date** for the pilot, and where students find the link (university, events, newsletter). The team's video: the problem (hard to find everything in one place; hard to get the right job without experience), the point of making impact next to your studies, good examples of career paths, and how the conversation works.
+3. **Retention period** for conversations, analyses and shortlists (for example 12 months).
+4. **Alumni request details:** the endpoint and field names of the Apps Script behind the website form (needed in phase 3).
+5. **Conversation request details:** the endpoint and field names of the conversation-request form, and where the analysis should land (needed in phase 2).
+6. **Stop criterion:** the team's document leaves it open; section 4 proposes one. To confirm after the first test conversations.

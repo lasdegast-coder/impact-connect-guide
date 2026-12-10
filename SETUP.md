@@ -60,4 +60,4 @@ In the project folder:
 
 - **Phase 1:** an Apps Script in your Google account for the data sync. I'll write it; you paste it in.
 - **Phase 2:** an email sender for the login emails (your own Google Workspace mail or an email service), because Supabase's built-in sender is only meant for testing.
-- **Phase 4:** an Exa account for the company search.
+- **Phase 4, only if the team keeps companies** (PLAN.md, section 10, decision 1): an Exa account for the company search.
