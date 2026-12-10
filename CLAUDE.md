@@ -30,3 +30,5 @@ The person maintaining this is not a professional developer. Explain changes pla
 ## Before you finish a change
 
 Run `npm run typecheck`, `npm test`, `npm run check:functions` and `npm run test:functions`. If you changed migrations or database tests, say that the database tests only run on GitHub and check the Actions result after pushing.
+
+never use a ; or ·
