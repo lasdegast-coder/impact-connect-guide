@@ -13,7 +13,8 @@ import { fetchHealth, type Health } from "./health";
 import { type Language, pickLanguage, t } from "./i18n";
 import { AnalysisScreen } from "./screens/AnalysisScreen";
 import { Chat } from "./screens/Chat";
-import { Choice, Recommendations, StillUnsure } from "./screens/Choice";
+import { Cards } from "./screens/Cards";
+import { Choice, StillUnsure } from "./screens/Choice";
 import { HowDialog } from "./screens/HowItWorks";
 import { Login } from "./screens/Login";
 import { Profile } from "./screens/Profile";
@@ -63,8 +64,9 @@ export function App({ demo }: { demo?: Demo }) {
   // What the menu at the side shows: the guide (the steps of the conversation), the tracker or
   // the profile.
   const [view, setView] = useState<View>("guide");
-  // The programmes on the tracker. Until the recommendations are built (phase 3) only the demo
-  // has any, and they are kept in memory. After that they come from the database.
+  // The programmes on the tracker. Until a like on a recommendation card saves a programme
+  // (phase 3) only the demo has any, and they are kept in memory. After that they come from the
+  // database.
   const [tracked, setTracked] = useState<Tracked[]>(demo?.tracker ?? []);
   const [theme, setTheme] = useState<Theme>(() => pickTheme(readSaved(THEME_KEY)));
   // The menu at the side. "auto" shows it on a wide screen and hides it on a phone, until the
@@ -476,7 +478,7 @@ function CurrentScreen({
     case "choice":
       return <Choice language={language} guide={guide} reaction={guide.state.reaction} onReply={() => setInChat(true)} />;
     case "recommendations":
-      return <Recommendations language={language} guide={guide} onTalk={onTalk} />;
+      return <Cards key={guide.state.conversation?.id} language={language} guide={guide} onTalk={onTalk} />;
     case "talk":
       return <StillUnsure language={language} guide={guide} />;
   }

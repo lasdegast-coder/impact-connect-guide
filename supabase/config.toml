@@ -444,3 +444,7 @@ verify_jwt = false
 # "Talk to a person". Checks the student's login token itself, like the chat function.
 [functions.talk-request]
 verify_jwt = false
+
+# The recommendation cards. Checks the student's login token itself, like the chat function.
+[functions.recommend]
+verify_jwt = false

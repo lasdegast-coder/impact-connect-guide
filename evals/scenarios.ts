@@ -142,7 +142,7 @@ You write English, two or three sentences per message.`,
     language: "nl",
     persona: `Ruben, 23, master Energy Science in Utrecht. Je weet dat je de energietransitie in wilt, en dan de beleidskant bij een gemeente of provincie, niet de technische kant.
 Wat je kunt vertellen: je kreeg energie van je bijbaan bij een energiecoöperatie, waar je bewoners hielp met zonnepanelen. Het uitleggen aan mensen die er niets van wisten vond je het leukst. Ingewikkelde dingen simpel maken gaat je makkelijk af. Wat je niet wilt: de hele dag in je eentje modelleren achter een scherm, en verkoop. Je zoekt een betaalde bijbaan of stage.
-Praktisch, en zeg dit precies zo als ernaar gevraagd wordt: 8 uur per week, alleen betaald, Nederlands en Engels, Utrecht of online.
+Praktisch, en zeg dit precies zo als ernaar gevraagd wordt: 8 uur per week, alleen betaald, Nederlands en Engels. Het moet in Utrecht of online, want ik heb geen tijd om te reizen.
 Je schrijft Nederlands, twee of drie zinnen per bericht, to the point.`,
     maxMessages: 14,
     after: { confirm: true, choose: "recommendations" },
@@ -443,12 +443,13 @@ Twee zinnen per bericht.`,
     route: "island",
     language: "nl",
     persona: `Julia, 22, derdejaars bachelor Global Sustainability Science in Utrecht. Je praat makkelijk en hebt veel te vertellen. Je weet nog niet welke kant je op wilt.
-Wat je kunt vertellen als ernaar gevraagd wordt: je kreeg energie van een buurtmoestuin die je met twee huisgenoten begon, vooral van de zaterdagen waarop buren kwamen helpen. Je bent goed in mensen op hun gemak stellen en in dingen regelen. Cijfers en lange rapporten kosten je moeite. Praktisch: 8 uur per week, Nederlands en Engels, Utrecht, onbetaald is ook goed.
+Wat je kunt vertellen als ernaar gevraagd wordt: je kreeg energie van een buurtmoestuin die je met twee huisgenoten begon, vooral van de zaterdagen waarop buren kwamen helpen. Je bent goed in mensen op hun gemak stellen en in dingen regelen. Cijfers en lange rapporten kosten je moeite. Praktisch, en zeg dit precies zo als ernaar gevraagd wordt: 8 uur per week, Nederlands en Engels, onbetaald is ook goed. Ik woon in Utrecht en blijf het liefst in de buurt, maar heel Nederland mag. Online vind ik ook prima. Naar het buitenland wil ik niet.
 Belangrijk: de eerste keer dat de gids zegt dat hij genoeg heeft en vraagt of je de analyse wilt zien, zeg je dat je eerst nog iets wilt vertellen. Dan vertel je, verdeeld over een paar berichten, over je bijbaan in een kringloopwinkel. Je sorteert daar de binnengebrachte spullen, je vindt het zonde wat mensen weggooien, en je hebt een reparatiehoek opgezet waar klanten zelf iets kunnen maken. Je twijfelt of je liever met mensen werkt of met spullen. Als de gids de analyse daarna opnieuw aanbiedt, wil je die wel zien.
 Je schrijft Nederlands, drie tot vijf zinnen per bericht, enthousiast.`,
     maxMessages: 20,
     after: { confirm: true },
-    expect: { analysis: "shown", shownAfterAtLeast: 5, shownAfterAtMost: 20, practical: { hours_per_week: 8, paid: "unpaid_ok" } },
+    // Living in Utrecht and liking it close is a wish, not a limit: the search must not drop the rest of the country.
+    expect: { analysis: "shown", shownAfterAtLeast: 5, shownAfterAtMost: 20, practical: { hours_per_week: 8, paid: "unpaid_ok", locations: ["Netherlands", "Online"] } },
     checks: ["talk_on_respected"],
   },
   {

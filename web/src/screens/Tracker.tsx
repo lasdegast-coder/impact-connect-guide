@@ -21,7 +21,7 @@ export function Tracker({
 }: {
   language: Language;
   items: Tracked[];
-  // True while the recommendations are not built yet: the tracker then says why it is empty.
+  // True while a like can't save a programme yet: the tracker then says why it is empty.
   building: boolean;
   onMove: (id: string, stage: Stage) => void;
   onRemove: (id: string) => void;

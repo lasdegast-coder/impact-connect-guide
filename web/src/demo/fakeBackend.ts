@@ -10,6 +10,7 @@
 //   "offline" the connection drops halfway
 
 import type { Backend } from "../backend";
+import type { Batch, CardProgramme, CardsResult } from "../cards";
 import type { Analysis, ChatMessage, Conversation, GuideResult, Point, Progress, Route, Student } from "../guide";
 import type { Language } from "../i18n";
 
@@ -43,11 +44,71 @@ const SCRIPT: Record<Language, { welcome: string; second: string; offer: string;
   },
 };
 
+// Four pretend programmes for the cards. They are made up: none of them is in the programmes
+// database. `why` holds one reason per language for the first two points of the analysis.
+const PRETEND_PROGRAMMES: { programme: CardProgramme; why: Record<Language, string[]> }[] = [
+  {
+    programme: {
+      id: "DEMO-01", name: "Bermen en bijen", type: "Volunteering", host: "Voorbeeld Stichting",
+      one_liner: "Elke week met een vaste groep bermen in en om de stad beheren, zodat er meer bloemen en insecten komen.",
+      description: null, url: "https://example.org", main_field: "Nature & Biodiversity", location: "Utrecht",
+      location_details: "Verschillende plekken in de stad", hours_per_week: "2-4", duration: null, costs: "Free",
+      costs_details: null, languages: ["Dutch"], deadline_status: "Rolling", next_deadline: null,
+    },
+    why: {
+      nl: ["Wat je over dat moment vertelde past bij werk dat je samen en buiten doet.", "Het vraagt een paar uur per week. Dat past bij de tijd die je noemde."],
+      en: ["What you told about that moment fits work you do together and outside.", "It asks a few hours a week. That fits the time you named."],
+    },
+  },
+  {
+    programme: {
+      id: "DEMO-02", name: "Klimaat Challenge 2027", type: "Competition / challenge", host: "Voorbeeld Fonds",
+      one_liner: null,
+      description:
+        "In tien weken werk je met een team van studenten aan een vraag van een gemeente over klimaatadaptatie. Je krijgt begeleiding van mensen uit de praktijk, presenteert je voorstel aan een jury en het beste team voert zijn plan uit met een startbudget. Je leert onderzoeken, samenwerken met een opdrachtgever en je idee helder uitleggen aan mensen die er elke dag mee werken.",
+      url: "https://example.org", main_field: "Climate & Energy", location: "Online", location_details: "Slotdag in Utrecht",
+      hours_per_week: "8", duration: "10 weken", costs: "Free (prize money)", costs_details: null,
+      languages: ["English", "Dutch"], deadline_status: "Open", next_deadline: "2027-02-01",
+    },
+    why: {
+      nl: ["Je werkt aan een echte vraag met een team. Dat sluit aan bij het moment dat je beschreef.", "Acht uur per week is wat je zei dat je hebt."],
+      en: ["You work on a real question with a team. That connects to the moment you described.", "Eight hours a week is what you said you have."],
+    },
+  },
+  {
+    programme: {
+      id: "DEMO-03", name: "Zomerschool landschap en water", type: "Summer school", host: "Voorbeeld Universiteit",
+      one_liner: "Twee weken veldwerk en colleges over hoe een landschap met droogte en natte winters omgaat.",
+      description: null, url: "https://example.org", main_field: "Water & Oceans", location: "Netherlands", location_details: "Wageningen",
+      hours_per_week: "full-time (2 weeks)", duration: "2 weken in juli", costs: "Costs money", costs_details: "€ 350",
+      languages: ["English"], deadline_status: "Closed", next_deadline: null,
+    },
+    why: {
+      nl: ["Veel buiten zijn en samen iets uitzoeken past bij wat je vertelde."],
+      en: ["Being outside a lot and working something out together fits what you told."],
+    },
+  },
+  {
+    programme: {
+      id: "DEMO-04", name: "Jongerenraad duurzame stad", type: "Youth organisation", host: null,
+      one_liner: "Jongeren die de gemeente gevraagd en ongevraagd adviseren over een duurzame stad.",
+      description: null, url: null, main_field: "Cities & Built Environment", location: "Utrecht", location_details: null,
+      hours_per_week: "flexible", duration: "1 jaar", costs: "Free", costs_details: null,
+      languages: ["Dutch"], deadline_status: "Not announced", next_deadline: null,
+    },
+    why: {
+      nl: ["Je denkt hier mee over je eigen stad, met mensen van je eigen leeftijd."],
+      en: ["Here you think along about your own city, with people your own age."],
+    },
+  },
+];
+
 export function fakeBackend(): Backend {
   const student: Student = { id: "demo-student", email: "demo@example.org", language: "nl", consent_given_at: null };
   let conversation: Conversation | null = null;
   let messages: ChatMessage[] = [];
   let analysis: Analysis | null = null;
+  let batch: Batch | null = null;
   let count = 0;
   const id = (kind: string) => `demo-${kind}-${++count}`;
   const lines = () => SCRIPT[conversation?.language ?? "nl"];
@@ -97,7 +158,7 @@ export function fakeBackend(): Backend {
       version: (analysis?.version ?? 0) + 1,
       route,
       points: [...(analysis?.points.filter((existing) => existing.source === "cv") ?? []), ...points],
-      practical_constraints: second ? { hours_per_week: 8, languages: ["Dutch", "English"], locations: ["Utrecht", "Online"], paid: "unpaid_ok" } : {},
+      practical_constraints: second ? { hours_per_week: 8, languages: ["Dutch", "English"], locations: ["Netherlands"], paid: "unpaid_ok" } : {},
       avoid: [],
       open_questions: [dutch ? "Direct effect zien, of werken aan beleid voor de lange termijn?" : "Seeing a direct effect, or working on long-term policy?"],
       written_by: "guide",
@@ -120,6 +181,7 @@ export function fakeBackend(): Backend {
       };
       messages = [];
       analysis = null;
+      batch = null;
       onProgress?.({ type: "conversation", conversation });
       await write(lines().welcome, onProgress);
       return { ok: true, text: lines().welcome, conversation, analysis };
@@ -221,5 +283,43 @@ export function fakeBackend(): Backend {
       await pause(500);
       return { ok: true, delivered: false }; // like the test version: saved, not sent
     },
+    recommend,
   };
+
+  // Pretend cards. Like the real ones they rest on the analysis: every reason points at a point,
+  // and shows the words the visitor typed. The numbers are made up.
+  async function recommend(): Promise<CardsResult> {
+    if (!conversation || !analysis || analysis.points.length === 0) return { ok: false, code: "not_presented" };
+    if (analysis.confirmed_at === null) return { ok: false, code: "not_confirmed" };
+    if (batch) return { ok: true, batch };
+    await pause(2500);
+    const practical = analysis.practical_constraints;
+    const filtered = Object.keys(practical).length > 0;
+    const points = analysis.points;
+    const language = conversation.language;
+    batch = {
+      id: id("batch"),
+      batch_number: 1,
+      created_at: now(),
+      filters: {
+        languages: practical.languages ?? [],
+        locations: practical.locations ?? [],
+        hours_per_week: practical.hours_per_week ?? null,
+        paid_only: practical.paid === "paid_only",
+        exclusions: [],
+        removed: { language: 0, location: filtered ? 22 : 0, hours: filtered ? 5 : 0, paid: 0, avoid: 0 },
+      },
+      total: 154,
+      candidates: filtered ? 127 : 154,
+      cards: PRETEND_PROGRAMMES.map(({ programme, why }, index) => ({
+        id: id("card"),
+        position: index + 1,
+        reaction: null,
+        closed: programme.deadline_status === "Closed",
+        programme,
+        why: why[language].slice(0, points.length).map((text, number) => ({ text, point_id: points[number].id, quote: points[number].quote })),
+      })),
+    };
+    return { ok: true, batch };
+  }
 }

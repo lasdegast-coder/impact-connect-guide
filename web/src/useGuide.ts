@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useReducer, useRef } from "react";
 import type { TalkResult } from "./api";
 import type { Backend } from "./backend";
+import type { CardsResult } from "./cards";
 import type { GuideResult, Route } from "./guide";
 import type { Language } from "./i18n";
 import { type GuideState, initialState, reduce, waitsForGuide } from "./state";
@@ -22,6 +23,8 @@ export type Guide = {
   correct(pointId: string, text: string): Promise<GuideResult>;
   confirm(): Promise<void>;
   choose(choice: "recommendations" | "unsure"): Promise<void>;
+  // The recommendation cards of this conversation (steps 6 and 7).
+  recommend(): Promise<CardsResult>;
   // "I want a conversation with a person": only ever called from the button the student clicks.
   talk(request: { shareAnalysis: boolean; message: string }): Promise<TalkResult>;
   setLanguage(language: Language): void;
@@ -67,6 +70,9 @@ export function useGuide(userId: string | null, backend: Backend): Guide {
   );
 
   const conversationId = () => latest.current.conversation?.id;
+  // The request for cards that is under way, so the same conversation is never asked twice at
+  // the same moment (the first time, the guide chooses the programmes and that costs money).
+  const cardsRequest = useRef<{ id: string; result: Promise<CardsResult> } | null>(null);
 
   return {
     state,
@@ -131,6 +137,17 @@ export function useGuide(userId: string | null, backend: Backend): Guide {
     async choose(choice) {
       if (!conversationId()) return;
       await ask({ action: "choose", conversation_id: conversationId(), choice }, { writing: false });
+    },
+
+    recommend() {
+      const id = conversationId();
+      if (!id) return Promise.resolve({ ok: false, code: "not_found" });
+      if (cardsRequest.current?.id === id) return cardsRequest.current.result;
+      const result = backend.recommend(id).finally(() => {
+        if (cardsRequest.current?.result === result) cardsRequest.current = null;
+      });
+      cardsRequest.current = { id, result };
+      return result;
     },
 
     talk({ shareAnalysis, message }) {

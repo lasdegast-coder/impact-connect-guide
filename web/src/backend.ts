@@ -2,7 +2,8 @@
 // one below (the database and the server functions). The demo page (demo.html) puts a pretend
 // one in its place, so the screens can be tried without logging in or calling the guide.
 
-import { askGuide, sendTalkRequest, type TalkRequest, type TalkResult } from "./api";
+import { askForCards, askGuide, sendTalkRequest, type TalkRequest, type TalkResult } from "./api";
+import type { CardsResult } from "./cards";
 import { loadEverything, type Loaded, saveConsent, saveLanguage } from "./data";
 import type { GuideResult, Progress } from "./guide";
 import type { Language } from "./i18n";
@@ -13,6 +14,7 @@ export type Backend = {
   saveLanguage(userId: string, language: Language): Promise<void>;
   ask(body: Record<string, unknown>, onProgress?: (progress: Progress) => void): Promise<GuideResult>;
   sendTalkRequest(request: TalkRequest): Promise<TalkResult>;
+  recommend(conversationId: string): Promise<CardsResult>;
 };
 
 export const realBackend: Backend = {
@@ -21,4 +23,5 @@ export const realBackend: Backend = {
   saveLanguage,
   ask: askGuide,
   sendTalkRequest,
+  recommend: askForCards,
 };

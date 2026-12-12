@@ -51,7 +51,8 @@ The screens, one file each in `web/src/screens/`:
 | 1 | Consent and the route (island, land, on track) | `Start.tsx` |
 | 2 | The conversation, with the guide's answer appearing as it is written. Where the menu stands beside the screen, the conversation is one white sheet on the soft page, with the bar to type in inside it, so it is the lightest part of the screen. On a phone it has no sheet. The student always types their own answer: there are no ready-made answers to click. Every message tells the server which language the website is in, so when the student switches language the guide continues in that language. Earlier messages stay as they were written | `Chat.tsx` |
 | 3 and 4 | The analysis with the student's own words, and the check with one button per point | `AnalysisScreen.tsx` |
-| 5, 6 and 9 | The choice, a placeholder for the recommendations (phase 3), and "I still don't know" | `Choice.tsx` |
+| 5 and 9 | The choice, and "I still don't know" | `Choice.tsx` |
+| 6 and 7 | The recommendation cards: per programme why it fits, with the student's own words under each reason, the practical facts from the programmes database, and what the search filtered on. Like, dislike, "show more" and the alumni are still to come (phase 3) | `Cards.tsx`, with its types and small rules in `web/src/cards.ts` |
 | 9 | "Book an adviser" ("Plan adviesgesprek" in Dutch): the button that is always in the top bar, and its form | `Talk.tsx` |
 
 When the website opens, a student first sees **the welcome** (`web/src/components/Welcome.tsx`): a green screen with "Welcome to" and the logo. After two seconds it slides up and the website is there, and a click or a key sends it away at once. It is shown once each time the website is opened in a tab, not again after a reload. The demo page shows it at every load.
@@ -81,19 +82,22 @@ The page is kept calm on purpose, and the top of `styles.css` says how: thin lin
 
 ## The guide's conversation
 
-The website never talks to Claude directly. It calls two server functions, which check the student's login first:
+The website never talks to Claude directly. It calls three server functions, which check the student's login first:
 
 | Function | Where | What it does |
 |---|---|---|
 | `chat` | `supabase/functions/chat/` | Everything the guide does: start a conversation, answer a message, present the analysis, take a correction, confirm, choose. The guide's text arrives in the browser while it is being written. |
 | `talk-request` | `supabase/functions/talk-request/` | The "Book an adviser" button ("Plan adviesgesprek" in Dutch). **Still a stub:** the address and field names of the team's conversation-request form are not known yet, so nothing is sent (`deliver.ts` says what is missing). |
 
+| `recommend` | `supabase/functions/recommend/` | The recommendation cards. Filters the programmes in code, lets Claude choose among what is left and write why each one fits, checks that choice in code and saves it. Cards that were shown before come back as they were, without asking Claude again. |
+
 Where to look when you want to change something:
 
 - **How the guide talks:** `supabase/functions/chat/instructions.ts`. This is the only place the instructions live: one set of common rules, one block per route (island, land, on track), and the rules for reading a CV. A change here must pass the conversation test set before it goes live.
-- **The rules that are checked in code,** whatever Claude writes: `supabase/functions/_shared/analysis.ts`. A point whose quote is not word for word in one of the student's own messages is dropped. A point never holds an email address or phone number. A correction by the student keeps the original quote. The question round stops after 12 (island), 8 (land) or 2 (on track) answers. The database checks the quote rule a second time.
+- **The rules that are checked in code,** whatever Claude writes: `supabase/functions/_shared/analysis.ts`. A point whose quote is not word for word in one of the student's own messages is dropped. A point never holds an email address or phone number. A correction by the student keeps the original quote. The database checks the quote rule a second time.
+- **The rules for the cards,** also checked in code: `supabase/functions/_shared/recommendations.ts`. Which programmes pass the student's hard filters (language, place, hours, paid or unpaid, what they don't want), how many cards a batch holds, and what is kept of Claude's choice: only programmes that passed the filters, each one once, and only why-lines that rest on a point of the confirmed analysis. The database checks the why-lines a second time. What Claude is told for the cards is in `supabase/functions/recommend/instructions.ts`. `PLAN.md`, section 4, says how each filter works and what is not checked in code.
 - **Which Claude model, and what it costs:** `supabase/functions/_shared/claude.ts`. Every other file calls Claude through this one, so the model can be swapped in one place.
-- **Limits:** the top of `supabase/functions/chat/handler.ts` (60 messages and 5 new conversations per student per day, 80 messages per conversation, 4,000 characters per message). These are fuses against cost and abuse. The conversation itself has no limit on the number of answers: the guide offers the analysis when it has enough, and the student can ask for it at any moment with the button "Show what you have".
+- **Limits:** the top of `supabase/functions/chat/handler.ts` (60 messages and 5 new conversations per student per day, 80 messages per conversation, 4,000 characters per message). The cards have their own fuse at the top of `supabase/functions/recommend/handler.ts` (10 batches per student per day). These are fuses against cost and abuse. The conversation itself has no limit on the number of answers: the guide offers the analysis when it has enough, and the student can ask for it at any moment with the button "Show what you have".
 - **An experience text** that comes with the start of a conversation is cleaned of contact details, read once and thrown away (`supabase/functions/chat/experience.ts`). Only the points that pass the checks are saved. The website has no field for it any more (`PLAN.md`, section 10, decision 2), so today only the test set uses this.
 
 The conversation is sent to Claude exactly as it was saved, in the order it was written, and rows are only ever added. Anything the website wants the guide to know (the chosen route, a correction, the button that asks for the analysis) goes in as a "website note" rather than by changing the instructions.

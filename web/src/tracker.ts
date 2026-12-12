@@ -3,8 +3,8 @@
 // a programme in "saved". The student moves it along by hand, because applying happens on the
 // programme's own website and the guide can't see that.
 //
-// For now the tracker only holds something on the demo page. The real one is filled in phase 3,
-// when the recommendation cards with like and dislike are built.
+// For now the tracker only holds something on the demo page. The real one is filled once the
+// recommendation cards have their like and dislike (phase 3).
 
 export const STAGES = ["saved", "applied", "in_process"] as const;
 export type Stage = (typeof STAGES)[number];

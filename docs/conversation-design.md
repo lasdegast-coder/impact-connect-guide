@@ -58,7 +58,7 @@ Start from concrete experience. Work through these themes in any order, followin
 | **Way of working** | Daily activities they want more of | "Which would you want to do more of in a normal week: measuring and analysing, writing and advising, talking and organising people, or building something new?" |
 | **Work preferences** | Four scenario questions (see 2d) | |
 | **What to avoid** | Anti-preferences | "What do you definitely not want in your first job or programme?" (examples: all day behind a screen, no visible impact, huge organisation, lots of presenting) |
-| **Practical** | Time next to studies, when, language, location, paid or unpaid | "How much time do you have next to your studies, and when: during the year, in summer, after graduating?" |
+| **Practical** | Time next to studies, when, language, paid or unpaid, and place. For place the guide doesn't ask the student to pick a city: it asks whether anywhere in the Netherlands is fine or whether they are tied to one place, and whether abroad is an option | "How much time do you have next to your studies, and when: during the year, in summer, after graduating?" |
 | **Doubts** | Fears, pressure, uncertainty | Only when they come up. See section 4. |
 
 **Intake order that works** (from Jack's call-style intake), about 10 questions, with short replies (1-2 paragraphs) and no long analysis until the end:

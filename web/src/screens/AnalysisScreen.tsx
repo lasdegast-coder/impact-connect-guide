@@ -20,10 +20,13 @@ export const CATEGORY_TEXTS: Record<Category, TextKey> = {
   doubt: "categoryDoubt",
 };
 
+// What the student's practical values are called on the screen. Utrecht here is a limit the
+// student stated (the guide only records it when it has to be in or near Utrecht), so the screen
+// says "only". A programme's own place has its texts in web/src/cards.ts.
 export const VALUE_TEXTS: Record<string, TextKey> = {
   Dutch: "valueDutch",
   English: "valueEnglish",
-  Utrecht: "valueUtrecht",
+  Utrecht: "valueOnlyUtrecht",
   Netherlands: "valueNetherlands",
   Online: "valueOnline",
   International: "valueInternational",

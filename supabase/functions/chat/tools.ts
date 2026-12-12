@@ -96,7 +96,7 @@ export const UPDATE_ANALYSIS_TOOL: ModelTool = {
                 type: "array",
                 items: { type: "string", enum: [...PRACTICAL_LOCATIONS] },
                 description:
-                  "Where a programme may take place for this student. Netherlands means anywhere in the country.",
+                  "Where a programme may take place for this student. The search drops everything outside these places, so record only limits the student stated. Netherlands: anywhere in the country, also for a student who lives in Utrecht or would rather stay close to home. Utrecht without Netherlands: only when the student says it has to be in or near Utrecht. Online: online is fine, and on its own it means online only. International: abroad is possible.",
               },
               paid: {
                 anyOf: [{ type: "string", enum: [...PAID_OPTIONS] }, { type: "null" }],

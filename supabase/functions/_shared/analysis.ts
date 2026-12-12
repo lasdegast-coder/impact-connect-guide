@@ -454,7 +454,12 @@ function mergePractical(
     const known = allowed.filter((value) => given.some((item) => sameWords(item, value)));
     if (known.length !== new Set(given.map((item) => fold(item).folded.trim())).size) {
       drop(`practical.${key}`, "invalid_value");
-    } else save(key, known, "practical");
+      return;
+    }
+    // Utrecht is in the Netherlands. Next to "Netherlands" it adds nothing, so it is left out.
+    // That way Utrecht in the saved list always means: it has to be in or near Utrecht.
+    const wide = key === "locations" && known.includes("Netherlands");
+    save(key, wide ? known.filter((value) => value !== "Utrecht") : known, "practical");
   };
   pick(input.languages, PRACTICAL_LANGUAGES, "languages");
   pick(input.locations, PRACTICAL_LOCATIONS, "locations");

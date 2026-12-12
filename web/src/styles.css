@@ -2545,3 +2545,204 @@ dialog.dialog-wide {
     translate: 0 0.35em;
   }
 }
+
+/* ------------------------------------------------------------------------------------------
+   The recommendation cards (steps 6 and 7)
+   ------------------------------------------------------------------------------------------ */
+.rec-head p {
+  margin: 0 0 0.5rem;
+}
+
+.rec-loading {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+/* A quiet sign that the search is under way. */
+.rec-pulse {
+  flex: none;
+  width: 0.75rem;
+  height: 0.75rem;
+  margin-top: 0.45rem;
+  border-radius: 50%;
+  background: var(--color-highlight);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .rec-pulse {
+    animation: rec-pulse 0.9s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes rec-pulse {
+  from {
+    opacity: 0.35;
+    scale: 0.75;
+  }
+}
+
+/* What the search filtered on: closed by default, one click away. */
+.rec-filters {
+  margin: 1rem 0 0;
+}
+
+.rec-filters summary {
+  width: fit-content;
+  padding: 0.5rem 0;
+  font-weight: 500;
+  color: var(--color-accent);
+  cursor: pointer;
+}
+
+.rec-filters summary:hover {
+  text-decoration: underline;
+}
+
+.rec-filters dl.filters {
+  margin: 0.25rem 0 0.5rem;
+}
+
+.rec-removed,
+.rec-said,
+.rec-detail {
+  display: block;
+  font-size: 0.9rem;
+  font-weight: 400;
+  color: var(--color-muted);
+}
+
+.rec-exclusions {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rec-exclusions li + li {
+  margin-top: 0.5rem;
+}
+
+.rec-list {
+  display: grid;
+  gap: 1rem;
+  margin: 1.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rec-card {
+  padding: 1.5rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 1.25rem;
+}
+
+@media (max-width: 26rem) {
+  .rec-card {
+    padding: 1.125rem;
+  }
+}
+
+.rec-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  margin: 0 0 0.75rem;
+}
+
+.rec-tags .tag {
+  margin-left: 0;
+  white-space: normal;
+}
+
+.rec-name {
+  margin: 0;
+  font-size: 1.375rem;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+  overflow-wrap: anywhere;
+}
+
+.rec-host {
+  margin: 0.25rem 0 0;
+  color: var(--color-muted);
+}
+
+.rec-about {
+  margin: 0.75rem 0 0;
+  overflow-wrap: anywhere;
+}
+
+.rec-about button.link {
+  min-height: 0;
+  padding: 0;
+}
+
+/* Why it fits: the guide's sentence, and under it the student's own words in their own letter. */
+.rec-why {
+  margin-top: 1.125rem;
+  padding: 1rem 1.125rem;
+  background: var(--color-background);
+  border-radius: var(--radius);
+}
+
+.rec-why h4 {
+  margin: 0 0 0.625rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+
+.rec-why ul {
+  display: grid;
+  gap: 0.875rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rec-why p {
+  margin: 0 0 0.375rem;
+  font-weight: 500;
+}
+
+.rec-why blockquote {
+  margin: 0;
+  padding-left: 0.875rem;
+  border-left: 2px solid var(--color-accent-soft);
+  font-family: var(--font-quote);
+  font-style: italic;
+  font-size: 1.0625rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.rec-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: 0.75rem 1.25rem;
+  margin: 1.125rem 0 0;
+}
+
+.rec-facts dt {
+  font-size: 0.85rem;
+  color: var(--color-muted);
+}
+
+.rec-facts dd {
+  margin: 0;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.rec-link {
+  display: inline-block;
+  margin-top: 1.125rem;
+  font-weight: 600;
+}
+
+.rec-note {
+  margin: 1.25rem 0 0;
+}
