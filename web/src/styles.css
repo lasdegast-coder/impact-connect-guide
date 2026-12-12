@@ -1000,6 +1000,12 @@ label.route.selected .route-mark svg {
   margin: 0.375rem 1rem 0;
 }
 
+/* The way to the analysis, under the message box: always in reach, however long the conversation. */
+.composer .composer-extra {
+  margin: 0.25rem 0 0;
+  text-align: center;
+}
+
 /* Where the menu stands beside the screen, the conversation is one white sheet on the soft page.
    It is the lightest part of the screen, so the eye goes there. The sheet starts under the
    yellow line and stands on the bottom of the screen, with the bar to type in inside it.

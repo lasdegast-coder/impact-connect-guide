@@ -8,7 +8,6 @@ import {
   type Analysis,
   applyUpdate,
   emptyDraft,
-  MAX_TURNS,
   missingElements,
   readUpdateInput,
 } from "../_shared/analysis.ts";
@@ -262,7 +261,6 @@ async function updateAnalysis(rawInput: unknown, context: UpdateContext): Promis
     else presented = true;
   }
 
-  const beforeFirstAnalysis = conversation.presented_at === null && !presented;
   return {
     isError: false,
     analysis,
@@ -276,7 +274,6 @@ async function updateAnalysis(rawInput: unknown, context: UpdateContext): Promis
       points_in_analysis: analysis?.points.length ?? 0,
       still_missing: missingElements(analysis ?? emptyDraft()),
       answers_given: context.answersGiven,
-      answer_limit: beforeFirstAnalysis ? MAX_TURNS[conversation.route] : null,
       presented,
       ...(remark ? { remark } : {}),
     }),

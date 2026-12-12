@@ -187,6 +187,15 @@ export function correctedCount(analysis: Analysis | null): number {
   return analysis ? analysis.points.filter((point) => point.corrected_text !== null).length : 0;
 }
 
+// Asking for the analysis -----------------------------------------------------------------------------
+
+// The conversation has no fixed length. From the moment the guide has written something down,
+// the student can ask to see it with the button "Show what you have", until it has been on screen
+// once. After that the same spot leads back to the analysis.
+export function canAskForAnalysis(conversation: Conversation | null, analysis: Analysis | null): boolean {
+  return conversation !== null && conversation.presented_at === null && analysis !== null && analysis.points.length > 0;
+}
+
 // Which screen belongs to a step -----------------------------------------------------------------------
 
 export type Screen = "chat" | "analysis" | "check" | "choice" | "recommendations" | "talk";
@@ -217,6 +226,7 @@ const ERROR_TEXTS: Record<string, TextKey> = {
   too_long: "errorTooLong",
   daily_limit: "errorDailyLimit",
   conversation_limit: "errorConversationLimit",
+  nothing_to_show: "errorNothingToShow",
   ended: "errorEnded",
   busy: "errorBusy",
   connection: "errorConnection",

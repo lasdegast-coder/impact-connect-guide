@@ -191,7 +191,7 @@ const texts = {
     startIntro:
       "De gids stelt je een paar vragen en schrijft daarna in jouw eigen woorden op wat hij van je heeft begrepen. Jij controleert dat. Daarna zie je programma's en alumni die erbij passen.",
     startTime:
-      "Het duurt 10 tot 20 minuten, korter als je al weet wat je zoekt. Je kunt altijd stoppen en later verdergaan.",
+      "Reken op 10 tot 20 minuten, korter als je al weet wat je zoekt. Langer praten mag ook. Je kunt altijd stoppen en later verdergaan.",
     startAi:
       "De gids is een AI, geen mens. Wil je fysiek een gesprek hebben met een van onze adviseurs, omdat je er met de site niet uitkomt of extra vragen hebt? Dan kun je volledig gratis een gesprek inplannen door op elk moment op de knop bovenin te klikken.",
     consentTitle: "Voordat je begint",
@@ -229,6 +229,7 @@ const texts = {
     chatLanguageSwitched: "De gids gaat vanaf je volgende bericht verder in het Nederlands. Wat al gezegd is, blijft staan zoals het is geschreven.",
     chatResumed: "Welkom terug. Je gesprek staat hier nog, ga gewoon verder waar je was.",
     chatToAnalysis: "Terug naar mijn analyse",
+    chatShowAnalysis: "Laat zien wat je hebt",
     chatCharactersLeft: "Nog {count} tekens",
     chatTooLong: "Je bericht is te lang. Kort het in tot {max} tekens.",
 
@@ -318,6 +319,7 @@ const texts = {
     errorTooLong: "Dat is te lang. Kort je tekst in en probeer het opnieuw.",
     errorDailyLimit: "Je hebt de limiet voor vandaag bereikt. Alles is bewaard, morgen kun je verder.",
     errorConversationLimit: "Dit gesprek is erg lang geworden. Bekijk je analyse, of begin een nieuw gesprek.",
+    errorNothingToShow: "De gids heeft nog niets opgeschreven. Beantwoord eerst een vraag, dan is er iets om te laten zien.",
     errorEnded: "Dit gesprek is afgesloten omdat je een nieuw gesprek bent begonnen. Laad de pagina opnieuw.",
     errorBusy: "De gids heeft het even druk. Je bericht is bewaard. Probeer het zo opnieuw.",
     errorConnection: "De verbinding viel weg. Controleer je internet en probeer het opnieuw.",
@@ -511,7 +513,7 @@ const texts = {
     startIntro:
       "The guide asks you a few questions and then writes down, in your own words, what it has understood. You check that. After that you see programmes and alumni that fit.",
     startTime:
-      "It takes 10 to 20 minutes, less if you already know what you're looking for. You can stop at any time and continue later.",
+      "Count on 10 to 20 minutes, less if you already know what you're looking for. Talking longer is fine too. You can stop at any time and continue later.",
     startAi:
       "The guide is an AI, not a person. Would you like to talk in person with one of our advisers, because the website doesn't get you there or you have more questions? You can book a conversation completely free of charge, at any time, with the button at the top.",
     consentTitle: "Before you start",
@@ -549,6 +551,7 @@ const texts = {
     chatLanguageSwitched: "From your next message, the guide continues in English. What was already said stays as it was written.",
     chatResumed: "Welcome back. Your conversation is still here, just continue where you were.",
     chatToAnalysis: "Back to my analysis",
+    chatShowAnalysis: "Show what you have",
     chatCharactersLeft: "{count} characters left",
     chatTooLong: "Your message is too long. Shorten it to {max} characters.",
 
@@ -637,6 +640,7 @@ const texts = {
     errorTooLong: "That is too long. Shorten your text and try again.",
     errorDailyLimit: "You've reached today's limit. Everything is saved, and you can continue tomorrow.",
     errorConversationLimit: "This conversation has become very long. Look at your analysis, or start a new conversation.",
+    errorNothingToShow: "The guide hasn't written anything down yet. Answer a question first, then there is something to show.",
     errorEnded: "This conversation was closed because you started a new one. Reload the page.",
     errorBusy: "The guide is busy right now. Your message is saved. Try again in a moment.",
     errorConnection: "The connection dropped. Check your internet and try again.",

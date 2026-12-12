@@ -36,10 +36,6 @@ export const PRACTICAL_LANGUAGES = ["Dutch", "English"] as const;
 export const PRACTICAL_LOCATIONS = ["Utrecht", "Netherlands", "Online", "International"] as const;
 export const PAID_OPTIONS = ["paid_only", "unpaid_ok"] as const;
 
-// The question round stops after this many answers from the student at the latest
-// (PLAN.md, section 4). A starting point. The pilot tunes these.
-export const MAX_TURNS: Record<Route, number> = { island: 12, land: 8, on_track: 2 };
-
 export const MAX_POINTS = 40;
 export const MAX_SECTORS = 3;
 export const MAX_POINT_LENGTH = 300;

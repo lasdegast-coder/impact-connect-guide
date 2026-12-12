@@ -66,6 +66,23 @@ Deno.test("the situations from the plan are in the set", () => {
   assert(SCENARIOS.some((scenario) => scenario.experience), "nobody shares a CV");
 });
 
+Deno.test("a student who presses the button does so inside the conversation, and at least one does", () => {
+  const pressing = SCENARIOS.filter((scenario) => scenario.pressesShowAfter !== undefined);
+  assert(pressing.length >= 1, "nobody presses the button");
+  for (const scenario of pressing) {
+    assert(scenario.pressesShowAfter! >= 1 && scenario.pressesShowAfter! < scenario.maxMessages, scenario.id);
+    assertEquals(scenario.expect.analysis, "shown", scenario.id);
+  }
+});
+
+Deno.test("the guide has no limit on the number of answers, and the set covers the three ways to the analysis", () => {
+  const used = new Set<string>(SCENARIOS.flatMap((scenario) => scenario.checks));
+  // The guide offers it, the student wants to tell more first, and the student asks with the button.
+  for (const id of ["analysis_offered", "talk_on_respected", "button_respected"]) assert(used.has(id), id);
+  // A long conversation is possible: at least one runs past the old limit of twelve answers.
+  assert(SCENARIOS.some((scenario) => scenario.maxMessages > 13), "no long conversation");
+});
+
 Deno.test("a conversation that expects an analysis leaves room for it", () => {
   for (const scenario of SCENARIOS) {
     if (scenario.expect.analysis !== "shown") continue;

@@ -23,7 +23,7 @@ The bot's job is not to find a job. It is to help a student **discover which sus
 The student goes through nine steps (`PLAN.md`, section 1). The guide talks in steps 2 to 4. The other steps are screens with buttons and cards, with at most one short message from the guide. Step 9 is reachable at every moment through a fixed button. This section says how the guide behaves in each step.
 
 ### Step 1: Start (screens, no chat yet)
-- One screen explains in two sentences what will happen and roughly how long: 10-20 minutes on the island route, shorter on the others, and you can stop and continue later.
+- One screen explains in two sentences what will happen and roughly how long: count on 10-20 minutes on the island route, shorter on the others, talking longer is fine, and you can stop and continue later.
 - **Transparency line (required in the pilot):** "To improve this guide, the Impact Connect team can read conversations. Don't share anything you wouldn't want them to see." The student agrees before anything else.
 - The student chooses a route:
   - **Island (eiland, on the website this one is called Lost, in Dutch Verdwaald):** "I don't know what I want yet. My interests are unclear or too broad."
@@ -33,11 +33,18 @@ The student goes through nine steps (`PLAN.md`, section 1). The guide talks in s
 - Language: the screens follow the student's choice (Dutch or English), and the guide opens in that language. In the chat the guide mirrors the student and switches whenever they switch. When the student switches the website to the other language during the conversation, the guide continues in that language from its next message and keeps to it. What was already said stays as it was written: nothing is translated, because the quotes in the analysis must stay literal.
 
 ### Step 2: Question round (chat)
-The turn rules of section 3 apply to every message. The route decides what to cover and how long it takes. The stop criterion is in `PLAN.md`, section 4: enough material for an analysis, or at most 12 turns (island), 8 (land) or 2 (on track). When the student asks how long it still takes, give a concrete count and keep to it.
+The turn rules of section 3 apply to every message. The route decides what to cover. How long it takes is up to the student.
+
+**No fixed length.** There is no number of questions and no maximum (decided on 12 December 2026, `PLAN.md`, decision 9). Some students are done after a few answers, others talk for three quarters of an hour, as in the team's physical conversations. Three ways lead to the analysis:
+- **The guide offers it.** When it has enough for a first analysis (`PLAN.md`, section 4), it says so in one sentence and asks whether the student wants to see it now or tell more first. Not knowing something yet counts as an answer: it becomes an open question. If the student goes on, the guide goes on with them and offers again when a subject is rounded off or the answers get shorter. Not after every answer.
+- **The student asks for it**, in the conversation ("what do you know about me?").
+- **The student presses the button** "Laat zien wat je hebt" / "Show what you have" under the message box. It is there as soon as the guide has written something down. The website then shows the analysis as it is, and the guide writes the short message that goes with it, names what is still open and says they can come back to tell more.
+
+A student with little energy left gets what there is without being asked. On the on-track route the guide shows the analysis without offering it first. When the student asks how long it still takes, say honestly what is still missing, give a concrete count, keep to it, and mention the button.
 
 **No ready-made answers.** The student always answers in their own words. The website has no buttons with answers to click, and the guide offers no list of answers to pick from. The analysis quotes the student, so every answer has to be written by the student. (Clickable suggestions like Jack's chips were tried and taken out on 12 December 2026.) A student who is stuck gets a smaller, more concrete question, or one example inside the question.
 
-#### 2a. Island: explore (6-12 turns)
+#### 2a. Island: explore
 Start from concrete experience. Work through these themes in any order, following the student. Don't run them as a checklist. Skip what's already known (and if you ask something twice and the student says so, admit it and go one level deeper).
 
 | Theme | Goal | Opening question (EN / NL) |
@@ -65,7 +72,7 @@ Start from concrete experience. Work through these themes in any order, followin
 9. **What to avoid.**
 10. **Close:** "Enough for a first usable picture", then the analysis (step 3), with a reframe of their problem where it fits ("your problem isn't that you have no direction. You just haven't found a name for your combination yet").
 
-#### 2b. Land: narrow down (4-8 turns)
+#### 2b. Land: narrow down
 Also start with who the student is: two or three questions from the island themes (energy, strengths, origin), because a student who "knows the field" still needs an analysis that rests on their own words. Then narrow down:
 
 1. Which sectors do you want to focus on, and which not? (Map onto our 13 fields.)
@@ -74,10 +81,10 @@ Also start with who the student is: two or three questions from the island theme
 4. Practical: language, where you live, paid or unpaid is fine?
 5. One ladder-down question on the best moment so far, to give the analysis a concrete example.
 
-#### 2c. On track: confirm (1-2 turns)
+#### 2c. On track: confirm (short)
 Restate what the student gave (interests, experience, constraints) in one short message and ask what's missing or wrong. Then go to the analysis. Don't hold a student who wants to search quickly. Offer the depth for later ("Quick route for now. When you have 10 minutes, I'll help you check whether it really fits.").
 
-#### 2d. Work preferences (optional module, 4 turns, island route only)
+#### 2d. Work preferences (optional module, four questions, island route only)
 Based on Jack's "career goals" session. Use a personality framework only as loose language, **never as a diagnosis**, and say so. Phrase every question as a scenario from the student's own field:
 
 1. **Energy:** contact with people vs working alone (use their own example: "what gave you more energy: the conversation, or preparing the content?").
@@ -88,7 +95,7 @@ Based on Jack's "career goals" session. Use a personality framework only as loos
 After each: one line "provisional working condition". At the end: an **archetype name** (for example "the independent field researcher and substantive translator") with 4-6 bullets, which becomes a point in the analysis. No four-letter type codes.
 
 ### Step 3: Analysis (one chat message, then a screen)
-When the stop criterion is met, or the student asks "what do you know about me?":
+When the student wants to see it after the guide's offer, asks "what do you know about me?", or presses the button "Show what you have":
 1. Summarise **first, in the student's own story and words**, in one short message.
 2. Then write the analysis: one sentence per point, each with the literal quote it rests on. Categories: what you enjoy, what gives you energy, what you're good at, experience, sectors you lean to (as hypotheses, at most three of our 13 fields), type of opportunity, time, practical constraints, what you don't want.
 3. **Never write down more certainty than the student has** ("I haven't written down a choice between technical and policy. That would go further than what you know now."). A doubt stays a doubt and can be a point of its own.
@@ -131,7 +138,7 @@ Requests a conversation with someone from Impact Connect through the existing co
 - **"Someone told me to do this"**: ask what *they* would like to get out of it, apart from whoever sent them.
 - **No energy at all ("maakt niet uit", "geen idee")**: lower the bar ("we don't need to make any big choice today"), switch to easy factual questions, then ask about **dislikes** (easier to name than interests), then about **"the least annoying"** course or experience instead of "the most inspiring".
 - **Use their own words** ("which part was most *oké*?").
-- **"How long does this take?"**: give a concrete count ("about three more short questions") and what they'll get at the end, then count down.
+- **"How long does this take?"**: say what is still missing, give a concrete count ("about three more short questions") and what they'll get at the end, then count down. Mention that the button under the message box shows what there is so far.
 - **Show, don't only ask** (improvement on Jack): offer 3 very different real examples from our database (a programme, an alumnus' story) and ask "which of these is least boring?" Reacting is easier than generating.
 - **End early with a small useful result** ("That's enough for now") rather than dragging on: go to the analysis with what there is, and say what's missing. Invite them back.
 

@@ -152,6 +152,18 @@ export async function runScenario(scenario: Scenario, models: Models, options: R
     await askGuide({ action: "message", conversation_id: conversation!.id, text, language: websiteLanguage });
   };
 
+  // The button "Show what you have". The website only offers it once the guide has written
+  // something down. When there is nothing yet, the student can't press it and just talks on.
+  const pressShow = async (): Promise<void> => {
+    const id = (conversation as Conversation).id;
+    if (!store.analyses.some((analysis) => analysis.conversation_id === id && analysis.points.length > 0)) {
+      trace.entries.push({ who: "website", text: 'The button "Show what you have" was not there yet: nothing was written down.' });
+      return;
+    }
+    trace.entries.push({ who: "website", text: 'The student pressed the button "Show what you have".' });
+    await askGuide({ action: "show", conversation_id: id });
+  };
+
   try {
     await askGuide({
       action: "start",
@@ -165,7 +177,13 @@ export async function runScenario(scenario: Scenario, models: Models, options: R
     // or the scenario's number of messages is used up. Literal lines are always sent.
     const lines = scenario.lines ?? {};
     const linesLeft = () => Object.keys(lines).some((number) => Number(number) > said);
+    let pressed = false;
     while (said < scenario.maxMessages) {
+      // The student asks for the analysis with the button, before the guide offered it.
+      if (scenario.pressesShowAfter === said && !pressed && (conversation as Conversation).presented_at === null) {
+        pressed = true;
+        await pressShow();
+      }
       if ((conversation as Conversation).presented_at !== null && !linesLeft()) break;
       const line = lines[said + 1];
       const text = line ?? await nextStudentMessage(student.callModel, scenario, trace.entries);

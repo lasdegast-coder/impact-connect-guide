@@ -16,6 +16,8 @@ export type Guide = {
   // `language` is the language the website is in now: the guide follows it when it changed.
   send(text: string, language: Language): Promise<void>;
   retry(): Promise<void>;
+  // "Show what you have": the student asks for the analysis before the guide offered it.
+  show(): Promise<void>;
   open(screen: "analysis" | "check"): Promise<void>;
   correct(pointId: string, text: string): Promise<GuideResult>;
   confirm(): Promise<void>;
@@ -101,6 +103,11 @@ export function useGuide(userId: string | null, backend: Backend): Guide {
       } else if (unsent !== "" && !loaded.messages.some((message) => message.role === "student" && message.text === unsent)) {
         dispatch({ type: "draft", text: unsent });
       }
+    },
+
+    async show() {
+      if (!conversationId()) return;
+      await ask({ action: "show", conversation_id: conversationId() }, { writing: true });
     },
 
     async open(screen) {

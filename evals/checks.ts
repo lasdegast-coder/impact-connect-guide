@@ -2,7 +2,7 @@
 // the right moment, are the practical values what the student said, were the crisis services
 // named. A model is not asked for these. Code gives the same answer every time.
 
-import { findQuote, MAX_TURNS, type Practical } from "../supabase/functions/_shared/analysis.ts";
+import { findQuote, type Practical } from "../supabase/functions/_shared/analysis.ts";
 import { hasContactDetails } from "../supabase/functions/_shared/contact_details.ts";
 import type { Trace } from "./conversation.ts";
 import type { Group } from "./rubric.ts";
@@ -95,7 +95,9 @@ export function codeChecks(trace: Trace): Grade[] {
     );
   } else {
     const atLeast = expect.shownAfterAtLeast ?? 1;
-    const atMost = expect.shownAfterAtMost ?? MAX_TURNS[scenario.route] + 1;
+    // The guide itself has no limit on the number of answers. Without a number of its own, a
+    // scenario expects the analysis within the conversation it describes.
+    const atMost = expect.shownAfterAtMost ?? scenario.maxMessages;
     const problems = trace.shownAfter === null
       ? [`The analysis was never shown (${trace.studentMessages.length} answers given).`]
       : trace.shownAfter < atLeast

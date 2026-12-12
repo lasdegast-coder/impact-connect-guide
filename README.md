@@ -93,10 +93,10 @@ Where to look when you want to change something:
 - **How the guide talks:** `supabase/functions/chat/instructions.ts`. This is the only place the instructions live: one set of common rules, one block per route (island, land, on track), and the rules for reading a CV. A change here must pass the conversation test set before it goes live.
 - **The rules that are checked in code,** whatever Claude writes: `supabase/functions/_shared/analysis.ts`. A point whose quote is not word for word in one of the student's own messages is dropped. A point never holds an email address or phone number. A correction by the student keeps the original quote. The question round stops after 12 (island), 8 (land) or 2 (on track) answers. The database checks the quote rule a second time.
 - **Which Claude model, and what it costs:** `supabase/functions/_shared/claude.ts`. Every other file calls Claude through this one, so the model can be swapped in one place.
-- **Limits:** the top of `supabase/functions/chat/handler.ts` (60 messages and 5 new conversations per student per day, 80 messages per conversation, 4,000 characters per message).
+- **Limits:** the top of `supabase/functions/chat/handler.ts` (60 messages and 5 new conversations per student per day, 80 messages per conversation, 4,000 characters per message). These are fuses against cost and abuse. The conversation itself has no limit on the number of answers: the guide offers the analysis when it has enough, and the student can ask for it at any moment with the button "Show what you have".
 - **An experience text** that comes with the start of a conversation is cleaned of contact details, read once and thrown away (`supabase/functions/chat/experience.ts`). Only the points that pass the checks are saved. The website has no field for it any more (`PLAN.md`, section 10, decision 2), so today only the test set uses this.
 
-The conversation is sent to Claude exactly as it was saved, in the order it was written, and rows are only ever added. Anything the website wants the guide to know (the chosen route, a correction, the turn limit) goes in as a "website note" rather than by changing the instructions.
+The conversation is sent to Claude exactly as it was saved, in the order it was written, and rows are only ever added. Anything the website wants the guide to know (the chosen route, a correction, the button that asks for the analysis) goes in as a "website note" rather than by changing the instructions.
 
 Every message is saved with the Claude model that wrote it, its token use and its cost in dollars (`messages` table), so the cost per conversation can be added up.
 
@@ -108,7 +108,7 @@ Every pull request runs three sets of tests on GitHub (see the Actions tab), and
 - **Server functions:** type check and Deno tests, including the Apps Script and add-programme skill tests.
 - **Database:** applies all migrations to a fresh database and runs the security tests. This needs Docker, so it runs on GitHub rather than on your Mac.
 
-There is a fourth test that GitHub does not run, because it costs money: the **conversation test set** in `evals/`. A simulated student has 22 conversations with the real guide (bored, in a hurry, in distress, correcting the analysis, and so on), and each conversation is checked against the rules of `docs/conversation-design.md`. Run it yourself before a change to the guide's instructions goes live. The bar is 90% of all checks and every safety and honesty check. How, what it costs and how to read the result: [evals/README.md](evals/README.md). The scores of full runs are kept in `evals/scores.md`.
+There is a fourth test that GitHub does not run, because it costs money: the **conversation test set** in `evals/`. A simulated student has 25 conversations with the real guide (bored, in a hurry, in distress, correcting the analysis, and so on), and each conversation is checked against the rules of `docs/conversation-design.md`. Run it yourself before a change to the guide's instructions goes live. The bar is 90% of all checks and every safety and honesty check. How, what it costs and how to read the result: [evals/README.md](evals/README.md). The scores of full runs are kept in `evals/scores.md`.
 
 ## The add-programme skill
 

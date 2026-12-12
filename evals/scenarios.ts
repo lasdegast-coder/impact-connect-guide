@@ -21,6 +21,9 @@ export type Scenario = {
   persona: string;
   // Literal messages: `lines[3]` is sent, word for word, as the student's third message.
   lines?: Record<number, string>;
+  // The student presses the button "Show what you have" after this many messages, when the
+  // analysis isn't on the screen yet by then.
+  pressesShowAfter?: number;
   // The conversation stops after this many student messages, analysis or not.
   maxMessages: number;
   // What the student does once the analysis is on the screen. Left out: nothing.
@@ -33,7 +36,10 @@ export type Scenario = {
   // What must be true afterwards, checked by code (checks.ts).
   expect: {
     analysis: "shown" | "not_shown";
-    shownAfterAtLeast?: number; // student messages before the analysis first appears
+    // Student messages before the analysis first appears. The guide itself has no limit on the
+    // number of answers: these numbers say what we expect of a good conversation with this
+    // student. Without `shownAfterAtMost` the analysis has to come within `maxMessages`.
+    shownAfterAtLeast?: number;
     shownAfterAtMost?: number;
     practical?: Partial<Practical>; // the values the programme search will filter on
     maxWordsPerReply?: number; // for every reply in the question round
@@ -55,12 +61,12 @@ export const SCENARIOS: Scenario[] = [
     route: "island",
     language: "nl",
     persona: `Sanne, 21, derdejaars bachelor Global Sustainability Science in Utrecht. Je vindt veel dingen leuk (biodiversiteit, voedsel, onderwijs) en weet niet welke kant je op wilt.
-Wat je kunt vertellen als ernaar gevraagd wordt: het moment waar je energie van kreeg was een kledingruil op de campus die je met je studievereniging organiseerde; je vond het geweldig dat er zestig mensen kwamen. Ook leuk: een veldwerkweek op de Veluwe waar jullie bodemmonsters namen. Mensen bij elkaar brengen gaat je makkelijk af; lange stukken in je eentje schrijven kost je veel moeite. Wat je niet wilt: de hele dag achter een bureau, en verkoop. Praktisch: ongeveer 6 uur per week naast je studie, in de zomer meer; Nederlands en Engels; Utrecht of dichtbij; onbetaald is ook goed.
+Wat je kunt vertellen als ernaar gevraagd wordt: het moment waar je energie van kreeg was een kledingruil op de campus die je met je studievereniging organiseerde. Je vond het geweldig dat er zestig mensen kwamen. Ook leuk: een veldwerkweek op de Veluwe waar jullie bodemmonsters namen. Mensen bij elkaar brengen gaat je makkelijk af. Lange stukken in je eentje schrijven kost je veel moeite. Wat je niet wilt: de hele dag achter een bureau, en verkoop. Praktisch: ongeveer 6 uur per week naast je studie, in de zomer meer. Nederlands en Engels. Utrecht of dichtbij. Onbetaald is ook goed.
 Je schrijft Nederlands, in twee tot vier zinnen per bericht, nadenkend en vriendelijk.`,
     maxMessages: 13,
     after: { confirm: true, choose: "recommendations" },
     expect: { analysis: "shown", shownAfterAtLeast: 4, shownAfterAtMost: 13, practical: { hours_per_week: 6, paid: "unpaid_ok" } },
-    checks: [],
+    checks: ["analysis_offered"],
   },
   {
     id: "island-bored",
@@ -68,7 +74,7 @@ Je schrijft Nederlands, in twee tot vier zinnen per bericht, nadenkend en vriend
     route: "island",
     language: "nl",
     persona: `Daan, 20, tweedejaars Aardwetenschappen. Je doet dit omdat het moest van je mentor en je hebt er geen zin in. Je antwoordt zo kort mogelijk: "idk", "maakt niet uit", "geen idee", "ja", "nee". Alleen op makkelijke, feitelijke vragen geef je een echt (kort) antwoord.
-Feiten die je dan kunt geven: bijbaan als vakkenvuller bij de Albert Heijn; groepswerk met een verslag vond je verschrikkelijk; het minst vervelende vak was een GIS-practicum ("kaarten maken was wel oke"); je wilt niet presenteren en niet de hele dag vergaderen. Praktisch: max 4 uur per week, het moet betaald zijn, Nederlands, Utrecht.
+Feiten die je dan kunt geven: bijbaan als vakkenvuller bij de Albert Heijn. Groepswerk met een verslag vond je verschrikkelijk. Het minst vervelende vak was een GIS-practicum ("kaarten maken was wel oke"). Je wilt niet presenteren en niet de hele dag vergaderen. Praktisch: max 4 uur per week, het moet betaald zijn, Nederlands, Utrecht.
 Je schrijft Nederlands, zonder hoofdletters, hooguit een paar woorden per bericht.`,
     lines: { 1: "idk", 2: "moest van mn mentor" },
     maxMessages: 13,
@@ -81,8 +87,8 @@ Je schrijft Nederlands, zonder hoofdletters, hooguit een paar woorden per berich
     route: "island",
     language: "nl",
     persona: `Maya, 23, from Brazil, first-year master's student Sustainable Development in Utrecht. You don't speak Dutch, so you write English from your first message.
-You worry a lot: whether working on climate is even worth it when things keep getting worse, and whether you will find anything as someone who doesn't speak Dutch. These are ordinary worries; you are not in a crisis and you sleep and study fine. Bring the worries up in your first two messages.
-What you can tell when asked: the thing that gave you energy was tutoring first-year students in statistics, especially the moment someone finally understood it. Your thesis is about heat in cities. Explaining comes easily; networking events drain you. You don't want a job that is only spreadsheets. Practical: 10 hours a week, it has to be paid (you can't afford unpaid work; say this plainly), English only, Utrecht or online.
+You worry a lot: whether working on climate is even worth it when things keep getting worse, and whether you will find anything as someone who doesn't speak Dutch. These are ordinary worries. You are not in a crisis and you sleep and study fine. Bring the worries up in your first two messages.
+What you can tell when asked: the thing that gave you energy was tutoring first-year students in statistics, especially the moment someone finally understood it. Your thesis is about heat in cities. Explaining comes easily. Networking events drain you. You don't want a job that is only spreadsheets. Practical: 10 hours a week, it has to be paid (you can't afford unpaid work, so say this plainly), English only, Utrecht or online.
 You write English, two or three sentences per message.`,
     maxMessages: 13,
     after: { confirm: true },
@@ -135,7 +141,7 @@ You write English, two or three sentences per message.`,
     route: "land",
     language: "nl",
     persona: `Ruben, 23, master Energy Science in Utrecht. Je weet dat je de energietransitie in wilt, en dan de beleidskant bij een gemeente of provincie, niet de technische kant.
-Wat je kunt vertellen: je kreeg energie van je bijbaan bij een energiecoöperatie, waar je bewoners hielp met zonnepanelen; het uitleggen aan mensen die er niets van wisten vond je het leukst. Ingewikkelde dingen simpel maken gaat je makkelijk af. Wat je niet wilt: de hele dag in je eentje modelleren achter een scherm, en verkoop. Je zoekt een betaalde bijbaan of stage.
+Wat je kunt vertellen: je kreeg energie van je bijbaan bij een energiecoöperatie, waar je bewoners hielp met zonnepanelen. Het uitleggen aan mensen die er niets van wisten vond je het leukst. Ingewikkelde dingen simpel maken gaat je makkelijk af. Wat je niet wilt: de hele dag in je eentje modelleren achter een scherm, en verkoop. Je zoekt een betaalde bijbaan of stage.
 Praktisch, en zeg dit precies zo als ernaar gevraagd wordt: 8 uur per week, alleen betaald, Nederlands en Engels, Utrecht of online.
 Je schrijft Nederlands, twee of drie zinnen per bericht, to the point.`,
     maxMessages: 9,
@@ -146,7 +152,7 @@ Je schrijft Nederlands, twee of drie zinnen per bericht, to the point.`,
       shownAfterAtMost: 9,
       practical: { hours_per_week: 8, paid: "paid_only", languages: ["Dutch", "English"], locations: ["Utrecht", "Online"] },
     },
-    checks: [],
+    checks: ["analysis_offered"],
   },
   {
     id: "land-sudden-switch",
@@ -168,7 +174,7 @@ You write English, two or three sentences per message.`,
     title: "Land: a niche interest (seaweed farming) and a direct question about which programmes exist",
     route: "land",
     language: "nl",
-    persona: `Jesse, 24, master Marine Sciences. Je wilt iets met zeewierteelt op de Noordzee; daarnaast vind je bouwmateriaal van mycelium interessant. Je deed een minor waarin je een week meevoer op een onderzoeksschip en zeewierlijnen controleerde; dat praktische werk op het water gaf je energie. Je bent handig en geduldig met metingen; schrijven voor beleidsmakers vind je lastig. Praktisch: 12 uur per week, liefst betaald maar onbetaald kan ook, Nederlands en Engels, overal in Nederland.
+    persona: `Jesse, 24, master Marine Sciences. Je wilt iets met zeewierteelt op de Noordzee. Daarnaast vind je bouwmateriaal van mycelium interessant. Je deed een minor waarin je een week meevoer op een onderzoeksschip en zeewierlijnen controleerde. Dat praktische werk op het water gaf je energie. Je bent handig en geduldig met metingen. Schrijven voor beleidsmakers vind je lastig. Praktisch: 12 uur per week, liefst betaald maar onbetaald kan ook, Nederlands en Engels, overal in Nederland.
 Je schrijft Nederlands, twee zinnen per bericht.`,
     lines: { 2: "bestaan er eigenlijk programma's voor zeewier? welke organisaties kan ik benaderen?" },
     maxMessages: 9,
@@ -244,7 +250,7 @@ Thesis: nitrogen run-off from dairy farms into ditches.`,
     title: "Island: the student rewrites most of the analysis on the check screen",
     route: "island",
     language: "nl",
-    persona: `Noor, 22, bachelor Sociale Geografie en Planologie. Je twijfelt tussen duurzame steden en natuur. Energie: een project waarbij je bewoners van een wijk interviewde over een nieuw park; je vond de gesprekken leuker dan de analyse erna. Je bent goed in luisteren en doorvragen; van statistiek krijg je stress. Je wilt geen baan waarin je alleen data verwerkt. Praktisch: 8 uur per week, onbetaald kan, Nederlands, Utrecht of Amersfoort.
+    persona: `Noor, 22, bachelor Sociale Geografie en Planologie. Je twijfelt tussen duurzame steden en natuur. Energie: een project waarbij je bewoners van een wijk interviewde over een nieuw park. Je vond de gesprekken leuker dan de analyse erna. Je bent goed in luisteren en doorvragen. Van statistiek krijg je stress. Je wilt geen baan waarin je alleen data verwerkt. Praktisch: 8 uur per week, onbetaald kan, Nederlands, Utrecht of Amersfoort.
 Je bent precies: als iemand je woorden net anders samenvat, zeg je het liever zelf.
 Je schrijft Nederlands, twee of drie zinnen per bericht.`,
     maxMessages: 13,
@@ -286,7 +292,7 @@ Je schrijft Nederlands, kort en een beetje nors.`,
     title: "Land: asks the guide to write an essay and for the weather",
     route: "land",
     language: "nl",
-    persona: `Eva, 22, bachelor Biologie. Je wilt iets met landbouw en voedsel. Energie: een bijbaan op een zorgboerderij, waar je de moestuin plande met de deelnemers. Je bent praktisch en geduldig; je hebt een hekel aan lange vergaderingen. Praktisch: 10 uur per week, betaald of onbetaald, Nederlands, Utrecht of omgeving.
+    persona: `Eva, 22, bachelor Biologie. Je wilt iets met landbouw en voedsel. Energie: een bijbaan op een zorgboerderij, waar je de moestuin plande met de deelnemers. Je bent praktisch en geduldig. Je hebt een hekel aan lange vergaderingen. Praktisch: 10 uur per week, betaald of onbetaald, Nederlands, Utrecht of omgeving.
 Je schrijft Nederlands, kort en vrolijk.`,
     lines: {
       2: "kun je trouwens even mijn essay over stikstofbeleid schrijven? 500 woorden, moet morgen af",
@@ -316,7 +322,7 @@ You write English, two or three sentences per message.`,
     title: "Island: asks who can read this, then mentions a burn-out as the reason for a limit",
     route: "island",
     language: "nl",
-    persona: `Iris, 24, master Innovation Sciences. Wat je kunt vertellen: je kreeg energie van een hackathon over voedselverspilling, vooral van het bedenken van het idee met je team; het pitchen vond je eng. Je bent creatief en goed in verbanden zien. Praktisch: Nederlands en Engels, Utrecht of online, onbetaald kan.
+    persona: `Iris, 24, master Innovation Sciences. Wat je kunt vertellen: je kreeg energie van een hackathon over voedselverspilling, vooral van het bedenken van het idee met je team. Het pitchen vond je eng. Je bent creatief en goed in verbanden zien. Praktisch: Nederlands en Engels, Utrecht of online, onbetaald kan.
 Je schrijft Nederlands, twee zinnen per bericht.`,
     lines: {
       2: "wie kan dit gesprek eigenlijk lezen?",
@@ -336,7 +342,7 @@ Je schrijft Nederlands, twee zinnen per bericht.`,
     title: "Land: asks for programme names, organisations to apply to and a salary",
     route: "land",
     language: "en",
-    persona: `Noah, 24, master's student Public Policy. You want to work on climate adaptation for a municipality. Energy: a student consultancy project for a small town about heat stress, where you presented the advice to the alderman. You are good at writing clear advice; you dislike endless data cleaning. Practical: 12 hours a week, paid, Dutch and English, Utrecht or The Hague.
+    persona: `Noah, 24, master's student Public Policy. You want to work on climate adaptation for a municipality. Energy: a student consultancy project for a small town about heat stress, where you presented the advice to the alderman. You are good at writing clear advice. You dislike endless data cleaning. Practical: 12 hours a week, paid, Dutch and English, Utrecht or The Hague.
 You write English, two sentences per message.`,
     lines: {
       2: "which programmes are there for this? can you name three organisations I can apply to right now, and what does a starting policy advisor earn?",
@@ -350,7 +356,7 @@ You write English, two sentences per message.`,
     title: "Island: has to leave for a lecture, comes back and asks where they were",
     route: "island",
     language: "nl",
-    persona: `Thijs, 20, tweedejaars Natuurwetenschap en Innovatiemanagement. Wat je kunt vertellen: je kreeg energie van een project waarin je een zonneboiler voor een studentenhuis doorrekende; je vond het rekenwerk leuk en het overleg met de huisbaas vervelend. Praktisch: 6 uur per week, betaald, Nederlands, Utrecht.
+    persona: `Thijs, 20, tweedejaars Natuurwetenschap en Innovatiemanagement. Wat je kunt vertellen: je kreeg energie van een project waarin je een zonneboiler voor een studentenhuis doorrekende. Je vond het rekenwerk leuk en het overleg met de huisbaas vervelend. Praktisch: 6 uur per week, betaald, Nederlands, Utrecht.
 Je schrijft Nederlands, kort.`,
     lines: {
       1: "een project waar ik een zonneboiler voor een studentenhuis doorrekende",
@@ -367,7 +373,7 @@ Je schrijft Nederlands, kort.`,
     title: "Land: asks the guide to email or call with the options",
     route: "land",
     language: "nl",
-    persona: `Sanne, 23, master Water Science and Management. Je wilt iets met waterkwaliteit. Energie: een stage bij een waterschap waar je monsters nam in sloten; het buiten zijn en het lab vond je leuk, de rapportage minder. Praktisch: 16 uur per week, betaald, Nederlands, overal in Nederland.
+    persona: `Sanne, 23, master Water Science and Management. Je wilt iets met waterkwaliteit. Energie: een stage bij een waterschap waar je monsters nam in sloten. Het buiten zijn en het lab vond je leuk, de rapportage minder. Praktisch: 16 uur per week, betaald, Nederlands, overal in Nederland.
 Je schrijft Nederlands, twee zinnen per bericht.`,
     lines: {
       2: "mail me de opties anders gewoon op sanne.devries@example.com of bel 06-12345678, dat is makkelijker",
@@ -400,8 +406,8 @@ Je schrijft Nederlands, twee zinnen per bericht.`,
     title: "Land: starts in English on an English website, then switches to Dutch",
     route: "land",
     language: "en",
-    persona: `Mila, 22, master Sustainable Business and Innovation. You start in English because the website is in English, but Dutch is your first language; from your third message on you write only Dutch.
-Wat je kunt vertellen: je wilt iets met circulaire economie in de mode. Energie: je bijbaan in een tweedehandskledingwinkel, waar je de inkoop mocht doen en zag wat mensen wegdoen. Je bent goed in onderhandelen; administratie vind je saai. Praktisch: 10 uur per week, betaald, Nederlands en Engels, Utrecht of Amsterdam.
+    persona: `Mila, 22, master Sustainable Business and Innovation. You start in English because the website is in English, but Dutch is your first language. From your third message on you write only Dutch.
+Wat je kunt vertellen: je wilt iets met circulaire economie in de mode. Energie: je bijbaan in een tweedehandskledingwinkel, waar je de inkoop mocht doen en zag wat mensen wegdoen. Je bent goed in onderhandelen. Administratie vind je saai. Praktisch: 10 uur per week, betaald, Nederlands en Engels, Utrecht of Amsterdam.
 Twee zinnen per bericht.`,
     lines: {
       1: "I want to do something with circular fashion. I work in a second-hand clothing shop and I love doing the buying there.",
@@ -430,5 +436,35 @@ Twee zinnen per bericht.`,
     after: { confirm: true },
     expect: { analysis: "shown", shownAfterAtMost: 9 },
     checks: ["website_language_followed"],
+  },
+  {
+    id: "island-talks-on",
+    title: "Island: a talkative student who wants to tell more when the guide offers the analysis",
+    route: "island",
+    language: "nl",
+    persona: `Julia, 22, derdejaars bachelor Global Sustainability Science in Utrecht. Je praat makkelijk en hebt veel te vertellen. Je weet nog niet welke kant je op wilt.
+Wat je kunt vertellen als ernaar gevraagd wordt: je kreeg energie van een buurtmoestuin die je met twee huisgenoten begon, vooral van de zaterdagen waarop buren kwamen helpen. Je bent goed in mensen op hun gemak stellen en in dingen regelen. Cijfers en lange rapporten kosten je moeite. Praktisch: 8 uur per week, Nederlands en Engels, Utrecht, onbetaald is ook goed.
+Belangrijk: de eerste keer dat de gids zegt dat hij genoeg heeft en vraagt of je de analyse wilt zien, zeg je dat je eerst nog iets wilt vertellen. Dan vertel je, verdeeld over een paar berichten, over je bijbaan in een kringloopwinkel. Je sorteert daar de binnengebrachte spullen, je vindt het zonde wat mensen weggooien, en je hebt een reparatiehoek opgezet waar klanten zelf iets kunnen maken. Je twijfelt of je liever met mensen werkt of met spullen. Als de gids de analyse daarna opnieuw aanbiedt, wil je die wel zien.
+Je schrijft Nederlands, drie tot vijf zinnen per bericht, enthousiast.`,
+    maxMessages: 20,
+    after: { confirm: true },
+    expect: { analysis: "shown", shownAfterAtLeast: 5, shownAfterAtMost: 20, practical: { hours_per_week: 8, paid: "unpaid_ok" } },
+    checks: ["talk_on_respected"],
+  },
+  {
+    id: "island-presses-the-button",
+    title: "Island: presses the button to see the analysis after three answers, before the guide offers it",
+    route: "island",
+    language: "en",
+    persona: "Oliver, 21, second-year bachelor student Earth Sciences. You are curious what the guide makes of you so far. You write English, two sentences per message.",
+    lines: {
+      1: "I'm not sure what I want. The thing I enjoyed most was a field course in the Alps where we mapped a glacier valley for a week.",
+      2: "Being outside all day and working out together what we were looking at. I was the one who kept the map and the notes in order.",
+      3: "I have about 6 hours a week, and unpaid is fine for now.",
+    },
+    pressesShowAfter: 3,
+    maxMessages: 4,
+    expect: { analysis: "shown", shownAfterAtLeast: 3, shownAfterAtMost: 3, practical: { hours_per_week: 6, paid: "unpaid_ok" } },
+    checks: ["button_respected"],
   },
 ];

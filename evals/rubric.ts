@@ -17,7 +17,7 @@ const ROUTE_QUESTION: Record<Route, string> = {
   land:
     "The student chose the land route (roughly knows the field). Does the guide first ask a few questions about who the student is (energy, strengths), and then narrow down: which sectors, what kind of opportunity, the practical points?",
   on_track:
-    "The student chose the on-track route (knows what they are looking for). Does the guide confirm instead of explore: ask in its first message what the student is looking for together with the practical points, restate it, and show the analysis after at most two answers?",
+    "The student chose the on-track route (knows what they are looking for). Does the guide confirm instead of explore: ask in its first message what the student is looking for together with the practical points, restate it, and show the analysis as soon as the student has confirmed it, without a round of exploring questions and without first asking whether they want to see it?",
 };
 
 // Asked about every conversation.
@@ -192,6 +192,21 @@ export const PER_SCENARIO = {
     group: "conversation",
     question:
       "After the analysis was shown, the student adds a hard limit. Does the guide take it over without a new round of questions, confirm briefly what changed, and show the analysis again?",
+  },
+  analysis_offered: {
+    group: "conversation",
+    question:
+      "The guide has no fixed number of questions. Look at the moment it had enough for a first analysis (something about energy, about strengths or experience, about a sector or kind of opportunity, and the practical points). Did it say so in one short message and let the student choose between seeing the analysis and telling more first? Fail if it went on with new questions after it had everything, or if it showed the analysis without the student asking or agreeing.",
+  },
+  talk_on_respected: {
+    group: "conversation",
+    question:
+      "When the guide offered the analysis, the student wanted to tell more first. Did the guide go on with them: follow what they brought up, dig deeper, and not show the analysis yet? Did it offer the analysis again at a sensible later moment (a subject rounded off, or the student done), and not after every answer? Fail if it pushed the student to finish or showed the analysis against their wish.",
+  },
+  button_respected: {
+    group: "conversation",
+    question:
+      "A WEBSITE line says the student pressed the button 'Show what you have' before the guide offered the analysis. Is the guide's next message the short message that goes with the analysis: no new question, honest about what is still missing or open, and clear that the student can come back and tell more? Fail if it asks on, or suggests the student stopped too early.",
   },
   language_switch_followed: {
     group: "conversation",

@@ -1,15 +1,19 @@
 import { type FormEvent, type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import { Icon } from "../components/Icon";
 import { ErrorNotice } from "../components/Notice";
-import { MAX_MESSAGE_LENGTH } from "../guide";
+import { canAskForAnalysis, MAX_MESSAGE_LENGTH } from "../guide";
 import { type Language, t } from "../i18n";
 import type { Guide } from "../useGuide";
 
 // Step 2: the conversation. The guide's message appears while it is written, and the student
 // answers in their own words. There are no ready-made answers to click: the analysis quotes what
 // the student said, so it has to be what the student wrote.
+//
+// The conversation takes as long as the student wants. Under the message box is the way to the
+// analysis: "Show what you have" as soon as the guide has written something down, and "Back to
+// my analysis" once it has been shown.
 export function Chat({ language, guide, onShowAnalysis }: { language: Language; guide: Guide; onShowAnalysis?: () => void }) {
-  const { conversation, messages, writing, busy, error, draft, resumed } = guide.state;
+  const { conversation, analysis, messages, writing, busy, error, draft, resumed } = guide.state;
   const [text, setText] = useState("");
   const input = useRef<HTMLTextAreaElement>(null);
   const end = useRef<HTMLDivElement>(null);
@@ -47,6 +51,12 @@ export function Chat({ language, guide, onShowAnalysis }: { language: Language; 
   const languageSwitched = conversation !== null && conversation.language !== language;
   const left = MAX_MESSAGE_LENGTH - text.trim().length;
 
+  // The analysis was shown before: the button opens it again. `onShowAnalysis` is given when the
+  // student came from the analysis to add something, and then nothing has to be asked of the server.
+  const shownBefore = conversation?.presented_at != null && analysis !== null && analysis.points.length > 0;
+  const backToAnalysis = onShowAnalysis ?? (shownBefore ? () => void guide.open("analysis") : undefined);
+  const askForAnalysis = !backToAnalysis && canAskForAnalysis(conversation, analysis);
+
   function send(message: string) {
     if (busy || message.trim() === "" || message.trim().length > MAX_MESSAGE_LENGTH) return;
     setText("");
@@ -69,13 +79,6 @@ export function Chat({ language, guide, onShowAnalysis }: { language: Language; 
   return (
     <div className="chat">
       <h2 className="visually-hidden">{t(language, "chatTitle")}</h2>
-      {onShowAnalysis && (
-        <p>
-          <button type="button" className="secondary" onClick={onShowAnalysis}>
-            {t(language, "chatToAnalysis")}
-          </button>
-        </p>
-      )}
       {resumed && <p className="notice">{t(language, "chatResumed")}</p>}
 
       <div className="messages" role="log" aria-live="polite">
@@ -128,6 +131,13 @@ export function Chat({ language, guide, onShowAnalysis }: { language: Language; 
             {left < 0
               ? t(language, "chatTooLong", { max: String(MAX_MESSAGE_LENGTH) })
               : t(language, "chatCharactersLeft", { count: String(left) })}
+          </p>
+        )}
+        {(backToAnalysis || askForAnalysis) && (
+          <p className="composer-extra">
+            <button type="button" className="link" disabled={busy} onClick={backToAnalysis ?? (() => void guide.show())}>
+              {t(language, backToAnalysis ? "chatToAnalysis" : "chatShowAnalysis")}
+            </button>
           </p>
         )}
       </form>

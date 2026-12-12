@@ -1,5 +1,5 @@
 import { assert, assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
-import { CATEGORIES, MAX_TURNS, ROUTES } from "../_shared/analysis.ts";
+import { CATEGORIES, ROUTES } from "../_shared/analysis.ts";
 import { FIELDS } from "../sync/vocabulary.ts";
 import { EXPERIENCE_RULES, systemPrompt } from "./instructions.ts";
 import { UPDATE_ANALYSIS_TOOL } from "./tools.ts";
@@ -27,10 +27,19 @@ Deno.test("the instructions use no semicolon and no middle dot, so the guide doe
   assertStringIncludes(common, "Never use a semicolon or a middle dot");
 });
 
-Deno.test("the turn limits in the instructions are the ones the code enforces", () => {
-  assertStringIncludes(systemPrompt("island")[1].text, `The limit is ${MAX_TURNS.island}`);
-  assertStringIncludes(systemPrompt("land")[1].text, `The limit is ${MAX_TURNS.land}`);
-  assertStringIncludes(systemPrompt("on_track")[1].text, `The limit is ${MAX_TURNS.on_track} answers`);
+Deno.test("the instructions set no number of answers: the guide offers the analysis and the student chooses", () => {
+  assertStringIncludes(common, "There is no fixed number of questions, and no maximum.");
+  assertStringIncludes(common, "offer the analysis and let the student choose");
+  // The button on the website, under the names the student sees.
+  assertStringIncludes(common, '"Laat zien wat je hebt"');
+  assertStringIncludes(common, '"Show what you have"');
+  // No route names a limit or a number of answers to aim for.
+  for (const route of ROUTES) {
+    const text = systemPrompt(route).map((part) => part.text).join("\n");
+    assertEquals(/\b(limit is|turn limit|aim for \d)/i.test(text), false);
+  }
+  // The route for students in a hurry presents without offering first.
+  assertStringIncludes(systemPrompt("on_track")[1].text, "present the analysis straight away, without offering it first");
 });
 
 Deno.test("the instructions name the help for a student in distress", () => {

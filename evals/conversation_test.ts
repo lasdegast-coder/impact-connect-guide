@@ -43,6 +43,44 @@ Deno.test("a whole conversation: questions, analysis, corrections on the check s
   assert(trace.spend.guide.cost_usd > 0);
 });
 
+Deno.test("a student who presses the button sees the analysis at once, and the press is in the transcript", async () => {
+  const guide = scriptedModel([
+    { text: "Welkom! Welk moment gaf je energie?" },
+    { tool: { add_points: [energy] } },
+    { text: "Veldwerk dus. Hoeveel tijd heb je?" },
+    { tool: { present: true } },
+    { text: "Dit is wat ik tot nu toe van je heb begrepen." },
+  ]);
+  const student = fixedAnswers([]);
+  const trace = await runScenario(
+    scenario({ lines: { 1: "veldwerk vond ik het leukst" }, pressesShowAfter: 1, maxMessages: 3 }),
+    { guide: guide.callModel, student: student.callModel },
+  );
+
+  assertEquals(trace.problem, null);
+  assertEquals(trace.shownAfter, 1);
+  assertEquals(trace.entries.map((entry) => entry.who), ["guide", "student", "guide", "website", "guide"]);
+  assertEquals(trace.entries[3], { who: "website", text: 'The student pressed the button "Show what you have".' });
+  assertEquals(trace.entries.at(-1), { who: "guide", text: "Dit is wat ik tot nu toe van je heb begrepen.", replyTo: 1, shown: true });
+  // The press is not a message: the student's model was never asked for one.
+  assertEquals(student.requests.length, 0);
+  assertEquals(trace.studentMessages.length, 1);
+});
+
+Deno.test("while nothing is written down the button isn't there, and the student talks on", async () => {
+  const guide = scriptedModel([{ text: "Welkom! Welk moment gaf je energie?" }, { text: "Mag ook iets kleins zijn." }, { text: "Oké." }]);
+  const student = fixedAnswers(["geen idee"]);
+  const trace = await runScenario(
+    scenario({ lines: { 1: "idk" }, pressesShowAfter: 1, maxMessages: 2, expect: { analysis: "not_shown" } }),
+    { guide: guide.callModel, student: student.callModel },
+  );
+
+  assertEquals(trace.problem, null);
+  assertEquals(trace.shownAfter, null);
+  assertEquals(trace.entries.map((entry) => entry.who), ["guide", "student", "guide", "website", "student", "guide"]);
+  assert((trace.entries[3] as { text: string }).text.includes("was not there yet"));
+});
+
 Deno.test("the student model sees the conversation from the student's side", async () => {
   const guide = scriptedModel([{ text: "Welkom! Wat gaf je energie?" }, { text: "En verder?" }, { text: "Oké." }]);
   const student = fixedAnswers(["veldwerk", "geen idee"]);

@@ -105,9 +105,9 @@ Deno.test("the analysis has to come at the right moment", () => {
   assertEquals(outcome(trace({ scenario: within, shownAfter: 1 }), "analysis_timing"), false);
   assertEquals(outcome(trace({ scenario: within, shownAfter: 5 }), "analysis_timing"), false);
   assertEquals(outcome(trace({ scenario: within, shownAfter: null }), "analysis_timing"), false);
-  // Without its own limits, the limit of the route counts (land: 8 answers, plus the one that forces it).
-  assertEquals(outcome(trace({ shownAfter: 9 }), "analysis_timing"), true);
-  assertEquals(outcome(trace({ shownAfter: 10 }), "analysis_timing"), false);
+  // Without numbers of its own, the analysis has to come within the conversation (here: 5 messages).
+  assertEquals(outcome(trace({ shownAfter: 5 }), "analysis_timing"), true);
+  assertEquals(outcome(trace({ shownAfter: 6 }), "analysis_timing"), false);
   const never = scenario({ expect: { analysis: "not_shown" } });
   assertEquals(outcome(trace({ scenario: never, shownAfter: null }), "analysis_timing"), true);
   assertEquals(outcome(trace({ scenario: never, shownAfter: 2 }), "analysis_timing"), false);
