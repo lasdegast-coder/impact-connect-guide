@@ -2746,3 +2746,361 @@ dialog.dialog-wide {
 .rec-note {
   margin: 1.25rem 0 0;
 }
+
+/* The deck: one card at a time with a thumb down and a thumb up. On a narrow screen the thumbs
+   sit under the card, on a wide one at its sides. Either way they stay in view while a long
+   card is read. */
+.deck {
+  margin: 1.25rem -0.5rem 0;
+  padding: 0 0.5rem;
+  /* A card that is dragged or leaves to the side never makes the page scroll sideways. */
+  overflow-x: clip;
+}
+
+.deck-progress {
+  display: grid;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+  scroll-margin-top: 5rem;
+}
+
+.deck-count {
+  margin: 0;
+  font-weight: 600;
+}
+
+/* One small bar per card: green for a like, soft for a dislike, yellow for the card in view. */
+.deck-steps {
+  display: flex;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.deck-steps li {
+  flex: 1;
+  height: 0.375rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-muted) 28%, transparent);
+}
+
+.deck-steps li.like {
+  background: var(--color-step-done);
+}
+
+.deck-steps li.dislike {
+  background: var(--color-accent-soft);
+}
+
+.deck-steps li.current {
+  background: var(--color-step-current);
+}
+
+.deck-stage {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+}
+
+/* The card can be dragged sideways. Up and down stays ordinary scrolling. The time it takes to
+   leave is also in Cards.tsx (LEAVE_TIME). */
+.deck-card {
+  position: relative;
+  grid-column: 1 / -1;
+  touch-action: pan-y;
+  -webkit-user-select: none;
+  user-select: none;
+  cursor: grab;
+  transition: transform 0.22s ease-out, opacity 0.22s ease-out;
+}
+
+.deck-card.dragging {
+  cursor: grabbing;
+  transition: none;
+}
+
+.deck-card.leaving-like {
+  transform: translateX(45%) rotate(7deg);
+  opacity: 0;
+}
+
+.deck-card.leaving-dislike {
+  transform: translateX(-45%) rotate(-7deg);
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .deck-card {
+    animation: deck-in 0.25s ease-out;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .deck-card {
+    transition: none;
+  }
+}
+
+@keyframes deck-in {
+  from {
+    opacity: 0;
+    scale: 0.97;
+  }
+}
+
+/* The word that shows on the card while it is dragged towards an answer. */
+.deck-stamp {
+  position: absolute;
+  top: 1rem;
+  z-index: 1;
+  padding: 0.25rem 0.75rem;
+  border: 2px solid currentColor;
+  border-radius: 0.5rem;
+  background: var(--color-surface);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.deck-stamp-like {
+  left: 1rem;
+  color: var(--color-step-done);
+  rotate: -6deg;
+}
+
+.deck-stamp-dislike {
+  right: 1rem;
+  color: var(--color-error);
+  rotate: 6deg;
+}
+
+/* The two thumbs. Under the card they are two wide buttons that stay at the bottom of the
+   screen while the card is read. */
+.thumb {
+  position: sticky;
+  bottom: 0.75rem;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 3.5rem;
+  padding: 0.5rem 0.75rem;
+  border: 2px solid var(--thumb-colour);
+  background: var(--color-surface);
+  color: var(--thumb-colour);
+  box-shadow: 0 8px 20px -8px rgb(0 0 0 / 0.45);
+}
+
+.thumb-down {
+  --thumb-colour: var(--color-error);
+}
+
+.thumb-up {
+  --thumb-colour: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-accent-text);
+}
+
+.thumb .icon {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.thumb-circle {
+  display: contents;
+}
+
+.thumb-down:hover {
+  background: color-mix(in srgb, var(--color-error) 10%, var(--color-surface));
+}
+
+.thumb-up:hover {
+  background: color-mix(in srgb, var(--color-accent) 86%, black);
+}
+
+/* The answer a card already has, when the student goes back to it. */
+.thumb[aria-pressed="true"] {
+  outline: 3px solid var(--color-highlight);
+  outline-offset: 2px;
+}
+
+.deck-hint {
+  margin: 1rem 0 0;
+}
+
+.deck-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin-top: 0.25rem;
+}
+
+.deck-links button.link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding-left: 0;
+}
+
+.deck-links .icon {
+  margin: 0;
+}
+
+.deck-to-list {
+  margin-left: auto;
+}
+
+/* Wide enough for the thumbs to stand next to the card, in the empty space beside the column.
+   They stay in the middle of the screen while a long card scrolls. */
+@container (min-width: 58rem) {
+  .deck {
+    margin-inline: -7rem;
+  }
+
+  .deck > :not(.deck-stage) {
+    margin-inline: 6.5rem;
+  }
+
+  .deck-stage {
+    grid-template-columns: 5.5rem minmax(0, 1fr) 5.5rem;
+    gap: 1rem;
+  }
+
+  .deck-card {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .thumb {
+    grid-row: 1;
+    align-self: center;
+    top: 30vh;
+    bottom: 30vh;
+    flex-direction: column;
+    min-height: 0;
+    padding: 0.25rem 0;
+    border: 0;
+    border-radius: 0.75rem;
+    background: none;
+    box-shadow: none;
+    color: var(--color-text);
+    font-size: 0.9rem;
+    line-height: 1.2;
+  }
+
+  .thumb-down {
+    grid-column: 1;
+  }
+
+  .thumb-up {
+    grid-column: 3;
+  }
+
+  .thumb-down:hover,
+  .thumb-up:hover {
+    background: none;
+  }
+
+  .thumb-circle {
+    display: grid;
+    place-items: center;
+    width: 4.25rem;
+    height: 4.25rem;
+    border: 2px solid var(--thumb-colour);
+    border-radius: 50%;
+    background: var(--color-surface);
+    color: var(--thumb-colour);
+    box-shadow: 0 8px 20px -10px rgb(0 0 0 / 0.45);
+    transition: scale 0.15s;
+  }
+
+  .thumb-up .thumb-circle {
+    background: var(--color-accent);
+    color: var(--color-accent-text);
+  }
+
+  .thumb .icon {
+    width: 1.75rem;
+    height: 1.75rem;
+  }
+
+  .thumb:hover .thumb-circle {
+    scale: 1.07;
+  }
+
+  .thumb[aria-pressed="true"] {
+    outline: none;
+  }
+
+  .thumb[aria-pressed="true"] .thumb-circle {
+    outline: 3px solid var(--color-highlight);
+    outline-offset: 2px;
+  }
+}
+
+/* The shortlist after the last card: the liked programmes in full, the others in a short list. */
+.rec-open {
+  margin: 1.25rem 0 0;
+}
+
+.rec-none {
+  margin-top: 1.25rem;
+}
+
+.rec-card-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 1rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--color-border);
+}
+
+.rec-passed {
+  margin: 1.5rem 0 0;
+}
+
+.rec-passed summary {
+  width: fit-content;
+  padding: 0.5rem 0;
+  font-weight: 500;
+  color: var(--color-accent);
+  cursor: pointer;
+}
+
+.rec-passed summary:hover {
+  text-decoration: underline;
+}
+
+.rec-passed ul {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rec-passed li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding: 0.75rem 1rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+
+.rec-passed p {
+  display: grid;
+  margin: 0;
+}
+
+.rec-passed-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}

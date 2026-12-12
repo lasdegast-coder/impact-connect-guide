@@ -179,6 +179,8 @@ export type UpdateInput = {
   practical: PracticalInput | null;
   open_questions: string[] | null;
   present: boolean;
+  // True when the student asked for the analysis themself or wants to stop. See tooEarlyForAnalysis.
+  student_wants_it_now: boolean;
 };
 
 // Checks the shape of a tool call by hand. The answer is the input, or a sentence that says
@@ -229,6 +231,7 @@ export function readUpdateInput(input: unknown): UpdateInput | string {
     return `"open_questions" must be a list of texts or null.`;
   }
   if (typeof input.present !== "boolean") return `"present" must be true or false.`;
+  if (typeof input.student_wants_it_now !== "boolean") return `"student_wants_it_now" must be true or false.`;
   return input as unknown as UpdateInput;
 }
 
@@ -575,6 +578,18 @@ export function missingElements(draft: AnalysisDraft): Element[] {
   if (!practical.languages?.length) missing.push("language");
   if (!practical.locations?.length) missing.push("location");
   return missing;
+}
+
+// How many answers a student gives before the guide can show the analysis on its own initiative,
+// on the island and land routes. With fewer answers an analysis is a handful of labels: the guide
+// hasn't built a picture of the student yet. Before this number the analysis is only shown when
+// the student asked for it or wants to stop (the guide says so with student_wants_it_now). The
+// on-track route is short on purpose, and an analysis that was on screen before can always be
+// shown again.
+export const MIN_ANSWERS_BEFORE_ANALYSIS = 10;
+
+export function tooEarlyForAnalysis(route: Route, answersGiven: number, shownBefore: boolean): boolean {
+  return route !== "on_track" && !shownBefore && answersGiven < MIN_ANSWERS_BEFORE_ANALYSIS;
 }
 
 // The subjects a conversation has to touch before the guide offers the analysis, on top of the

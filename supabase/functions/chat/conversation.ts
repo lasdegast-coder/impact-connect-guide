@@ -8,9 +8,11 @@ import {
   type Analysis,
   applyUpdate,
   emptyDraft,
+  MIN_ANSWERS_BEFORE_ANALYSIS,
   missingElements,
-  untouchedSubjects,
   readUpdateInput,
+  tooEarlyForAnalysis,
+  untouchedSubjects,
 } from "../_shared/analysis.ts";
 import {
   type CallModel,
@@ -256,10 +258,17 @@ async function updateAnalysis(rawInput: unknown, context: UpdateContext): Promis
 
   let presented = false;
   let remark: string | undefined;
+  // The guide can't show the analysis on its own after only a few answers. Checked here, in code.
+  const tooEarly = tooEarlyForAnalysis(conversation.route, context.answersGiven, conversation.presented_at !== null);
   if (input.present) {
     if (context.pointsLocked) remark = "The student already confirmed the analysis. It is not shown again now.";
     else if ((analysis?.points.length ?? 0) === 0) remark = "Not shown: the analysis has no points yet.";
-    else presented = true;
+    else if (tooEarly && !input.student_wants_it_now) {
+      remark = `Not shown: the student has given ${context.answersGiven} answers, and you can show the analysis on ` +
+        `your own initiative from ${MIN_ANSWERS_BEFORE_ANALYSIS} answers on. Go on with the conversation, and ` +
+        "don't tell the student that the analysis is coming. Only when the student asked for it themself or " +
+        "wants to stop: call update_analysis again with present and student_wants_it_now both set to true.";
+    } else presented = true;
   }
 
   return {
@@ -276,6 +285,7 @@ async function updateAnalysis(rawInput: unknown, context: UpdateContext): Promis
       still_missing: missingElements(analysis ?? emptyDraft()),
       not_yet_talked_about: untouchedSubjects(analysis ?? emptyDraft(), conversation.route),
       answers_given: context.answersGiven,
+      too_early_to_offer: tooEarly,
       presented,
       ...(remark ? { remark } : {}),
     }),

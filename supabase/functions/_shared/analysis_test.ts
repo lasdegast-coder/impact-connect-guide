@@ -28,6 +28,7 @@ function update(changes: Partial<UpdateInput>): UpdateInput {
     practical: null,
     open_questions: null,
     present: false,
+    student_wants_it_now: false,
     ...changes,
   };
 }
@@ -256,6 +257,7 @@ Deno.test("a tool call in the wrong shape is refused with a sentence that says w
   assertEquals(typeof readUpdateInput({ add_points: [] }), "string");
   assertEquals(typeof readUpdateInput(update({ add_points: [{ category: "energy", text: "x" } as PointInput] })), "string");
   assertEquals(typeof readUpdateInput({ ...update({}), present: "yes" }), "string");
+  assertEquals(typeof readUpdateInput({ ...update({}), student_wants_it_now: undefined }), "string");
   assertEquals(typeof readUpdateInput(update({ add_points: [point("energy", "a", "b")] })), "object");
 });
 

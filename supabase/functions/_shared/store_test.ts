@@ -127,6 +127,27 @@ Deno.test("starting a new conversation closes only this student's open ones", as
   assertEquals(calls[0].body, { ended_at: "2026-12-10T12:00:00.000Z" });
 });
 
+Deno.test("a like is written on one card of one conversation, with the moment it was given", async () => {
+  const CARD = "20000000-0000-4000-8000-000000000002";
+  const row = { id: CARD, batch_id: "30000000-0000-4000-8000-000000000003", programme_id: "VOL-01", position: 1, why: [], reaction: "like" };
+  const { calls, store } = fakeApi([row]);
+  const card = await store.setReaction(CONVERSATION, CARD, "like", "2026-12-12T12:00:00.000Z");
+  assertEquals(card, { id: CARD, programme_id: "VOL-01", position: 1, why: [], reaction: "like" });
+  assertEquals(calls[0].method, "PATCH");
+  assertEquals(calls[0].url.pathname, "/rest/v1/recommendations");
+  // Both the card and the conversation have to match, so a card of someone else is never touched.
+  assertEquals(calls[0].url.searchParams.get("id"), `eq.${CARD}`);
+  assertEquals(calls[0].url.searchParams.get("conversation_id"), `eq.${CONVERSATION}`);
+  assertEquals(calls[0].body, { reaction: "like", reacted_at: "2026-12-12T12:00:00.000Z" });
+});
+
+Deno.test("taking a like back empties the answer and its moment, and a card that isn't there reads as null", async () => {
+  const CARD = "20000000-0000-4000-8000-000000000002";
+  const { calls, store } = fakeApi([]);
+  assertEquals(await store.setReaction(CONVERSATION, CARD, null, "2026-12-12T12:00:00.000Z"), null);
+  assertEquals(calls[0].body, { reaction: null, reacted_at: null });
+});
+
 Deno.test("when the database refuses, the store passes on its reason", async () => {
   const { store } = fakeApi([], { status: 400, error: { message: "Refused: point 1 has no literal quote." } });
   await assertRejects(

@@ -22,6 +22,16 @@ const PATHS = {
   send: ["M21 3L3 10.5l6.5 3 3 6.5z", "M9.5 13.5L21 3"],
   clock: ["M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z", "M12 7.5V12l3 2"],
   quote: ["M5 17v-4a5 5 0 0 1 5-5", "M5 13h4v4H5z", "M14 17v-4a5 5 0 0 1 5-5", "M14 13h4v4h-4z"],
+  arrowLeft: ["M19 12H5", "M11 6l-6 6 6 6"],
+  // The two thumbs come from the Lucide icon set (ISC licence).
+  thumbUp: [
+    "M7 10v12",
+    "M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z",
+  ],
+  thumbDown: [
+    "M17 14V2",
+    "M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z",
+  ],
 } as const;
 
 export type IconName = keyof typeof PATHS;

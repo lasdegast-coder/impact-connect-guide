@@ -45,10 +45,13 @@ export type CardProgramme = {
 // One reason why the programme fits, with the student's own words it rests on.
 export type WhyLine = { text: string; point_id: string; quote: string | null };
 
+// What a student can say about a card. A like puts the programme on the shortlist.
+export type Reaction = "like" | "dislike";
+
 export type Card = {
   id: string;
   position: number;
-  reaction: "like" | "dislike" | null;
+  reaction: Reaction | null; // empty until the student answers
   closed: boolean; // closed for this year: shown as something for next year
   programme: CardProgramme;
   why: WhyLine[];
@@ -73,6 +76,44 @@ export function readCardsAnswer(body: unknown): CardsResult {
     return { ok: true, batch: answer.batch as Batch };
   }
   return { ok: false, code: typeof answer.code === "string" ? answer.code : "failed" };
+}
+
+export type ReactionResult = { ok: true } | { ok: false; code: string };
+
+// Reads the answer of the recommend function after a like or dislike.
+export function readReactionAnswer(body: unknown): ReactionResult {
+  const answer = (body ?? {}) as { ok?: unknown; code?: unknown };
+  if (answer.ok === true) return { ok: true };
+  return { ok: false, code: typeof answer.code === "string" ? answer.code : "failed" };
+}
+
+// The same batch with the answer on one card changed. Null takes the answer back.
+export function withReaction(batch: Batch, cardId: string, reaction: Reaction | null): Batch {
+  return { ...batch, cards: batch.cards.map((card) => (card.id === cardId ? { ...card, reaction } : card)) };
+}
+
+// The card to show after the one at `from`: the next card without an answer, looking onwards
+// first and then from the start. Without `from` it is the first card without an answer.
+// -1 when every card has an answer.
+export function nextOpen(cards: Card[], from = -1): number {
+  for (let step = 1; step <= cards.length; step++) {
+    const index = (from + step) % cards.length;
+    if (cards[index].reaction === null) return index;
+  }
+  return -1;
+}
+
+// How far a card has to be dragged sideways, in pixels, before letting go counts as an answer:
+// about a third of the card, and never so far that a phone screen can't reach it.
+export function swipeThreshold(width: number): number {
+  return Math.max(60, Math.min(140, Math.round(width * 0.3)));
+}
+
+// What letting go of a dragged card means. To the right is a like, to the left a dislike, and
+// a short drag is nothing: the card goes back to its place.
+export function swipeReaction(distance: number, width: number): Reaction | null {
+  if (Math.abs(distance) < swipeThreshold(width)) return null;
+  return distance > 0 ? "like" : "dislike";
 }
 
 // The fixed values of the programmes database and the text the website shows for each. The lists

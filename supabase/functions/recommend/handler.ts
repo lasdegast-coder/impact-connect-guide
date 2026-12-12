@@ -14,6 +14,9 @@
 // 5. The batch and its cards are saved together. The database checks the why-lines once more.
 //
 // Everything on a card about the programme comes from the database row, never from Claude.
+//
+// The same function saves a like or dislike on a card ({"action": "react"}). That only writes
+// the student's answer on a card of their own conversation. Claude is not involved.
 
 import type { Analysis } from "../_shared/analysis.ts";
 import type { FindStudentId } from "../_shared/auth.ts";
@@ -29,7 +32,7 @@ import {
   type Programme,
   selectCandidates,
 } from "../_shared/recommendations.ts";
-import type { BatchFilters, SavedBatch, Store } from "../_shared/store.ts";
+import type { BatchFilters, Reaction, SavedBatch, Store } from "../_shared/store.ts";
 import { chooseCards, readExclusions } from "./choose.ts";
 
 export type RecommendDependencies = {
@@ -49,7 +52,7 @@ const DAY = 24 * 60 * 60 * 1000;
 export type CardView = {
   id: string;
   position: number;
-  reaction: "like" | "dislike" | null;
+  reaction: Reaction | null;
   closed: boolean; // closed for this year: the website marks it "for next year"
   programme: Pick<
     Programme,
@@ -109,6 +112,10 @@ async function handle(request: Request, dependencies: RecommendDependencies): Pr
   const conversation = await store.getConversation(body.conversation_id);
   // Someone else's conversation gets the same answer as one that doesn't exist.
   if (!conversation || conversation.student_id !== student.id) return refuse(404, "not_found");
+
+  if (body.action === "react") return react(store, conversation.id, body, now().toISOString());
+  // Without an action, or with "cards", the student asks for their cards.
+  if (body.action !== undefined && body.action !== "cards") return refuse(400, "invalid_request");
 
   const saved = (await store.listBatches(conversation.id)).at(-1);
   const analysis = await store.latestAnalysis(conversation.id);
@@ -184,6 +191,18 @@ async function handle(request: Request, dependencies: RecommendDependencies): Pr
       `filters, ${batch.cards.length} of ${size} cards`,
   );
   return answer(batchView(batch, programmes, analysis));
+}
+
+// A like or dislike on one card, or taking it back (reaction null). It also works after the
+// conversation was closed: the student's opinion about a card they saw stays theirs to give.
+async function react(store: Store, conversationId: string, body: Record<string, unknown>, at: string): Promise<Response> {
+  const { card_id: cardId, reaction } = body;
+  if (typeof cardId !== "string" || !UUID.test(cardId)) return refuse(400, "invalid_request");
+  if (reaction !== "like" && reaction !== "dislike" && reaction !== null) return refuse(400, "invalid_request");
+  const card = await store.setReaction(conversationId, cardId, reaction, at);
+  // A card of another conversation gets the same answer as one that doesn't exist.
+  if (!card) return refuse(404, "not_found");
+  return Response.json({ ok: true, card: { id: card.id, reaction: card.reaction } }, { headers: corsHeaders });
 }
 
 // A saved batch with the programme rows and the student's own words looked up again.

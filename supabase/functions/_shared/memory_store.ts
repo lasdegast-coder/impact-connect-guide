@@ -219,6 +219,15 @@ export function memoryStore(now: () => Date = () => new Date()): MemoryStore {
       batches.push(batch);
       return Promise.resolve(copy(batch));
     },
+    setReaction(conversationId, cardId, reaction, _at) {
+      const card = batches
+        .filter((batch) => batch.conversation_id === conversationId)
+        .flatMap((batch) => batch.cards)
+        .find((candidate) => candidate.id === cardId);
+      if (!card) return Promise.resolve(null);
+      card.reaction = reaction;
+      return Promise.resolve(copy(card));
+    },
     countBatchesSince(studentId, since) {
       const own = new Set(conversations.filter((row) => row.student_id === studentId).map((row) => row.id));
       return Promise.resolve(

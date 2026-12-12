@@ -5,6 +5,7 @@ import vocabularySource from "../../supabase/functions/sync/vocabulary.ts?raw";
 import {
   aboutText,
   type Batch,
+  type Card,
   cardsErrorKey,
   COSTS_TEXTS,
   deadlineText,
@@ -13,11 +14,16 @@ import {
   hoursText,
   LANGUAGE_TEXTS,
   LONG_TEXT,
+  nextOpen,
   PLACE_TEXTS,
   readCardsAnswer,
+  readReactionAnswer,
   safeLink,
   shortened,
+  swipeReaction,
+  swipeThreshold,
   TYPE_TEXTS,
+  withReaction,
 } from "./cards";
 import { TEXTS } from "./i18n";
 
@@ -132,5 +138,56 @@ describe("what a card shows", () => {
     expect(hasFilters({ ...filters, hours_per_week: 8 })).toBe(true);
     expect(hasFilters({ ...filters, paid_only: true })).toBe(true);
     expect(hasFilters({ ...filters, exclusions: [{ kind: "type", value: "Summer school", avoid: "Geen zomerschool." }] })).toBe(true);
+  });
+});
+
+// A batch of made-up cards with these answers, in order.
+function batchWith(...reactions: Card["reaction"][]): Batch {
+  const cards = reactions.map((reaction, index) => ({ id: `card-${index + 1}`, position: index + 1, reaction }) as Card);
+  return { id: "batch-1", batch_number: 1, created_at: "2026-12-12T12:00:00.000Z", filters, total: 154, candidates: 28, cards };
+}
+
+describe("like and dislike", () => {
+  it("puts the answer on one card and leaves the others alone", () => {
+    const before = batchWith(null, null, "dislike");
+    const after = withReaction(before, "card-2", "like");
+    expect(after.cards.map((card) => card.reaction)).toEqual([null, "like", "dislike"]);
+    // The batch the screen held before is not changed underneath it.
+    expect(before.cards[1].reaction).toBeNull();
+    expect(withReaction(after, "card-2", null).cards[1].reaction).toBeNull();
+    expect(withReaction(after, "card-9", "like")).toEqual(after);
+  });
+
+  it("goes to the next card without an answer, and knows when every card has one", () => {
+    expect(nextOpen(batchWith(null, null, null).cards)).toBe(0);
+    // A student who comes back goes on where they stopped.
+    expect(nextOpen(batchWith("like", "dislike", null, null).cards)).toBe(2);
+    expect(nextOpen(batchWith("like", null, "dislike", null).cards, 1)).toBe(3);
+    // After the last card it looks from the start again: a card that was skipped still comes.
+    expect(nextOpen(batchWith(null, "like", "dislike").cards, 2)).toBe(0);
+    expect(nextOpen(batchWith("like", "dislike").cards, 1)).toBe(-1);
+    expect(nextOpen([])).toBe(-1);
+  });
+
+  it("reads a drag to the right as a like, to the left as a dislike, and a short drag as nothing", () => {
+    expect(swipeReaction(150, 400)).toBe("like");
+    expect(swipeReaction(-150, 400)).toBe("dislike");
+    expect(swipeReaction(40, 400)).toBeNull();
+    expect(swipeReaction(-40, 400)).toBeNull();
+    expect(swipeReaction(0, 400)).toBeNull();
+  });
+
+  it("asks for about a third of the card, within reach on a phone and not too far on a wide screen", () => {
+    expect(swipeThreshold(400)).toBe(120);
+    expect(swipeThreshold(320)).toBe(96);
+    expect(swipeThreshold(900)).toBe(140);
+    expect(swipeThreshold(120)).toBe(60);
+  });
+
+  it("reads the answer of the recommend function after a like", () => {
+    expect(readReactionAnswer({ ok: true, card: { id: "card-1", reaction: "like" } })).toEqual({ ok: true });
+    expect(readReactionAnswer({ ok: false, code: "not_found" })).toEqual({ ok: false, code: "not_found" });
+    expect(readReactionAnswer(null)).toEqual({ ok: false, code: "failed" });
+    expect(readReactionAnswer("<html>")).toEqual({ ok: false, code: "failed" });
   });
 });

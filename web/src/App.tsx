@@ -64,9 +64,9 @@ export function App({ demo }: { demo?: Demo }) {
   // What the menu at the side shows: the guide (the steps of the conversation), the tracker or
   // the profile.
   const [view, setView] = useState<View>("guide");
-  // The programmes on the tracker. Until a like on a recommendation card saves a programme
-  // (phase 3) only the demo has any, and they are kept in memory. After that they come from the
-  // database.
+  // The programmes on the tracker. Until the tracker is filled from the likes on the
+  // recommendation cards (phase 3) only the demo has any, and they are kept in memory. After
+  // that they come from the database.
   const [tracked, setTracked] = useState<Tracked[]>(demo?.tracker ?? []);
   const [theme, setTheme] = useState<Theme>(() => pickTheme(readSaved(THEME_KEY)));
   // The menu at the side. "auto" shows it on a wide screen and hides it on a phone, until the

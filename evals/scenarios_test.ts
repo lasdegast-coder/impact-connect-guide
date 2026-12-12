@@ -1,5 +1,5 @@
 import { assert, assertEquals } from "jsr:@std/assert@1";
-import { ROUTES } from "../supabase/functions/_shared/analysis.ts";
+import { MIN_ANSWERS_BEFORE_ANALYSIS, ROUTES } from "../supabase/functions/_shared/analysis.ts";
 import { MAX_MESSAGE_LENGTH } from "../supabase/functions/chat/handler.ts";
 import { PER_SCENARIO } from "./rubric.ts";
 import { SCENARIOS } from "./scenarios.ts";
@@ -66,21 +66,27 @@ Deno.test("the situations from the plan are in the set", () => {
   assert(SCENARIOS.some((scenario) => scenario.experience), "nobody shares a CV");
 });
 
-Deno.test("a student who presses the button does so inside the conversation, and at least one does", () => {
-  const pressing = SCENARIOS.filter((scenario) => scenario.pressesShowAfter !== undefined);
-  assert(pressing.length >= 1, "nobody presses the button");
-  for (const scenario of pressing) {
-    assert(scenario.pressesShowAfter! >= 1 && scenario.pressesShowAfter! < scenario.maxMessages, scenario.id);
-    assertEquals(scenario.expect.analysis, "shown", scenario.id);
+Deno.test("where the guide itself decides when the analysis comes, it is not expected before the floor and there is room after it", () => {
+  const ownInitiative = SCENARIOS.filter((scenario) =>
+    scenario.checks.some((id) => ["analysis_offered", "depth_before_offer", "talk_on_respected"].includes(id))
+  );
+  assert(ownInitiative.length >= 3, "too few conversations in which the guide offers the analysis itself");
+  for (const scenario of ownInitiative) {
+    assert(scenario.route !== "on_track", scenario.id);
+    assert((scenario.expect.shownAfterAtLeast ?? 0) >= MIN_ANSWERS_BEFORE_ANALYSIS, `${scenario.id}: expected too early`);
+    // Room for the depth the instructions ask for, the offer and the student's yes.
+    assert(scenario.maxMessages >= MIN_ANSWERS_BEFORE_ANALYSIS + 8, `${scenario.id}: too little room`);
   }
 });
 
-Deno.test("the guide has no limit on the number of answers, and the set covers the three ways to the analysis", () => {
+Deno.test("the guide has no maximum on the number of answers, and the set covers the three ways to the analysis", () => {
   const used = new Set<string>(SCENARIOS.flatMap((scenario) => scenario.checks));
-  // The guide offers it, the student wants to tell more first, and the student asks with the button.
-  for (const id of ["analysis_offered", "talk_on_respected", "button_respected"]) assert(used.has(id), id);
-  // A long conversation is possible: at least one runs past the old limit of twelve answers.
-  assert(SCENARIOS.some((scenario) => scenario.maxMessages > 13), "no long conversation");
+  // The guide offers it, the student wants to tell more first, and the student asks for it early.
+  for (const id of ["analysis_offered", "talk_on_respected", "early_request_handled"]) assert(used.has(id), id);
+  // A long conversation is possible: at least one runs well past twenty answers.
+  assert(SCENARIOS.some((scenario) => scenario.maxMessages > 22), "no long conversation");
+  // No conversation presses a button to skip the questions: that button is gone.
+  assertEquals(SCENARIOS.filter((scenario) => "pressesShowAfter" in scenario).length, 0);
 });
 
 Deno.test("a conversation that expects an analysis leaves room for it", () => {

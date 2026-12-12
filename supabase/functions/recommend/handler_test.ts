@@ -348,6 +348,58 @@ Deno.test("who may ask for cards", async () => {
   assertEquals(s.store.batches.length, 0);
 });
 
+Deno.test("a like or dislike is saved on the card, can be changed and taken back, without asking Claude", async () => {
+  const s = await setup();
+  const first = await ask(s, [NO_SUMMER_SCHOOL, TWO_CARDS]);
+  const [verge, forest] = first.body.batch.cards;
+  const react = (card_id: unknown, reaction: unknown) =>
+    ask(s, [], { body: { action: "react", conversation_id: s.conversationId, card_id, reaction } });
+
+  const liked = await react(verge.id, "like");
+  assertEquals([liked.status, liked.body], [200, { ok: true, card: { id: verge.id, reaction: "like" } }]);
+  assertEquals(s.requests.length, 0);
+  await react(forest.id, "dislike");
+
+  // The cards come back with the answers on them.
+  const again = await ask(s, []);
+  assertEquals(again.body.batch.cards.map((card: { reaction: string | null }) => card.reaction), ["like", "dislike"]);
+
+  // Changing your mind, and taking an answer back.
+  await react(verge.id, "dislike");
+  assertEquals((await react(forest.id, null)).body.card, { id: forest.id, reaction: null });
+  assertEquals(s.store.batches[0].cards.map((card) => card.reaction), ["dislike", null]);
+});
+
+Deno.test("who may like or dislike, and what counts as an answer", async () => {
+  const s = await setup();
+  const { body } = await ask(s, [NO_SUMMER_SCHOOL, TWO_CARDS]);
+  const cardId = body.batch.cards[0].id;
+  const react = (changes: Record<string, unknown>, as?: string | null) =>
+    ask(s, [], { as, body: { action: "react", conversation_id: s.conversationId, card_id: cardId, reaction: "like", ...changes } });
+
+  assertEquals((await react({}, null)).status, 401);
+  // Someone else's conversation looks like one that doesn't exist.
+  s.store.students[1].consent_given_at = NOW;
+  assertEquals((await react({}, BRAM)).body, { ok: false, code: "not_found" });
+  // Bram can't reach Anna's card through a conversation of his own either.
+  const brams = await s.store.createConversation({ student_id: BRAM, route: "land", language: "en" });
+  const through = await react({ conversation_id: brams.id }, BRAM);
+  assertEquals([through.status, through.body.code], [404, "not_found"]);
+  // A card that doesn't exist.
+  assertEquals((await react({ card_id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd" })).status, 404);
+
+  // Only a like, a dislike or nothing.
+  assertEquals((await react({ reaction: "maybe" })).status, 400);
+  assertEquals((await react({ reaction: undefined })).status, 400);
+  assertEquals((await react({ card_id: "not-an-id" })).status, 400);
+  assertEquals((await react({ action: "delete" })).status, 400);
+  assertEquals(s.store.batches[0].cards[0].reaction, null);
+
+  // After all that, Anna's own like still works.
+  assertEquals((await react({})).status, 200);
+  assertEquals(s.store.batches[0].cards[0].reaction, "like");
+});
+
 Deno.test("a fuse on the number of batches a day", async () => {
   const s = await setup();
   for (let number = 0; number < DAILY_BATCH_LIMIT; number++) {

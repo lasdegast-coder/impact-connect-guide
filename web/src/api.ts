@@ -2,7 +2,7 @@
 // so the function knows who is asking. No secret keys here: only the public project URL and the
 // publishable key.
 
-import { type CardsResult, readCardsAnswer } from "./cards";
+import { type CardsResult, type Reaction, type ReactionResult, readCardsAnswer, readReactionAnswer } from "./cards";
 import { type GuideResult, type Progress, readGuideResponse } from "./guide";
 import { getConfig, getSupabase } from "./supabase";
 
@@ -61,6 +61,16 @@ export async function askForCards(conversationId: string): Promise<CardsResult> 
   try {
     const response = await callFunction("recommend", { conversation_id: conversationId });
     return readCardsAnswer(await response.json().catch(() => null));
+  } catch {
+    return { ok: false, code: "connection" };
+  }
+}
+
+// A like or dislike on a card, or null to take it back. Sent only when the student chooses.
+export async function sendReaction(conversationId: string, cardId: string, reaction: Reaction | null): Promise<ReactionResult> {
+  try {
+    const response = await callFunction("recommend", { action: "react", conversation_id: conversationId, card_id: cardId, reaction });
+    return readReactionAnswer(await response.json().catch(() => null));
   } catch {
     return { ok: false, code: "connection" };
   }

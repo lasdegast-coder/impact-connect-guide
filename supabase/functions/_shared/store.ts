@@ -101,12 +101,15 @@ export type NewTalkRequest = Pick<
 // The hard filters of one batch, with how many programmes each filter took out.
 export type BatchFilters = Filters & { removed: Record<FilterName, number> };
 
+// What a student can say about a card.
+export type Reaction = "like" | "dislike";
+
 export type SavedCard = {
   id: string;
   programme_id: string;
   position: number; // the order on the screen, best fit first
   why: Why[];
-  reaction: "like" | "dislike" | null;
+  reaction: Reaction | null; // empty until the student answers
 };
 
 // One time the student asked for cards. A batch without cards means: nothing passed the filters.
@@ -158,6 +161,9 @@ export interface Store {
   listBatches(conversationId: string): Promise<SavedBatch[]>; // with their cards, in order
   // Saves a batch and its cards together or not at all. The database checks the why-lines again.
   saveBatch(batch: NewBatch, cards: ChosenCard[]): Promise<SavedBatch>;
+  // A like or dislike on a card of this conversation, or null to take it back. Gives null when
+  // the conversation has no such card.
+  setReaction(conversationId: string, cardId: string, reaction: Reaction | null, at: string): Promise<SavedCard | null>;
   countBatchesSince(studentId: string, since: string): Promise<number>;
 }
 
@@ -328,6 +334,18 @@ export function databaseStore(
       const saved = (await listBatches(batch.conversation_id)).find((row) => row.batch_number === batch.batch_number);
       if (!saved) throw new Error("The batch was saved but could not be read back.");
       return saved;
+    },
+    async setReaction(conversationId, cardId, reaction, at) {
+      // The database keeps the moment next to the answer, and both are empty when it is taken back.
+      const { rows } = await call<SavedCard & { batch_id: string }>(
+        "PATCH",
+        "recommendations",
+        { select: CARD_COLUMNS, id: `eq.${cardId}`, conversation_id: `eq.${conversationId}` },
+        { reaction, reacted_at: reaction === null ? null : at },
+      );
+      if (!rows[0]) return null;
+      const { batch_id: _batch, ...card } = rows[0];
+      return card;
     },
     countBatchesSince(studentId, since) {
       return count("recommendation_batches", { student_id: `eq.${studentId}`, created_at: `gt.${since}` });

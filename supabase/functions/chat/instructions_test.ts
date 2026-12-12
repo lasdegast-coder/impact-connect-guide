@@ -1,5 +1,5 @@
 import { assert, assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
-import { CATEGORIES, ROUTES } from "../_shared/analysis.ts";
+import { CATEGORIES, MIN_ANSWERS_BEFORE_ANALYSIS, ROUTES } from "../_shared/analysis.ts";
 import { FIELDS } from "../sync/vocabulary.ts";
 import { EXPERIENCE_RULES, systemPrompt } from "./instructions.ts";
 import { UPDATE_ANALYSIS_TOOL } from "./tools.ts";
@@ -27,17 +27,24 @@ Deno.test("the instructions use no semicolon and no middle dot, so the guide doe
   assertStringIncludes(common, "Never use a semicolon or a middle dot");
 });
 
-Deno.test("the instructions set no number of answers: the guide offers the analysis and the student chooses", () => {
-  assertStringIncludes(common, "There is no fixed number of questions, and no maximum.");
+Deno.test("the instructions ask for a real picture first: a floor of answers, no maximum, and the guide offers the analysis", () => {
+  assertStringIncludes(common, "There is no maximum number of questions.");
+  // The floor is the same number the code checks, and the guide knows it is not a goal.
+  assertStringIncludes(common, `before the student has given ${MIN_ANSWERS_BEFORE_ANALYSIS} answers`);
+  assertStringIncludes(common, "too_early_to_offer");
+  assertStringIncludes(common, "The floor is not a goal");
   assertStringIncludes(common, "offer the analysis and let the student choose");
   // The minimum makes an analysis possible. It is not the signal to offer it.
   assertStringIncludes(common, "The minimum is not the moment to offer the analysis.");
   assertStringIncludes(common, "Short answers are not a reason to hurry.");
   assertStringIncludes(common, "not_yet_talked_about");
   assertStringIncludes(common, "ask the practical points last");
-  // The button on the website, under the names the student sees.
-  assertStringIncludes(common, '"Laat zien wat je hebt"');
-  assertStringIncludes(common, '"Show what you have"');
+  // The website has no button that skips the conversation, so the instructions name none.
+  assertEquals(/Laat zien wat je hebt|Show what you have|button under/.test(common), false);
+  // A student who asks for the analysis early first hears what is missing, and gets it when they still want it.
+  assertStringIncludes(common, "don't show it straight away and don't refuse it");
+  assertStringIncludes(common, "student_wants_it_now set to true");
+  assertStringIncludes(common, "A yes to your own offer is not a request by the student");
   // No route names a limit or a number of answers to aim for.
   for (const route of ROUTES) {
     const text = systemPrompt(route).map((part) => part.text).join("\n");

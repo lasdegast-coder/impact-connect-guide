@@ -34,13 +34,22 @@ export const UPDATE_ANALYSIS_TOOL: ModelTool = {
     "you something new. Every field is required: send an empty list or null where you have nothing. Points " +
     "whose quote is not word for word in one of the student's own chat messages are dropped, and so are points " +
     "with contact details. The result tells you which points were saved and under which id, what was dropped " +
-    "and why, what the analysis still lacks, and how many answers the student has given.",
+    "and why, what the analysis still lacks, how many answers the student has given, and whether it is " +
+    "still too early to offer the analysis.",
   strict: true,
   eager_input_streaming: true,
   input_schema: {
     type: "object",
     additionalProperties: false,
-    required: ["add_points", "replace_points", "remove_point_ids", "practical", "open_questions", "present"],
+    required: [
+      "add_points",
+      "replace_points",
+      "remove_point_ids",
+      "practical",
+      "open_questions",
+      "present",
+      "student_wants_it_now",
+    ],
     properties: {
       add_points: {
         type: "array",
@@ -115,7 +124,16 @@ export const UPDATE_ANALYSIS_TOOL: ModelTool = {
       },
       present: {
         type: "boolean",
-        description: "True when the question round is over and the student should now see the analysis.",
+        description:
+          "True when the question round is over and the student should now see the analysis. While the tool " +
+          "result says too_early_to_offer, the analysis is only shown when student_wants_it_now is true as well.",
+      },
+      student_wants_it_now: {
+        type: "boolean",
+        description:
+          "True only when the student asked for the analysis on their own initiative and still wants it after " +
+          "you said what is missing, or when the student is in a hurry or wants to stop. A yes to your own " +
+          "offer is not a request. False in every other call.",
       },
     },
   },

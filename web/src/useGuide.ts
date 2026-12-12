@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useReducer, useRef } from "react";
 import type { TalkResult } from "./api";
 import type { Backend } from "./backend";
-import type { CardsResult } from "./cards";
+import type { CardsResult, Reaction, ReactionResult } from "./cards";
 import type { GuideResult, Route } from "./guide";
 import type { Language } from "./i18n";
 import { type GuideState, initialState, reduce, waitsForGuide } from "./state";
@@ -17,14 +17,14 @@ export type Guide = {
   // `language` is the language the website is in now: the guide follows it when it changed.
   send(text: string, language: Language): Promise<void>;
   retry(): Promise<void>;
-  // "Show what you have": the student asks for the analysis before the guide offered it.
-  show(): Promise<void>;
   open(screen: "analysis" | "check"): Promise<void>;
   correct(pointId: string, text: string): Promise<GuideResult>;
   confirm(): Promise<void>;
   choose(choice: "recommendations" | "unsure"): Promise<void>;
   // The recommendation cards of this conversation (steps 6 and 7).
   recommend(): Promise<CardsResult>;
+  // A like or dislike on one of those cards, or null to take it back.
+  react(cardId: string, reaction: Reaction | null): Promise<ReactionResult>;
   // "I want a conversation with a person": only ever called from the button the student clicks.
   talk(request: { shareAnalysis: boolean; message: string }): Promise<TalkResult>;
   setLanguage(language: Language): void;
@@ -111,11 +111,6 @@ export function useGuide(userId: string | null, backend: Backend): Guide {
       }
     },
 
-    async show() {
-      if (!conversationId()) return;
-      await ask({ action: "show", conversation_id: conversationId() }, { writing: true });
-    },
-
     async open(screen) {
       if (!conversationId()) return;
       await ask({ action: "open", conversation_id: conversationId(), screen }, { writing: false });
@@ -148,6 +143,12 @@ export function useGuide(userId: string | null, backend: Backend): Guide {
       });
       cardsRequest.current = { id, result };
       return result;
+    },
+
+    react(cardId, reaction) {
+      const id = conversationId();
+      if (!id) return Promise.resolve({ ok: false, code: "not_found" });
+      return backend.react(id, cardId, reaction);
     },
 
     talk({ shareAnalysis, message }) {
