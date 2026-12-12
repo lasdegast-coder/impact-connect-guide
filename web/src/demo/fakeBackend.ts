@@ -303,7 +303,9 @@ export function fakeBackend(): Backend {
     if (!conversation || !analysis || analysis.points.length === 0) return { ok: false, code: "not_presented" };
     if (analysis.confirmed_at === null) return { ok: false, code: "not_confirmed" };
     if (batch) return { ok: true, batch };
-    await pause(2500);
+    // About as long as the real search, which took 25 to 35 seconds on the test project on
+    // 12 December 2026. So the waiting screen with the bridge can be judged here.
+    await pause(28_000);
     const practical = analysis.practical_constraints;
     const filtered = Object.keys(practical).length > 0;
     const points = analysis.points;

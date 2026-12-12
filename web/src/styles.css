@@ -2553,32 +2553,107 @@ dialog.dialog-wide {
   margin: 0 0 0.5rem;
 }
 
-.rec-loading {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.75rem;
+/* While the search is under way: the bridge from the logo, built piece by piece
+   (components/BridgeBuilding.tsx, the order and the times are in bridge.ts). The whole bridge
+   stands there faintly as a plan. The stone has the green of a step that is done, the deck
+   the yellow of the logo. Without motion the bridge stands there finished. */
+.bridge-building {
+  display: block;
+  width: 100%;
+  max-width: 24rem;
+  height: auto;
+  margin: 1.75rem 0 1.5rem;
 }
 
-/* A quiet sign that the search is under way. */
-.rec-pulse {
-  flex: none;
-  width: 0.75rem;
-  height: 0.75rem;
-  margin-top: 0.45rem;
-  border-radius: 50%;
-  background: var(--color-highlight);
+.bridge-plan {
+  color: var(--color-accent-soft);
+  opacity: 0.45;
+}
+
+.bridge-stone {
+  color: var(--color-step-done);
+}
+
+.bridge-plan rect,
+.bridge-stone rect {
+  fill: currentColor;
+}
+
+.bridge-plan path,
+.bridge-stone path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 8.5;
+}
+
+.bridge-deck rect {
+  fill: var(--brand-yellow);
+}
+
+/* One dash as long as the whole line, so the arch can be drawn from its foot to the top. */
+.build-arch {
+  stroke-dasharray: 1;
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .rec-pulse {
-    animation: rec-pulse 0.9s ease-in-out infinite alternate;
+  .build-pier,
+  .build-keystone,
+  .build-deck {
+    transform-box: fill-box;
+  }
+
+  .build-pier {
+    transform-origin: 50% 100%;
+    animation: bridge-rise ease-out both;
+  }
+
+  .build-arch {
+    animation: bridge-draw ease-in-out both;
+  }
+
+  .build-keystone {
+    animation: bridge-drop ease-out both;
+  }
+
+  .build-deck {
+    transform-origin: 0 50%;
+    animation: bridge-lay ease-in-out both;
+  }
+
+  /* The bridge is finished and the search is still going: the deck breathes. */
+  .bridge-deck {
+    animation: bridge-wait 1.4s ease-in-out infinite alternate;
   }
 }
 
-@keyframes rec-pulse {
+@keyframes bridge-rise {
   from {
-    opacity: 0.35;
-    scale: 0.75;
+    transform: scaleY(0);
+  }
+}
+
+@keyframes bridge-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+@keyframes bridge-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-9px);
+  }
+}
+
+@keyframes bridge-lay {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes bridge-wait {
+  to {
+    opacity: 0.45;
   }
 }
 
@@ -2643,16 +2718,33 @@ dialog.dialog-wide {
   }
 }
 
+/* What kind of programme it is and its theme: the first thing a student reads on a card, so
+   these are filled and as large as the text. The kind is green, the theme a soft green. */
 .rec-tags {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.375rem;
-  margin: 0 0 0.75rem;
+  gap: 0.5rem;
+  margin: 0 0 1rem;
 }
 
 .rec-tags .tag {
   margin-left: 0;
+  padding: 0.3rem 0.875rem;
+  border: 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.35;
   white-space: normal;
+}
+
+.rec-tags .tag-type {
+  background: var(--color-bubble);
+  color: var(--brand-cream);
+}
+
+.rec-tags .tag-field {
+  background: var(--color-accent-soft);
+  color: var(--color-text);
 }
 
 .rec-name {

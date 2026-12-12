@@ -21,6 +21,7 @@ import {
   TYPE_TEXTS,
   withReaction,
 } from "../cards";
+import { BridgeBuilding } from "../components/BridgeBuilding";
 import { useFocusOnMount } from "../components/focus";
 import { Icon } from "../components/Icon";
 import { canRetry } from "../guide";
@@ -137,10 +138,10 @@ export function Cards({ language, guide, onTalk }: { language: Language; guide: 
         {/* Read out by a screen reader when the search is done, and when the shortlist changes. */}
         <div role="status">
           {state.status === "loading" && (
-            <p className="rec-loading">
-              <span className="rec-pulse" aria-hidden="true" />
-              {t(language, "cardsLoading")}
-            </p>
+            <>
+              <BridgeBuilding />
+              <p>{t(language, "cardsLoading")}</p>
+            </>
           )}
           {batch && !empty && !listed && (
             <>
@@ -578,8 +579,8 @@ function CardBody({ language, card }: { language: Language; card: Card }) {
   return (
     <article aria-labelledby={`rec-${card.id}`}>
       <p className="rec-tags">
-        <span className="tag">{label(language, TYPE_TEXTS, programme.type)}</span>
-        <span className="tag">{programme.main_field}</span>
+        <span className="tag tag-type">{label(language, TYPE_TEXTS, programme.type)}</span>
+        <span className="tag tag-field">{programme.main_field}</span>
         {card.closed && <span className="tag tag-corrected">{t(language, "cardsNextYear")}</span>}
       </p>
       <h3 id={`rec-${card.id}`} className="rec-name">
