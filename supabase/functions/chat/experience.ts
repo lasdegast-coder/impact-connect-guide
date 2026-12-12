@@ -61,7 +61,7 @@ export async function readExperience(
         );
       }
     } catch {
-      // An answer that isn't valid JSON gives no points; the student can tell the guide in the chat.
+      // An answer that isn't valid JSON gives no points. The student can tell the guide in the chat.
     }
   }
   return { points: checkExperiencePoints(candidates, cleaned), model: reply.model, usage: reply.usage };

@@ -34,7 +34,7 @@ const CATALOGUE_TAB = 'Catalogue';
 const ALUMNI_TAB = 'Formulierreacties 1';
 
 // Where the data goes. Each environment needs its secret in Project Settings → Script
-// Properties; an environment without one is skipped.
+// Properties. An environment without one is skipped.
 const ENVIRONMENTS = [
   {
     name: 'test',
@@ -449,7 +449,7 @@ function sendTo_(target, payload) {
 }
 
 // Turns everything into one readable report. Problems are rows left out of the guide until they
-// are fixed; notes are rows that are in the guide, but have something worth fixing. Each problem
+// are fixed. Notes are rows that are in the guide, but have something worth fixing. Each problem
 // and note is listed once, even when the script and both environments find it.
 function summarise_(data, results) {
   const counts = data.counts;

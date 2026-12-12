@@ -6,7 +6,7 @@
 // - A problem with one value: that row is left out until the sheet is fixed, and the problem
 //   goes into the report. The other rows are saved.
 // - A note: a value that is wrong but not needed to recommend the row (an alumnus' LinkedIn
-//   link; students reach alumni through Impact Connect). The value is left empty, the row is
+//   link: students reach alumni through Impact Connect). The value is left empty, the row is
 //   saved, and the note goes into the report.
 //
 // Reports name the sheet, row and column. They quote the wrong value for programmes (public
@@ -274,7 +274,7 @@ function checkProgramme(record: Record<string, unknown>): Checked<ProgrammeRow> 
   const mainField = oneOf("mainField", FIELDS);
   const otherFields = knownList("otherFields", FIELDS).filter((field) => field !== mainField);
   if (otherFields.length > MAX_OTHER_FIELDS) {
-    report("otherFields", `has ${otherFields.length} fields; use at most ${MAX_OTHER_FIELDS}.`);
+    report("otherFields", `has ${otherFields.length} fields, use at most ${MAX_OTHER_FIELDS}.`);
   }
   const topics = freeList("topics");
   if (topics.length === 0) report("topics", "is empty.");

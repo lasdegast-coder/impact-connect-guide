@@ -8,9 +8,16 @@
 import Anthropic from "npm:@anthropic-ai/sdk@1.18.0";
 
 export const GUIDE_MODEL = "claude-opus-5-5";
+// A small, cheap model. Only the conversation test set uses it, to play the student.
+export const SMALL_MODEL = "claude-haiku-5-5";
 
-// Dollars per million tokens for GUIDE_MODEL. Change these together with the model.
-const PRICES = { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 };
+// Dollars per million tokens. Change these together with the models.
+const PRICES: Record<string, { input: number; output: number; cacheRead: number; cacheWrite: number }> = {
+  [GUIDE_MODEL]: { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 },
+  // The reuse prices of the small model are an estimate (the usual ratio to its input price).
+  // Its share of the cost is a few cents per run of the test set.
+  [SMALL_MODEL]: { input: 0.1, output: 0.5, cacheRead: 0.01, cacheWrite: 0.125 },
+};
 
 // A piece of a message as Claude sends and receives it (text, a tool call, a tool answer, or
 // Claude's hidden reasoning). Guide messages are saved and sent back exactly as they arrived.
@@ -56,8 +63,8 @@ export type ModelReply = {
 
 export type CallModel = (request: ModelRequest) => Promise<ModelReply>;
 
-// busy: Claude is overloaded or we hit a rate limit; trying again in a moment helps.
-// failed: something is wrong on our side (a bad request, a wrong key); trying again won't help.
+// busy: Claude is overloaded or we hit a rate limit. Trying again in a moment helps.
+// failed: something is wrong on our side (a bad request, a wrong key). Trying again won't help.
 // not_configured: ANTHROPIC_API_KEY is missing in Supabase.
 export class ModelError extends Error {
   constructor(readonly code: "busy" | "failed" | "not_configured", message: string) {
@@ -66,11 +73,12 @@ export class ModelError extends Error {
   }
 }
 
-export function costInUsd(usage: Omit<ModelUsage, "cost_usd">): number {
-  const dollars = (usage.input_tokens * PRICES.input +
-    usage.output_tokens * PRICES.output +
-    usage.cache_read_tokens * PRICES.cacheRead +
-    usage.cache_write_tokens * PRICES.cacheWrite) / 1_000_000;
+export function costInUsd(usage: Omit<ModelUsage, "cost_usd">, model: string = GUIDE_MODEL): number {
+  const prices = PRICES[model] ?? PRICES[GUIDE_MODEL];
+  const dollars = (usage.input_tokens * prices.input +
+    usage.output_tokens * prices.output +
+    usage.cache_read_tokens * prices.cacheRead +
+    usage.cache_write_tokens * prices.cacheWrite) / 1_000_000;
   return Math.round(dollars * 1_000_000) / 1_000_000;
 }
 
@@ -80,12 +88,21 @@ export function claudeCaller(apiKey: string | undefined): CallModel {
   if (!apiKey) {
     return () => Promise.reject(new ModelError("not_configured", "ANTHROPIC_API_KEY is missing in Supabase."));
   }
-  const client = new Anthropic({ apiKey, timeout: 120_000 });
+  return callerFor(new Anthropic({ apiKey, timeout: 120_000 }), GUIDE_MODEL);
+}
 
+// For the conversation test set, which runs on the maintainer's own computer and not in Supabase.
+// It uses the sign-in of that computer (`ant auth login`), or ANTHROPIC_API_KEY if that is set in
+// the terminal. `model` is the guide's model, or the small one that plays the student.
+export function localClaudeCaller(model: string): CallModel {
+  return callerFor(new Anthropic({ timeout: 120_000 }), model);
+}
+
+function callerFor(client: Anthropic, model: string): CallModel {
   return async (request) => {
     for (let restarts = 0;; restarts++) {
       const stream = client.beta.messages.stream({
-        model: GUIDE_MODEL,
+        model,
         max_tokens: request.maxTokens,
         // Claude's hidden reasoning from earlier turns is sent back with the conversation. If a
         // piece of it no longer matches (for example after the instructions changed), Claude
@@ -112,6 +129,9 @@ export function claudeCaller(apiKey: string | undefined): CallModel {
       try {
         message = await stream.finalMessage();
       } catch (error) {
+        if (error instanceof Anthropic.CredentialsError) {
+          throw new ModelError("not_configured", "No sign-in or API key for Claude was found.");
+        }
         if (error instanceof Anthropic.APIError) throw asModelError(error);
         // Not an answer from the API: the connection dropped, or a tool call arrived as text that
         // can't be read. Ask again, a limited number of times.
@@ -138,7 +158,7 @@ export function claudeCaller(apiKey: string | undefined): CallModel {
         model: message.model,
         blocks: message.content as unknown as ModelBlock[],
         stopReason: message.stop_reason,
-        usage: { ...counts, cost_usd: costInUsd(counts) },
+        usage: { ...counts, cost_usd: costInUsd(counts, model) },
       };
     }
   };

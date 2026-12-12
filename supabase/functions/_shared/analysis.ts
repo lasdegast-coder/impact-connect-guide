@@ -21,7 +21,7 @@ export const CATEGORIES = [
   "enjoy", // what you enjoy
   "energy", // what gives you energy
   "strengths", // what you're good at
-  "experience", // what you've done (study, work, volunteering; also from a CV)
+  "experience", // what you've done (study, work, volunteering), also from a CV
   "sectors", // a field you lean to, as a hypothesis
   "opportunity_type", // paid work, volunteering, a summer school, a youth organisation, ...
   "time", // how much time, and when
@@ -35,10 +35,6 @@ export type Category = (typeof CATEGORIES)[number];
 export const PRACTICAL_LANGUAGES = ["Dutch", "English"] as const;
 export const PRACTICAL_LOCATIONS = ["Utrecht", "Netherlands", "Online", "International"] as const;
 export const PAID_OPTIONS = ["paid_only", "unpaid_ok"] as const;
-
-// The question round stops after this many answers from the student at the latest
-// (PLAN.md, section 4). A starting point; the pilot tunes these.
-export const MAX_TURNS: Record<Route, number> = { island: 12, land: 8, on_track: 2 };
 
 export const MAX_POINTS = 40;
 export const MAX_SECTORS = 3;
@@ -138,7 +134,7 @@ export type FoundQuote = { message_id: string; quote: string };
 // literal. A quote that joins two fragments, or changes a word, is not found.
 export function findQuote(quote: string, messages: StudentMessage[]): FoundQuote | null {
   const whole = fold(quote).folded.trim();
-  // A quote needs at least two letters or digits; "..." or "!" on its own says nothing.
+  // A quote needs at least two letters or digits. "..." or "!" on its own says nothing.
   const needles = [...new Set([whole, withoutEdges(whole)])]
     .filter((needle) => /[\p{L}\p{N}].*[\p{L}\p{N}]/u.test(needle));
   for (const needle of needles) {
@@ -296,7 +292,7 @@ export type UpdateReport = {
 };
 
 export type UpdateOptions = {
-  // The version number the new analysis will get; new point ids are built from it, so an id is
+  // The version number the new analysis will get. New point ids are built from it, so an id is
   // never used twice in a conversation.
   nextVersion: number;
   // True right after the student confirmed: points stay as they are.
@@ -421,7 +417,7 @@ function fingerprint(draft: AnalysisDraft): string {
   return JSON.stringify([draft.points, draft.practical_constraints, draft.avoid, draft.open_questions]);
 }
 
-// The values the recommendations will filter on. A new value replaces the old one; null or an
+// The values the recommendations will filter on. A new value replaces the old one, and null or an
 // empty list leaves it as it was. A value is only saved when a quoted point backs it, so that a
 // filter can never appear that the student didn't say anything about.
 function mergePractical(
@@ -486,7 +482,7 @@ function avoidList(points: Point[]): string[] {
 
 export type CorrectionProblem = "unknown_point" | "empty" | "too_long" | "contact_details";
 
-// The student rewrites a point in their own words. The sentence changes; the quote it rested on
+// The student rewrites a point in their own words. The sentence changes. The quote it rested on
 // stays, so the screen can show "you said ... and corrected it to ...".
 export function applyCorrection(
   current: AnalysisDraft,
@@ -519,7 +515,7 @@ export type ExperienceCandidate = { text: string; quote: string };
 
 // Points the guide took from a CV or pasted experience. The same rules as in the chat: the quote
 // must be word for word in the text the student gave, and no point holds contact details.
-// `experienceText` is used here and then thrown away; it is never saved.
+// `experienceText` is used here and then thrown away. It is never saved.
 export function checkExperiencePoints(candidates: ExperienceCandidate[], experienceText: string): Point[] {
   const source: StudentMessage[] = [{ id: "experience", text: experienceText }];
   const points: Point[] = [];
@@ -547,7 +543,7 @@ export function checkExperiencePoints(candidates: ExperienceCandidate[], experie
 }
 
 
-// The stop criterion ---------------------------------------------------------------------------------
+// Enough for an analysis, and enough to offer it -------------------------------------------------------
 
 export const ELEMENTS = [
   "energy", // a point about what gives energy, or what the student enjoys
@@ -560,8 +556,8 @@ export const ELEMENTS = [
 ] as const;
 export type Element = (typeof ELEMENTS)[number];
 
-// What the analysis still lacks before the question round can stop (PLAN.md, section 4).
-// An empty list means: enough for a first analysis.
+// What the analysis still lacks of the minimum (PLAN.md, section 4). An empty list means that an
+// analysis can be shown. It does not mean that the guide should offer it: see untouchedSubjects.
 export function missingElements(draft: AnalysisDraft): Element[] {
   const has = (...categories: Category[]) => draft.points.some((point) => categories.includes(point.category));
   const practical = draft.practical_constraints;
@@ -574,4 +570,25 @@ export function missingElements(draft: AnalysisDraft): Element[] {
   if (!practical.languages?.length) missing.push("language");
   if (!practical.locations?.length) missing.push("location");
   return missing;
+}
+
+// The subjects a conversation has to touch before the guide offers the analysis, on top of the
+// minimum. With only the minimum an analysis is a list of labels: it tells the student what they
+// already knew and gives the programme search little to choose on. Code can only see whether a
+// subject came up at all. Whether the guide went deep enough on it is up to the instructions and
+// the test set.
+export const SUBJECTS = ["what_they_are_good_at", "direction", "kind_of_opportunity", "what_they_dont_want"] as const;
+export type Subject = (typeof SUBJECTS)[number];
+
+export function untouchedSubjects(draft: AnalysisDraft, route: Route): Subject[] {
+  // The on-track route is short on purpose: this student asked to go to the programmes.
+  if (route === "on_track") return [];
+  const has = (...categories: Category[]) => draft.points.some((point) => categories.includes(point.category));
+  const untouched: Subject[] = [];
+  if (!has("strengths")) untouched.push("what_they_are_good_at");
+  // A direction is a field as a hypothesis, or a doubt between fields.
+  if (!has("sectors", "doubt")) untouched.push("direction");
+  if (!has("opportunity_type")) untouched.push("kind_of_opportunity");
+  if (!has("avoid")) untouched.push("what_they_dont_want");
+  return untouched;
 }

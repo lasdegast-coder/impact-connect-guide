@@ -1,13 +1,12 @@
 import { type FormEvent, useId, useState } from "react";
 import { ErrorNotice } from "../components/Notice";
-import { Steps } from "../components/Steps";
 import { useFocusOnMount } from "../components/focus";
 import { type Analysis, type Category, groupPoints, MAX_CORRECTION_LENGTH, type Point, type Practical } from "../guide";
 import { type Language, t, type TextKey } from "../i18n";
 import { lastGuideText } from "../state";
 import type { Guide } from "../useGuide";
 
-const CATEGORY_TEXTS: Record<Category, TextKey> = {
+export const CATEGORY_TEXTS: Record<Category, TextKey> = {
   enjoy: "categoryEnjoy",
   energy: "categoryEnergy",
   strengths: "categoryStrengths",
@@ -21,7 +20,7 @@ const CATEGORY_TEXTS: Record<Category, TextKey> = {
   doubt: "categoryDoubt",
 };
 
-const VALUE_TEXTS: Record<string, TextKey> = {
+export const VALUE_TEXTS: Record<string, TextKey> = {
   Dutch: "valueDutch",
   English: "valueEnglish",
   Utrecht: "valueUtrecht",
@@ -54,7 +53,6 @@ export function AnalysisScreen({
 
   return (
     <>
-      <Steps language={language} step={check ? 4 : 3} />
       {!check && summary && <div className="message guide">{summary}</div>}
 
       <section className="analysis">
@@ -109,6 +107,8 @@ export function AnalysisScreen({
 }
 
 // The points per kind, the open questions and the values the programme search will filter on.
+// The profile page shows those values on a tab of their own, so there they can be left out. It
+// also leaves out the name of the kind where its own heading already says it.
 export function AnalysisPoints({
   language,
   analysis,
@@ -117,6 +117,8 @@ export function AnalysisPoints({
   error,
   onEdit,
   onCorrect,
+  showFilters = true,
+  headings = true,
 }: {
   language: Language;
   analysis: Analysis;
@@ -125,18 +127,20 @@ export function AnalysisPoints({
   error: string | null;
   onEdit?: (pointId: string | null) => void;
   onCorrect: (pointId: string, text: string) => Promise<void>;
+  showFilters?: boolean;
+  headings?: boolean;
 }) {
   return (
     <>
       {groupPoints(analysis.points).map((group) => (
         <section key={group.category} className="point-group">
-          <h3>{t(language, CATEGORY_TEXTS[group.category])}</h3>
+          {headings && <h3>{t(language, CATEGORY_TEXTS[group.category])}</h3>}
           <ul>
             {group.points.map((point) => (
               <li key={point.id} className="point">
                 <PointText language={language} point={point} />
                 {onEdit && editing !== point.id && (
-                  // Every point has this same button; the description tells a screen reader which point it belongs to.
+                  // Every point has this same button. The description tells a screen reader which point it belongs to.
                   <button type="button" className="link" disabled={busy} aria-describedby={`point-${point.id}`} onClick={() => onEdit(point.id)}>
                     {t(language, "checkDisagree")}
                   </button>
@@ -166,7 +170,7 @@ export function AnalysisPoints({
         </section>
       )}
 
-      <Filters language={language} practical={analysis.practical_constraints} />
+      {showFilters && <Filters language={language} practical={analysis.practical_constraints} />}
     </>
   );
 }
@@ -255,7 +259,7 @@ function Correction({
 }
 
 // The hard filters of the programme search, so the student sees what will be left out.
-function Filters({ language, practical }: { language: Language; practical: Practical }) {
+export function Filters({ language, practical }: { language: Language; practical: Practical }) {
   const label = (value: string) => (VALUE_TEXTS[value] ? t(language, VALUE_TEXTS[value]) : value);
   const rows: [TextKey, string][] = [];
   if (practical.hours_per_week !== undefined) rows.push(["filterHours", String(practical.hours_per_week)]);

@@ -1,7 +1,7 @@
 // The values the Catalogue sheet may use, as described in its "Fields and roles" and
 // "How this sheet works" tabs. Values are matched ignoring capitals and extra spaces, and saved
 // in the spelling below. When the team starts using a new value in the sheet, add it here too,
-// then deploy the function; until then the sync reports the row as a problem.
+// then deploy the function. Until then the sync reports the row as a problem.
 
 export const SOURCE_TABS = [
   "Volunteer work",

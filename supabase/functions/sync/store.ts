@@ -2,7 +2,7 @@ import type { SaveRows } from "./handler.ts";
 
 // Saves the checked rows by calling public.apply_sync() through the Supabase Data API, with the
 // project's secret key. Supabase gives every server function SUPABASE_URL and SUPABASE_SECRET_KEYS
-// automatically; nothing has to be configured for this.
+// automatically, so nothing has to be configured for this.
 export function databaseSaver(
   supabaseUrl: string | undefined,
   secretKeys: string | undefined,

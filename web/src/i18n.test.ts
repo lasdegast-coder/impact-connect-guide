@@ -23,6 +23,16 @@ describe("texts", () => {
   });
 });
 
+describe("house style", () => {
+  it("uses no semicolon and no middle dot in any text a student reads", () => {
+    for (const [language, texts] of Object.entries(TEXTS)) {
+      for (const [key, text] of Object.entries(texts)) {
+        expect(text, `${language}.${key}`).not.toMatch(/[;\u00b7]/);
+      }
+    }
+  });
+});
+
 describe("t", () => {
   it("fills in placeholders", () => {
     expect(t("nl", "loginSent", { email: "anna@example.org" })).toBe(

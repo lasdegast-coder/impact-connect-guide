@@ -11,6 +11,7 @@ import {
   type PointInput,
   readUpdateInput,
   type UpdateInput,
+  untouchedSubjects,
 } from "./analysis.ts";
 
 const messages = [
@@ -48,7 +49,7 @@ Deno.test("a quote is found word for word and says which message it comes from",
   });
 });
 
-Deno.test("capitals, line breaks and the kind of quote mark or dash don't matter; the saved quote is the student's own typing", () => {
+Deno.test("capitals, line breaks and the kind of quote mark or dash don't matter, and the saved quote is the student's own typing", () => {
   assertEquals(findQuote("ik vergat de tijd toen ik met boeren over een droogtekaart praatte", messages)?.quote, "Ik vergat de tijd toen ik met boeren\nover een droogtekaart praatte");
   assertEquals(findQuote("Liever geen groot bedrijf - dat past niet bij mij", messages)?.quote, "Liever geen groot bedrijf – dat past niet bij mij");
   assertEquals(findQuote("'alleen achter een scherm'", messages)?.quote, "‘alleen achter een scherm’");
@@ -129,7 +130,7 @@ Deno.test("a point with an email address or phone number is dropped", () => {
   const { draft, report } = applyUpdate(emptyDraft(), update({
     add_points: [
       point("enjoy", "Je werkt graag buiten.", "Mail me op anna@example.com of bel 06 12 34 56 78, ik werk graag buiten."),
-      point("enjoy", "Je werkt graag buiten; bereikbaar op 06 12 34 56 78.", "ik werk graag buiten"),
+      point("enjoy", "Je werkt graag buiten, bereikbaar op 06 12 34 56 78.", "ik werk graag buiten"),
       point("enjoy", "Je werkt graag buiten.", "ik werk graag buiten"),
     ],
   }), withContact, { nextVersion: 1 });
@@ -154,7 +155,7 @@ Deno.test("a sector needs one of the 13 fields, and there are at most three", ()
   assertEquals(report.dropped.map((item) => item.reason), ["unknown_field", "unknown_field", "too_many_sectors"]);
 });
 
-Deno.test("points can be replaced and removed by id; ids are never used twice", () => {
+Deno.test("points can be replaced and removed by id, and ids are never used twice", () => {
   const first = apply(emptyDraft(), {
     add_points: [
       point("doubt", "You're curious about water.", "I think maybe water"),
@@ -222,14 +223,14 @@ Deno.test("what the student doesn't want is kept as its own list", () => {
   assertEquals(draft.avoid, ["Je wilt niet bij een groot bedrijf werken."]);
 });
 
-Deno.test("open questions replace the earlier list; null leaves it", () => {
+Deno.test("open questions replace the earlier list, and null leaves it", () => {
   const first = apply(emptyDraft(), { open_questions: ["Direct impact or long-term policy?", "  "] }).draft;
   assertEquals(first.open_questions, ["Direct impact or long-term policy?"]);
   assertEquals(apply(first, { open_questions: null }, 2).draft.open_questions, ["Direct impact or long-term policy?"]);
   assertEquals(apply(first, { open_questions: [] }, 2).draft.open_questions, []);
 });
 
-Deno.test("after the student confirmed, points stay as they are; filter values can still change", () => {
+Deno.test("after the student confirmed, points stay as they are, but filter values can still change", () => {
   const first = apply(emptyDraft(), { add_points: [point("time", "You have about 8 hours a week.", "about 8 hours a week")] }).draft;
   const { draft, report } = apply(first, {
     add_points: [point("practical", "Unpaid is fine for you.", "unpaid is fine")],
@@ -317,9 +318,9 @@ Deno.test("a later point can keep resting on the words of a CV point", () => {
   assertEquals(draft.points[1].message_id, null);
 });
 
-// The stop criterion --------------------------------------------------------------------------------
+// Enough for an analysis, and enough to offer it ----------------------------------------------------
 
-Deno.test("the stop criterion lists what the analysis still lacks", () => {
+Deno.test("the minimum lists what the analysis still lacks", () => {
   assertEquals(missingElements(emptyDraft()), ["energy", "strengths_or_experience", "sectors_or_opportunity_type", "time", "paid_or_unpaid", "language", "location"]);
   const full = apply(emptyDraft(), {
     add_points: [
@@ -332,4 +333,24 @@ Deno.test("the stop criterion lists what the analysis still lacks", () => {
     practical: { hours_per_week: 8, period: null, languages: ["Dutch"], locations: ["Utrecht", "Online"], paid: "unpaid_ok", study_level: null },
   }).draft;
   assertEquals(missingElements(full), []);
+
+  // The minimum is there, but the conversation only has labels: three subjects never came up.
+  assertEquals(untouchedSubjects(emptyDraft(), "land"), ["what_they_are_good_at", "direction", "kind_of_opportunity", "what_they_dont_want"]);
+  assertEquals(untouchedSubjects(full, "land"), ["what_they_are_good_at", "kind_of_opportunity", "what_they_dont_want"]);
+  assertEquals(untouchedSubjects(full, "island"), ["what_they_are_good_at", "kind_of_opportunity", "what_they_dont_want"]);
+  // The on-track route is short on purpose.
+  assertEquals(untouchedSubjects(emptyDraft(), "on_track"), []);
+
+  const deep = apply(full, {
+    add_points: [
+      point("strengths", "Je legt makkelijk contact met boeren.", "met boeren"),
+      point("opportunity_type", "Unpaid work is an option for you.", "unpaid is fine"),
+      point("avoid", "Je wilt niet bij een groot bedrijf werken.", "Liever geen groot bedrijf"),
+    ],
+  }).draft;
+  assertEquals(untouchedSubjects(deep, "land"), []);
+
+  // On the island route a doubt between fields counts as having talked about the direction.
+  const undecided = apply(emptyDraft(), { add_points: [point("doubt", "You're not sure about water yet.", "I think maybe water? Not sure")] }).draft;
+  assertEquals(untouchedSubjects(undecided, "island").includes("direction"), false);
 });

@@ -1,5 +1,6 @@
-import { type FormEvent, useEffect, useId, useRef, useState } from "react";
+import { type FormEvent, useId, useState } from "react";
 import type { TalkResult } from "../api";
+import { Dialog } from "../components/Dialog";
 import { ErrorNotice } from "../components/Notice";
 import { MAX_TALK_MESSAGE_LENGTH } from "../guide";
 import { type Language, t } from "../i18n";
@@ -69,30 +70,16 @@ export function TalkForm({ language, guide }: Props) {
 
 // The same form in a window over the page, opened by the button that is always in the top bar.
 export function TalkDialog({ open, onClose, ...form }: Props & { open: boolean; onClose: () => void }) {
-  const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
-
-  useEffect(() => {
-    const element = dialog.current;
-    if (!element) return;
-    if (open && !element.open) element.showModal();
-    if (!open && element.open) element.close();
-  }, [open]);
-
   return (
-    <dialog ref={dialog} className="dialog" aria-labelledby={titleId} onClose={onClose}>
-      {/* The form only exists while the window is open, so every opening starts clean. */}
-      {open && (
-        <>
-          <h2 id={titleId}>{t(form.language, "talkTitle")}</h2>
-          <TalkForm {...form} />
-          <div className="actions">
-            <button type="button" className="link" onClick={onClose}>
-              {t(form.language, "close")}
-            </button>
-          </div>
-        </>
-      )}
-    </dialog>
+    <Dialog open={open} onClose={onClose} language={form.language} labelledBy={titleId}>
+      <h2 id={titleId}>{t(form.language, "talkTitle")}</h2>
+      <TalkForm {...form} />
+      <div className="actions">
+        <button type="button" className="link" onClick={onClose}>
+          {t(form.language, "close")}
+        </button>
+      </div>
+    </Dialog>
   );
 }

@@ -10,7 +10,7 @@ export function getConfig(): AppConfig {
 }
 
 // One Supabase client for the whole website. Signed-in students get their own session token
-// from the login; the client never holds a secret key.
+// from the login. The client never holds a secret key.
 let client: SupabaseClient | undefined;
 
 export function getSupabase(): SupabaseClient {

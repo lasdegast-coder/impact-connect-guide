@@ -1,6 +1,6 @@
 // Everything the chat and talk-request functions read from and write to the database, as one
 // list of operations (`Store`). `databaseStore` does them through the Supabase Data API with the
-// project's secret key; `memoryStore` (memory_store.ts) does them in memory for tests and for
+// project's secret key. `memoryStore` (memory_store.ts) does them in memory for tests and for
 // the conversation test set.
 //
 // The secret key skips row level security, so the functions themselves make sure a student only
@@ -104,7 +104,7 @@ export interface Store {
   getConversation(id: string): Promise<Conversation | null>;
   updateConversation(
     id: string,
-    changes: Partial<Pick<Conversation, "step" | "guide_turns" | "presented_at" | "ended_at">>,
+    changes: Partial<Pick<Conversation, "step" | "guide_turns" | "presented_at" | "ended_at" | "language">>,
   ): Promise<Conversation>;
   // Closes the student's earlier conversations when they start a new one.
   endOpenConversations(studentId: string, at: string): Promise<void>;

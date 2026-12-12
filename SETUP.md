@@ -1,8 +1,8 @@
 # Setup: accounts for Phase 0
 
-You create these accounts; I can't create accounts or handle passwords. **Never paste an API key, secret key or database password into the chat or into the code.** Where a value is safe to share, this guide says so.
+You create these accounts. I can't create accounts or handle passwords. **Never paste an API key, secret key or database password into the chat or into the code.** Where a value is safe to share, this guide says so.
 
-Time: about 45-60 minutes. Menu names on these sites shift a little now and then; if you can't find a setting, use the site's search for the term in quotes.
+Time: about 45-60 minutes. Menu names on these sites shift a little now and then. If you can't find a setting, use the site's search for the term in quotes.
 
 ---
 
@@ -12,7 +12,7 @@ Time: about 45-60 minutes. Menu names on these sites shift a little now and then
 2. If asked, create an organisation called **Impact Connect**.
 3. **Billing:** add some credit. About $20-30 is plenty for building.
 4. **Limits:** set a monthly spending limit, for example $50 while building. You can raise it before launch.
-5. **API keys:** create two keys, named `guide-test` and `guide-live`. Save each one in your password manager straight away; you can only see a key once.
+5. **API keys:** create two keys, named `guide-test` and `guide-live`. Save each one in your password manager straight away, because you can only see a key once.
 
 You'll add these keys to Supabase in step 2.6.
 
@@ -23,9 +23,9 @@ You'll add these keys to Supabase in step 2.6.
 1. Go to **supabase.com** and sign up. "Continue with GitHub" is easiest.
 2. Create an organisation called **Impact Connect** (free plan for now).
 3. **New project:** name `guide-test`, region in Europe (Frankfurt if you can choose). Click "Generate a password" and save it in your password manager. Leave the other options as they are.
-4. **New project** again: `guide-live`, same region, its own database password. Free is fine for now. Free projects pause after a week without use; if that happens, open the project and click Restore. Before launch we move this one to the paid plan, which doesn't pause and makes daily backups.
-5. For **each** project, copy these two values into the chat. They're safe to share; they end up in the website anyway.
-   - **Project URL** (Project Settings → Data API, or the **Connect** button at the top), looks like `https://abcdefghijklmnopqrst.supabase.co`. The part before `.supabase.co` is the project ref; I take it from there.
+4. **New project** again: `guide-live`, same region, its own database password. Free is fine for now. Free projects pause after a week without use. If that happens, open the project and click Restore. Before launch we move this one to the paid plan, which doesn't pause and makes daily backups.
+5. For **each** project, copy these two values into the chat. They're safe to share, because they end up in the website anyway.
+   - **Project URL** (Project Settings → Data API, or the **Connect** button at the top), looks like `https://abcdefghijklmnopqrst.supabase.co`. The part before `.supabase.co` is the project ref, and I take it from there.
    - **Publishable key** (Project Settings → API Keys), starts with `sb_publishable_`. If you only see an "anon public" key, copy that one.
 
    Do **not** copy the secret key or the service_role key.
@@ -35,7 +35,7 @@ You'll add these keys to Supabase in step 2.6.
 
 ## 3. GitHub repository
 
-1. In the GitHub account where your website lives (`lasdegast-coder`), create a new repository called **`impact-connect-guide`**. Don't add a README, .gitignore or licence; the project already has them.
+1. In the GitHub account where your website lives (`lasdegast-coder`), create a new repository called **`impact-connect-guide`**. Don't add a README, .gitignore or licence. The project already has them.
    - **Public** if you're on GitHub's free plan, because there GitHub Pages only works for public repositories. That's safe: no keys are ever in the code, and the Jack & Jill research notes are kept out of the repository. Anyone can read the code and the plan, though.
    - **Private** only if you pay for GitHub (Pro or Team).
 2. **Settings → Pages → Build and deployment → Source:** choose **GitHub Actions**.
@@ -51,21 +51,21 @@ You'll add these keys to Supabase in step 2.6.
 In the project folder:
 
 1. `npx supabase login` opens your browser once to connect your Supabase account.
-2. `npm run deploy:test` deploys the database and server functions to the test project. If it asks for a database password, paste the `guide-test` one; nothing shows while you type or paste.
+2. `npm run deploy:test` deploys the database and server functions to the test project. If it asks for a database password, paste the `guide-test` one. Nothing shows while you type or paste.
 3. `npm run deploy:live` does the same for the live project, after you type `live` to confirm.
 
 ---
 
 ## 5. Login emails (Phase 2)
 
-Students sign in with a link (or a code) that Supabase emails them. Three settings in the Supabase dashboard make this work; do them for **each** project (test first, live later). Only step 3 needs a decision from you.
+Students sign in with a link (or a code) that Supabase emails them. Three settings in the Supabase dashboard make this work. Do them for **each** project (test first, live later). Only step 3 needs a decision from you.
 
 1. **Where the link brings students back.** Authentication → URL Configuration:
-   - **Site URL:** for `guide-test`, `http://localhost:5173`; for `guide-live`, `https://lasdegast-coder.github.io/impact-connect-guide/`.
+   - **Site URL:** `http://localhost:5173` for `guide-test`, and `https://lasdegast-coder.github.io/impact-connect-guide/` for `guide-live`.
    - **Redirect URLs:** add both addresses to both projects, so a test build of the website can also talk to the live login later.
 2. **The email itself.** Authentication → Emails → **Magic Link**. Set the subject to `Inloggen bij de Impact Connect gids / Sign in to the Impact Connect guide` and replace the body with the contents of `supabase/templates/magic_link.html` (open the file, copy everything, paste). The email is in Dutch and English and holds both the link and the code.
 3. **The sender.** Supabase's built-in sender is meant for testing: it only sends a few emails per hour and they can land in spam. Fine for the test project. Before real students use the live project, set up your own sender under Project Settings → Authentication → **SMTP Settings**. Two good options:
-   - **Your Google Workspace mail** (for example `gids@impactconnect.nl`): host `smtp-relay.gmail.com`, port 587, and an app password for that account (Google account → Security → App passwords; 2-step verification must be on). Google's relay allows about 2,000 emails a day.
+   - **Your Google Workspace mail** (for example `gids@impactconnect.nl`): host `smtp-relay.gmail.com`, port 587, and an app password for that account (Google account → Security → App passwords, and 2-step verification must be on). Google's relay allows about 2,000 emails a day.
    - **An email service** such as Resend or Postmark: create a free account, verify your domain there, and copy the SMTP host, port, user and password they give you. Free tiers cover a pilot easily.
 
    Either way: the SMTP password goes into the Supabase dashboard only, never into the chat or the code. After saving, raise Authentication → Rate Limits → "emails sent per hour" to about 100.
@@ -74,7 +74,7 @@ The login itself needs no code changes when you switch senders.
 
 ---
 
-## 6. The "talk to a person" button (Phase 2)
+## 6. The "Plan adviesgesprek" button (Phase 2)
 
 Not possible yet: it waits for the address of the team's conversation-request form (the Apps Script web app behind it) and the names of its fields. Until then the button saves the request in the database and, on the test project, tells you it was not sent.
 
@@ -88,5 +88,5 @@ When the details are there:
 
 ## Later phases (not now)
 
-- **Phase 1:** an Apps Script in your Google account for the data sync. I'll write it; you paste it in.
+- **Phase 1:** an Apps Script in your Google account for the data sync. I'll write it and you paste it in.
 - **Phase 4, only if the team keeps companies** (PLAN.md, section 10, decision 1): an Exa account for the company search.
