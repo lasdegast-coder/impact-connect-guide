@@ -33,6 +33,9 @@ Deno.test("the instructions ask for a real picture first: a floor of answers, no
   assertStringIncludes(common, `before the student has given ${MIN_ANSWERS_BEFORE_ANALYSIS} answers`);
   assertStringIncludes(common, "too_early_to_offer");
   assertStringIncludes(common, "The floor is not a goal");
+  // The first message promises no duration: a conversation can take much longer than any estimate.
+  assertStringIncludes(common, "Never name a number of minutes or a number of questions in this message.");
+  assertEquals(/\b(ten to fifteen|\d+ to \d+) minutes\b/.test(common), false);
   assertStringIncludes(common, "offer the analysis and let the student choose");
   // The minimum makes an analysis possible. It is not the signal to offer it.
   assertStringIncludes(common, "The minimum is not the moment to offer the analysis.");

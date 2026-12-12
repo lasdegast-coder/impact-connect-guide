@@ -191,7 +191,7 @@ const texts = {
     startIntro:
       "De gids vraagt door tot hij een goed beeld van je heeft, en schrijft daarna in jouw eigen woorden op wat hij van je heeft begrepen. Jij controleert dat. Daarna zie je programma's en alumni die erbij passen.",
     startTime:
-      "Reken op 10 tot 20 minuten, korter als je al weet wat je zoekt. Langer praten mag ook. Je kunt altijd stoppen en later verdergaan.",
+      "Neem er de tijd voor. Het gesprek duurt zo lang als jij iets te vertellen hebt, en hoe meer je vertelt, hoe beter de analyse en de programma's bij je passen. Weet je al wat je zoekt, dan gaat het sneller. Je kunt altijd stoppen en later verdergaan.",
     startAi:
       "De gids is een AI, geen mens. Wil je fysiek een gesprek hebben met een van onze adviseurs, omdat je er met de site niet uitkomt of extra vragen hebt? Dan kun je volledig gratis een gesprek inplannen door op elk moment op de knop bovenin te klikken.",
     consentTitle: "Voordat je begint",
@@ -589,7 +589,7 @@ const texts = {
     startIntro:
       "The guide keeps asking until it has a good picture of you, and then writes down, in your own words, what it has understood. You check that. After that you see programmes and alumni that fit.",
     startTime:
-      "Count on 10 to 20 minutes, less if you already know what you're looking for. Talking longer is fine too. You can stop at any time and continue later.",
+      "Take your time. The conversation lasts as long as you have something to tell, and the more you tell, the better the analysis and the programmes fit you. If you already know what you're looking for, it goes faster. You can stop at any time and continue later.",
     startAi:
       "The guide is an AI, not a person. Would you like to talk in person with one of our advisers, because the website doesn't get you there or you have more questions? You can book a conversation completely free of charge, at any time, with the button at the top.",
     consentTitle: "Before you start",

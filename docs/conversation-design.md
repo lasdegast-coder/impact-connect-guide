@@ -23,7 +23,7 @@ The bot's job is not to find a job. It is to help a student **discover which sus
 The student goes through nine steps (`PLAN.md`, section 1). The guide talks in steps 2 to 4. The other steps are screens with buttons and cards, with at most one short message from the guide. Step 9 is reachable at every moment through a fixed button. This section says how the guide behaves in each step.
 
 ### Step 1: Start (screens, no chat yet)
-- One screen explains in two sentences what will happen and roughly how long: count on 10-20 minutes on the island route, shorter on the others, talking longer is fine, and you can stop and continue later.
+- One screen explains in a few sentences what will happen. It names no number of minutes, and neither does the guide in its first message: a conversation takes as long as the student has something to tell, and that can be much longer than any estimate (changed on 12 December 2026, the screen said 10 to 20 minutes before). The screen does say that telling more gives a better analysis and better fitting programmes, that it goes faster for a student who already knows what they are looking for, and that they can stop and continue later.
 - **Transparency line (required in the pilot):** "To improve this guide, the Impact Connect team can read conversations. Don't share anything you wouldn't want them to see." The student agrees before anything else.
 - The student chooses a route:
   - **Island (eiland, on the website this one is called Lost, in Dutch Verdwaald):** "I don't know what I want yet. My interests are unclear or too broad."
