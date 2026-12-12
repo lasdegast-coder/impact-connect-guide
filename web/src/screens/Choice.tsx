@@ -1,5 +1,4 @@
 import { ErrorNotice } from "../components/Notice";
-import { Steps } from "../components/Steps";
 import { useFocusOnMount } from "../components/focus";
 import { type Language, t } from "../i18n";
 import type { Guide } from "../useGuide";
@@ -12,7 +11,6 @@ export function Choice({ language, guide, reaction, onReply }: { language: Langu
   const heading = useFocusOnMount<HTMLHeadingElement>();
   return (
     <>
-      <Steps language={language} step={5} />
       {reaction && (
         <>
           <div className="message guide">{reaction}</div>
@@ -52,7 +50,6 @@ export function Recommendations({ language, guide, onTalk }: { language: Languag
   const heading = useFocusOnMount<HTMLHeadingElement>();
   return (
     <>
-      <Steps language={language} step={6} />
       <section className="card">
         <h2 ref={heading} tabIndex={-1}>
           {t(language, "recommendationsTitle")}
@@ -79,7 +76,6 @@ export function StillUnsure({ language, guide }: { language: Language; guide: Gu
   const heading = useFocusOnMount<HTMLHeadingElement>();
   return (
     <>
-      <Steps language={language} step={9} />
       <section className="card">
         <h2 ref={heading} tabIndex={-1}>
           {t(language, "talkTitle")}

@@ -8,7 +8,7 @@ export type Route = "island" | "land" | "on_track";
 export const ROUTES: Route[] = ["island", "land", "on_track"];
 
 // The kinds of points in an analysis, in the order the analysis shows them. The same list lives
-// in supabase/functions/_shared/analysis.ts; a test checks that the two stay equal.
+// in supabase/functions/_shared/analysis.ts, and a test checks that the two stay equal.
 export const CATEGORIES = [
   "enjoy",
   "energy",
@@ -24,10 +24,9 @@ export const CATEGORIES = [
 ] as const;
 export type Category = (typeof CATEGORIES)[number];
 
-// The same limits as the server functions (a test checks this). The server enforces them; the
+// The same limits as the server functions (a test checks this). The server enforces them. The
 // website only uses them to warn before sending.
 export const MAX_MESSAGE_LENGTH = 4_000;
-export const MAX_EXPERIENCE_LENGTH = 20_000;
 export const MAX_CORRECTION_LENGTH = 500;
 export const MAX_TALK_MESSAGE_LENGTH = 2_000;
 export const LAST_STEP = 9;
@@ -91,7 +90,7 @@ export type Progress =
 
 // How a request to the guide ended. `analysis` is left out when the request didn't touch it.
 export type GuideResult =
-  | { ok: true; text?: string | null; conversation?: Conversation; analysis?: Analysis | null; experienceRead?: boolean | null }
+  | { ok: true; text?: string | null; conversation?: Conversation; analysis?: Analysis | null }
   | { ok: false; code: string; conversation?: Conversation };
 
 // The guide's answers arrive as lines of "data: {...}", separated by an empty line, and a line
@@ -111,7 +110,7 @@ export function eventReader(onEvent: (event: Record<string, unknown>) => void): 
             onEvent(event as Record<string, unknown>);
           }
         } catch {
-          // A line that isn't JSON is skipped; the final event decides how the request ended.
+          // A line that isn't JSON is skipped. The final event decides how the request ended.
         }
       }
     }
@@ -119,7 +118,7 @@ export function eventReader(onEvent: (event: Record<string, unknown>) => void): 
 }
 
 // Reads an answer of a server function to its end. Answers come either as one piece of JSON or
-// as a stream of events; a stream that stops without a final event counts as a lost connection.
+// as a stream of events. A stream that stops without a final event counts as a lost connection.
 export async function readGuideResponse(
   response: Response,
   onProgress: (progress: Progress) => void = () => {},
@@ -145,7 +144,6 @@ export async function readGuideResponse(
         text: typeof event.text === "string" ? event.text : null,
         conversation: event.conversation as Conversation | undefined,
         analysis: (event.analysis ?? null) as Analysis | null,
-        experienceRead: typeof event.experience_read === "boolean" ? event.experience_read : null,
       };
     } else if (event.type === "error") {
       result = {
@@ -177,30 +175,7 @@ export async function readGuideResponse(
   return result ?? { ok: false, code: "connection" };
 }
 
-// Showing a message -----------------------------------------------------------------------------------
-
-// The guide can end a message with a few "- " lines: answers the student could give. The website
-// shows those as buttons. Returns the message without them, and the answers.
-export function splitSuggestions(text: string): { body: string; suggestions: string[] } {
-  const lines = text.trimEnd().split("\n");
-  const suggestions: string[] = [];
-  while (lines.length > 0) {
-    const last = lines[lines.length - 1].trim();
-    if (last === "" && suggestions.length === 0) {
-      lines.pop();
-      continue;
-    }
-    const match = /^[-•]\s+(.+)$/.exec(last);
-    if (!match) break;
-    suggestions.unshift(match[1].trim());
-    lines.pop();
-  }
-  const body = lines.join("\n").trimEnd();
-  // Only a real choice becomes buttons: at least two answers, a handful at most, and a question
-  // above them. Anything else is just a list in the message.
-  if (suggestions.length < 2 || suggestions.length > 6 || body === "") return { body: text.trim(), suggestions: [] };
-  return { body, suggestions };
-}
+// Showing the analysis ---------------------------------------------------------------------------------
 
 // The analysis grouped by kind of point, in the fixed order, without empty groups.
 export function groupPoints(points: Point[]): { category: Category; points: Point[] }[] {
@@ -223,6 +198,16 @@ export function screenForStep(step: number): Screen {
   if (step === 5) return "choice";
   if (step >= 9) return "talk";
   return "recommendations"; // steps 6 to 8
+}
+
+// The step number shown in "Step 2 of 9". Before the conversation starts it is step 1. Steps 6 to 8 share one screen for now, and step 9 is the last one.
+export function shownStep(starting: boolean, step: number | undefined): number {
+  if (starting) return 1;
+  if (step === undefined) return 2;
+  const screen = screenForStep(step);
+  if (screen === "recommendations") return 6;
+  if (screen === "talk") return LAST_STEP;
+  return step;
 }
 
 // Friendly texts for what can go wrong -----------------------------------------------------------------

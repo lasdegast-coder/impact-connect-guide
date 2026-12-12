@@ -1,4 +1,4 @@
-// The one tool the guide has: update_analysis. Claude proposes changes to the analysis; the
+// The one tool the guide has: update_analysis. Claude proposes changes to the analysis. The
 // rules in _shared/analysis.ts decide what is actually saved.
 
 import {
@@ -72,7 +72,7 @@ export const UPDATE_ANALYSIS_TOOL: ModelTool = {
       practical: {
         description:
           "The values the programme search will filter on, only as far as the student said them. A value " +
-          "replaces the earlier one; null or an empty list leaves it as it was. Use null for the whole object " +
+          "replaces the earlier one. Null or an empty list leaves it as it was. Use null for the whole object " +
           "when nothing changed. A value is only saved when a quoted point backs it: category time for " +
           "hours_per_week and period, category practical for the others.",
         anyOf: [
@@ -109,8 +109,8 @@ export const UPDATE_ANALYSIS_TOOL: ModelTool = {
       },
       open_questions: {
         description:
-          "What is still unclear, as short questions shown to the student. The list replaces the earlier one; " +
-          "null leaves it as it was.",
+          "What is still unclear, as short questions shown to the student. The list replaces the earlier one. " +
+          "Null leaves it as it was.",
         anyOf: [{ type: "array", items: { type: "string" } }, { type: "null" }],
       },
       present: {

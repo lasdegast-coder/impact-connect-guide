@@ -11,7 +11,7 @@ Deno.serve((request) =>
     environment: Deno.env.get("APP_ENV"),
     findStudentId: studentFromLogin(supabaseUrl, secretKeys),
     store: databaseStore(supabaseUrl, secretKeys),
-    // The address of the team's conversation-request form; see deliver.ts (still a stub).
+    // The address of the team's conversation-request form. See deliver.ts (still a stub).
     deliver: formDelivery(Deno.env.get("TALK_REQUEST_URL")),
   })
 );

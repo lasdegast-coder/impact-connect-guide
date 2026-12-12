@@ -13,14 +13,13 @@ import {
   eventReader,
   groupPoints,
   MAX_CORRECTION_LENGTH,
-  MAX_EXPERIENCE_LENGTH,
   MAX_MESSAGE_LENGTH,
   MAX_TALK_MESSAGE_LENGTH,
   type Point,
   type Progress,
   readGuideResponse,
   screenForStep,
-  splitSuggestions,
+  shownStep,
 } from "./guide";
 import { TEXTS } from "./i18n";
 
@@ -72,7 +71,7 @@ describe("readGuideResponse", () => {
       line({ type: "text", delta: "Even " }) +
       line({ type: "reset" }) +
       line({ type: "text", delta: "Welkom" }) +
-      line({ type: "done", text: "Welkom!", conversation: { ...conversation, step: 3 }, analysis: null, experience_read: true });
+      line({ type: "done", text: "Welkom!", conversation: { ...conversation, step: 3 }, analysis: null });
     const result = await readGuideResponse(stream([all.slice(0, 57), all.slice(57)]), (event) => progress.push(event));
     expect(progress).toEqual([
       { type: "conversation", conversation },
@@ -80,7 +79,7 @@ describe("readGuideResponse", () => {
       { type: "reset" },
       { type: "text", delta: "Welkom" },
     ]);
-    expect(result).toEqual({ ok: true, text: "Welkom!", conversation: { ...conversation, step: 3 }, analysis: null, experienceRead: true });
+    expect(result).toEqual({ ok: true, text: "Welkom!", conversation: { ...conversation, step: 3 }, analysis: null });
   });
 
   it("reads letters with accents and emoji that are cut in two by the network", async () => {
@@ -117,28 +116,6 @@ describe("readGuideResponse", () => {
   });
 });
 
-describe("splitSuggestions", () => {
-  it("turns the answers at the end of a message into buttons", () => {
-    const text = "Dat klinkt als veldwerk. Wat gaf je de meeste energie?\n\n- Het veldwerk zelf.\n- Samenwerken met boeren.\n- De kaart maken.";
-    expect(splitSuggestions(text)).toEqual({
-      body: "Dat klinkt als veldwerk. Wat gaf je de meeste energie?",
-      suggestions: ["Het veldwerk zelf.", "Samenwerken met boeren.", "De kaart maken."],
-    });
-  });
-
-  it("leaves a message without answers as it is", () => {
-    expect(splitSuggestions("Wat maakte dat moment goed?")).toEqual({ body: "Wat maakte dat moment goed?", suggestions: [] });
-  });
-
-  it("only takes the list at the very end, and only a real choice", () => {
-    const listInTheMiddle = "Kort antwoord:\n- Ja, dat kan.\n- Nee, dat hoeft niet.\n\nWat wil je nu weten?";
-    expect(splitSuggestions(listInTheMiddle).suggestions).toEqual([]);
-    expect(splitSuggestions("Kies maar:\n- Alleen dit.").suggestions).toEqual([]);
-    expect(splitSuggestions("- Een.\n- Twee.").suggestions).toEqual([]);
-    expect(splitSuggestions("Te veel:\n- 1\n- 2\n- 3\n- 4\n- 5\n- 6\n- 7").suggestions).toEqual([]);
-  });
-});
-
 describe("the analysis", () => {
   it("groups points by kind in the fixed order and leaves out empty kinds", () => {
     const groups = groupPoints([point("1", "avoid"), point("2", "energy"), point("3", "avoid"), point("4", "enjoy")]);
@@ -160,6 +137,17 @@ describe("the analysis", () => {
       expect(TEXTS.nl, key).toHaveProperty(key);
       expect(TEXTS.en, key).toHaveProperty(key);
     }
+  });
+});
+
+describe("shownStep", () => {
+  it("is step 1 until the conversation has started, whatever the old conversation says", () => {
+    expect(shownStep(true, undefined)).toBe(1);
+    expect(shownStep(true, 5)).toBe(1);
+  });
+
+  it("follows the conversation, with one number for the screens that share a step", () => {
+    expect([undefined, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((step) => shownStep(false, step))).toEqual([2, 2, 3, 4, 5, 6, 6, 6, 9, 9]);
   });
 });
 
@@ -203,7 +191,6 @@ describe("the website and the server functions", () => {
 
   it("use the same limits", () => {
     expect(numberIn(chatSource, "MAX_MESSAGE_LENGTH")).toBe(MAX_MESSAGE_LENGTH);
-    expect(numberIn(chatSource, "MAX_EXPERIENCE_LENGTH")).toBe(MAX_EXPERIENCE_LENGTH);
     expect(numberIn(analysisSource, "MAX_CORRECTION_LENGTH")).toBe(MAX_CORRECTION_LENGTH);
     expect(numberIn(talkSource, "MAX_TALK_MESSAGE_LENGTH")).toBe(MAX_TALK_MESSAGE_LENGTH);
   });
@@ -214,7 +201,7 @@ describe("the website and the server functions", () => {
       for (const match of source.matchAll(/(?:refuse\([0-9]+, |code: )"([a-z_]+)"/g)) codes.add(match[1]);
     }
     expect(codes.size).toBeGreaterThan(8);
-    // Codes that mean "our side is broken" share the general text; every other code has its own,
+    // Codes that mean "our side is broken" share the general text. Every other code has its own,
     // or can't be caused by the website's own screens.
     const general = ["failed", "not_configured", "invalid_request", "no_consent", "not_found", "not_presented", "not_confirmed"];
     for (const code of codes) {

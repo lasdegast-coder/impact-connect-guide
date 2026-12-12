@@ -48,6 +48,31 @@ Deno.test("an unknown action, route or language is refused", async () => {
   assertEquals((await w.send({ action: "message", conversation_id: "not-an-id", text: "hoi" })).status, 400);
 });
 
+Deno.test("when the student switches the website to another language, the guide is told once and follows", async () => {
+  const w = world([OPENING, { text: "Fieldwork, then. What made that moment good?" }, { text: "Clear. And how much time do you have?" }, { text: "Helder." }]);
+  const id = await started(w);
+
+  // The website is now in English. The conversation was started in Dutch.
+  await w.send({ action: "message", conversation_id: id, text: "I lost track of time during fieldwork.", language: "en" });
+  assertEquals(w.store.conversations[0].language, "en");
+  const told = "The student switched the website to English. Write in English from this message on.";
+  assertEquals(w.store.messages.filter((row) => row.role === "note" && row.text === told).length, 1);
+  assert(notesIn(w.requests[1]).some((note) => note.includes(told)));
+  // What was said before is not touched.
+  assertEquals(w.store.messages[1].text, OPENING.text);
+
+  // The next message in the same language needs no new note, and a page that names no language changes nothing.
+  await w.send({ action: "message", conversation_id: id, text: "About eight hours a week.", language: "en" });
+  await w.send({ action: "message", conversation_id: id, text: "Dat is het." });
+  assertEquals(w.store.messages.filter((row) => row.role === "note" && row.text?.startsWith("The student switched")).length, 1);
+  assertEquals(w.store.conversations[0].language, "en");
+
+  // A language the website doesn't have is refused, and nothing is saved.
+  const before = w.store.messages.length;
+  assertEquals((await w.send({ action: "message", conversation_id: id, text: "Bonjour", language: "fr" })).body, { ok: false, code: "invalid_request" });
+  assertEquals(w.store.messages.length, before);
+});
+
 Deno.test("a student can't reach another student's conversation", async () => {
   const w = world([OPENING]);
   const id = await started(w);
@@ -100,7 +125,7 @@ Deno.test("starting again closes the earlier conversation", async () => {
   assertEquals([answer.status, answer.body], [409, { ok: false, code: "ended" }]);
 });
 
-Deno.test("a CV is cleaned, read once and not kept; only points with a literal quote reach the analysis", async () => {
+Deno.test("a CV is cleaned, read once and not kept, and only points with a literal quote reach the analysis", async () => {
   const cv = "Anna Jansen, anna@student.uu.nl, 06-12345678\nStage bij Waterschap Rijnland: meetcampagne grondwater opgezet.\nHobby: zeilen op het IJsselmeer.";
   const w = world([
     {
@@ -215,7 +240,7 @@ Deno.test("the guide can't quote its own words or a note from the website", asyn
   assertEquals([toolAnswer.saved, toolAnswer.dropped.length], [false, 2]);
 });
 
-Deno.test("a broken tool call is not carried out; the guide is told and can try again", async () => {
+Deno.test("a broken tool call is not carried out, the guide is told and can try again", async () => {
   const w = world([OPENING, { rawTool: { add_points: [{ category: "energy" }] } }, { text: "Vertel eens meer." }]);
   const id = await started(w);
   const answer = await w.send({ action: "message", conversation_id: id, text: "Ik vergat de tijd tijdens veldwerk." });
@@ -248,7 +273,7 @@ Deno.test("an analysis without points can't be presented", async () => {
   assertStringIncludes(JSON.parse(String(w.store.messages[4].blocks[0].content)).remark, "no points");
 });
 
-Deno.test("at the turn limit of the route the guide is told to present; one turn later the website shows what there is", async () => {
+Deno.test("at the turn limit of the route the guide is told to present, and one turn later the website shows what there is", async () => {
   const w = world([
     OPENING,
     { tool: { add_points: [energyPoint] } },
@@ -262,7 +287,7 @@ Deno.test("at the turn limit of the route the guide is told to present; one turn
 
   const second = await w.send({ action: "message", conversation_id: id, text: "8 uur per week." });
   const limitNote = notesIn(w.requests[3]).at(-1)!;
-  assertStringIncludes(limitNote, "This was answer 2 from the student; the limit for this route is 2.");
+  assertStringIncludes(limitNote, "This was answer 2 from the student. The limit for this route is 2.");
   assertEquals((second.done!.conversation as { step: number }).step, 2);
 
   const third = await w.send({ action: "message", conversation_id: id, text: "Utrecht." });
@@ -343,7 +368,7 @@ Deno.test("when Claude declines, the student gets a kind fixed message that name
   const id = await started(w);
   const answer = await w.send({ action: "message", conversation_id: id, text: "iets vreemds" });
   assertStringIncludes(answer.done!.text as string, "0800-0113");
-  assertStringIncludes(answer.done!.text as string, "Praat met iemand");
+  assertStringIncludes(answer.done!.text as string, "Plan adviesgesprek");
   assertEquals(w.store.messages.at(-1)!.text, answer.done!.text);
   assertEquals(w.store.messages.at(-1)!.blocks, [{ type: "text", text: answer.done!.text }]);
 });

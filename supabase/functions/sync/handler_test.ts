@@ -93,7 +93,7 @@ Deno.test("correct rows are saved and the report has no problems", async () => {
   assertEquals(saved[0].alumni.map((row) => row.full_name), ["Test Alumna"]);
 });
 
-Deno.test("rows with problems are left out and reported; the others are saved", async () => {
+Deno.test("rows with problems are left out and reported, the others are saved", async () => {
   const { saved, send } = setup();
   const response = await send({
     programmes: [programme(), programme({ id: "IDP-02", catalogueRow: 3, location: "Mars" })],

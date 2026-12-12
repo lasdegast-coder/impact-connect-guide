@@ -21,7 +21,7 @@ export const CATEGORIES = [
   "enjoy", // what you enjoy
   "energy", // what gives you energy
   "strengths", // what you're good at
-  "experience", // what you've done (study, work, volunteering; also from a CV)
+  "experience", // what you've done (study, work, volunteering), also from a CV
   "sectors", // a field you lean to, as a hypothesis
   "opportunity_type", // paid work, volunteering, a summer school, a youth organisation, ...
   "time", // how much time, and when
@@ -37,7 +37,7 @@ export const PRACTICAL_LOCATIONS = ["Utrecht", "Netherlands", "Online", "Interna
 export const PAID_OPTIONS = ["paid_only", "unpaid_ok"] as const;
 
 // The question round stops after this many answers from the student at the latest
-// (PLAN.md, section 4). A starting point; the pilot tunes these.
+// (PLAN.md, section 4). A starting point. The pilot tunes these.
 export const MAX_TURNS: Record<Route, number> = { island: 12, land: 8, on_track: 2 };
 
 export const MAX_POINTS = 40;
@@ -138,7 +138,7 @@ export type FoundQuote = { message_id: string; quote: string };
 // literal. A quote that joins two fragments, or changes a word, is not found.
 export function findQuote(quote: string, messages: StudentMessage[]): FoundQuote | null {
   const whole = fold(quote).folded.trim();
-  // A quote needs at least two letters or digits; "..." or "!" on its own says nothing.
+  // A quote needs at least two letters or digits. "..." or "!" on its own says nothing.
   const needles = [...new Set([whole, withoutEdges(whole)])]
     .filter((needle) => /[\p{L}\p{N}].*[\p{L}\p{N}]/u.test(needle));
   for (const needle of needles) {
@@ -296,7 +296,7 @@ export type UpdateReport = {
 };
 
 export type UpdateOptions = {
-  // The version number the new analysis will get; new point ids are built from it, so an id is
+  // The version number the new analysis will get. New point ids are built from it, so an id is
   // never used twice in a conversation.
   nextVersion: number;
   // True right after the student confirmed: points stay as they are.
@@ -421,7 +421,7 @@ function fingerprint(draft: AnalysisDraft): string {
   return JSON.stringify([draft.points, draft.practical_constraints, draft.avoid, draft.open_questions]);
 }
 
-// The values the recommendations will filter on. A new value replaces the old one; null or an
+// The values the recommendations will filter on. A new value replaces the old one, and null or an
 // empty list leaves it as it was. A value is only saved when a quoted point backs it, so that a
 // filter can never appear that the student didn't say anything about.
 function mergePractical(
@@ -486,7 +486,7 @@ function avoidList(points: Point[]): string[] {
 
 export type CorrectionProblem = "unknown_point" | "empty" | "too_long" | "contact_details";
 
-// The student rewrites a point in their own words. The sentence changes; the quote it rested on
+// The student rewrites a point in their own words. The sentence changes. The quote it rested on
 // stays, so the screen can show "you said ... and corrected it to ...".
 export function applyCorrection(
   current: AnalysisDraft,
@@ -519,7 +519,7 @@ export type ExperienceCandidate = { text: string; quote: string };
 
 // Points the guide took from a CV or pasted experience. The same rules as in the chat: the quote
 // must be word for word in the text the student gave, and no point holds contact details.
-// `experienceText` is used here and then thrown away; it is never saved.
+// `experienceText` is used here and then thrown away. It is never saved.
 export function checkExperiencePoints(candidates: ExperienceCandidate[], experienceText: string): Point[] {
   const source: StudentMessage[] = [{ id: "experience", text: experienceText }];
   const points: Point[] = [];

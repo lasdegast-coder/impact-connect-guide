@@ -110,14 +110,13 @@ describe("when something goes wrong", () => {
 
 describe("starting a conversation", () => {
   it("replaces the earlier conversation as soon as the new one is opened", () => {
-    const old = { ...ready, analysis, reaction: "Dank je.", experienceRead: true };
+    const old = { ...ready, analysis, reaction: "Dank je." };
     const fresh = { ...conversation, id: "c2" };
     let state = walk([{ type: "asking", writing: true }, { type: "progress", progress: { type: "conversation", conversation: fresh } }], old);
-    expect([state.conversation?.id, state.messages, state.analysis, state.reaction, state.experienceRead]).toEqual(["c2", [], null, null, null]);
+    expect([state.conversation?.id, state.messages, state.analysis, state.reaction]).toEqual(["c2", [], null, null]);
 
-    state = reduce(state, { type: "answered", result: { ok: true, text: "Welkom!", conversation: fresh, analysis: null, experienceRead: false } });
+    state = reduce(state, { type: "answered", result: { ok: true, text: "Welkom!", conversation: fresh, analysis: null } });
     expect(texts(state)).toEqual(["guide: Welkom!"]);
-    expect(state.experienceRead).toBe(false);
   });
 
   it("keeps the earlier conversation when the new one is refused", () => {

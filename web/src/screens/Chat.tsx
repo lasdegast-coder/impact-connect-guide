@@ -1,14 +1,15 @@
 import { type FormEvent, type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
+import { Icon } from "../components/Icon";
 import { ErrorNotice } from "../components/Notice";
-import { Steps } from "../components/Steps";
-import { MAX_MESSAGE_LENGTH, splitSuggestions } from "../guide";
+import { MAX_MESSAGE_LENGTH } from "../guide";
 import { type Language, t } from "../i18n";
 import type { Guide } from "../useGuide";
 
-// Step 2: the conversation. The guide's message appears while it is written; answers the guide
-// offers become buttons; the student can always type something else.
+// Step 2: the conversation. The guide's message appears while it is written, and the student
+// answers in their own words. There are no ready-made answers to click: the analysis quotes what
+// the student said, so it has to be what the student wrote.
 export function Chat({ language, guide, onShowAnalysis }: { language: Language; guide: Guide; onShowAnalysis?: () => void }) {
-  const { messages, writing, busy, error, draft, resumed, experienceRead, conversation } = guide.state;
+  const { conversation, messages, writing, busy, error, draft, resumed } = guide.state;
   const [text, setText] = useState("");
   const input = useRef<HTMLTextAreaElement>(null);
   const end = useRef<HTMLDivElement>(null);
@@ -33,14 +34,23 @@ export function Chat({ language, guide, onShowAnalysis }: { language: Language; 
     if (!window.matchMedia("(pointer: coarse)").matches) input.current?.focus({ preventScroll: true });
   }, []);
 
-  const last = messages[messages.length - 1];
-  const suggestions = !busy && !error && last?.role === "guide" ? splitSuggestions(last.text).suggestions : [];
+  // The message box is one line tall and grows with what the student types.
+  useEffect(() => {
+    const box = input.current;
+    if (!box) return;
+    box.style.height = "auto";
+    box.style.height = `${Math.min(box.scrollHeight, 192)}px`;
+  }, [text]);
+
+  // The student switched the website to another language during the conversation. What was
+  // already said stays as it was written, and the guide follows from its next message.
+  const languageSwitched = conversation !== null && conversation.language !== language;
   const left = MAX_MESSAGE_LENGTH - text.trim().length;
 
   function send(message: string) {
     if (busy || message.trim() === "" || message.trim().length > MAX_MESSAGE_LENGTH) return;
     setText("");
-    void guide.send(message);
+    void guide.send(message, language);
   }
 
   function submit(event: FormEvent) {
@@ -58,7 +68,6 @@ export function Chat({ language, guide, onShowAnalysis }: { language: Language; 
 
   return (
     <div className="chat">
-      <Steps language={language} step={conversation?.step === 2 || !conversation ? 2 : conversation.step} />
       <h2 className="visually-hidden">{t(language, "chatTitle")}</h2>
       {onShowAnalysis && (
         <p>
@@ -68,21 +77,14 @@ export function Chat({ language, guide, onShowAnalysis }: { language: Language; 
         </p>
       )}
       {resumed && <p className="notice">{t(language, "chatResumed")}</p>}
-      {experienceRead !== null && (
-        <p className="notice">{t(language, experienceRead ? "chatExperienceRead" : "chatExperienceNotRead")}</p>
-      )}
 
       <div className="messages" role="log" aria-live="polite">
-        {messages.map((message, index) => {
-          // The answers under the newest message are shown as buttons below, not twice.
-          const shown = index === messages.length - 1 && suggestions.length > 0 ? splitSuggestions(message.text).body : message.text;
-          return (
-            <div key={message.id} className={`message ${message.role}`}>
-              <span className="visually-hidden">{t(language, message.role === "guide" ? "chatGuide" : "chatYou")}: </span>
-              {shown}
-            </div>
-          );
-        })}
+        {messages.map((message) => (
+          <div key={message.id} className={`message ${message.role}`}>
+            <span className="visually-hidden">{t(language, message.role === "guide" ? "chatGuide" : "chatYou")}: </span>
+            {message.text}
+          </div>
+        ))}
       </div>
 
       {/* While the guide writes, the text grows here. Screen readers get the finished message from the list above. */}
@@ -95,15 +97,7 @@ export function Chat({ language, guide, onShowAnalysis }: { language: Language; 
         {writing !== null ? t(language, "chatWriting") : ""}
       </p>
 
-      {suggestions.length > 0 && (
-        <div className="suggestions" role="group" aria-label={t(language, "chatSuggestionsLabel")}>
-          {suggestions.map((suggestion) => (
-            <button key={suggestion} type="button" className="suggestion" onClick={() => send(suggestion)}>
-              {suggestion}
-            </button>
-          ))}
-        </div>
-      )}
+      {languageSwitched && !busy && <p className="muted small chat-hint">{t(language, "chatLanguageSwitched")}</p>}
 
       <ErrorNotice language={language} code={error} onRetry={() => void guide.retry()} />
       <div ref={end} className="chat-end" />
@@ -112,20 +106,23 @@ export function Chat({ language, guide, onShowAnalysis }: { language: Language; 
         <label htmlFor={inputId} className="visually-hidden">
           {t(language, "chatInputLabel")}
         </label>
-        <textarea
-          id={inputId}
-          ref={input}
-          rows={2}
-          value={text}
-          placeholder={t(language, "chatInputPlaceholder")}
-          aria-invalid={left < 0}
-          aria-describedby={left < 300 ? countId : undefined}
-          onChange={(event) => setText(event.target.value)}
-          onKeyDown={onKeyDown}
-        />
-        <button type="submit" className="primary" disabled={busy || text.trim() === "" || left < 0}>
-          {t(language, "chatSend")}
-        </button>
+        <div className="composer-bar">
+          <textarea
+            id={inputId}
+            ref={input}
+            rows={1}
+            value={text}
+            placeholder={t(language, "chatInputPlaceholder")}
+            aria-invalid={left < 0}
+            aria-describedby={left < 300 ? countId : undefined}
+            onChange={(event) => setText(event.target.value)}
+            onKeyDown={onKeyDown}
+          />
+          <button type="submit" className="send-button" disabled={busy || text.trim() === "" || left < 0}>
+            <span className="visually-hidden">{t(language, "chatSend")}</span>
+            <Icon name="arrowUp" />
+          </button>
+        </div>
         {left < 300 && (
           <p id={countId} className={left < 0 ? "error" : "muted small"} role={left < 0 ? "alert" : undefined}>
             {left < 0

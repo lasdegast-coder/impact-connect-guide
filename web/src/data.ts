@@ -1,6 +1,6 @@
 // What the website reads straight from the database. The database's own security rules decide
 // what comes back: a student only ever gets their own rows. The website writes two things here,
-// the consent and the language; everything else is written by the server functions.
+// the consent and the language. Everything else is written by the server functions.
 
 import type { Analysis, ChatMessage, Conversation, Student } from "./guide";
 import type { Language } from "./i18n";

@@ -89,8 +89,8 @@ Don't paste it into the chat.
 ### 6. Start the hourly sync
 
 When the first run worked, choose **`startHourlySync`** and click **Run** (once). From then on:
-- the sync runs every hour, so edits in the sheets reach the guide within an hour;
-- you get an email when the sync fails or rows are left out (problems). Notes alone don't send an email; when an email does go out, it lists them too. The same list of problems is emailed only once.
+- the sync runs every hour, so edits in the sheets reach the guide within an hour.
+- you get an email when the sync fails or rows are left out (problems). Notes alone don't send an email. When an email does go out, it lists them too. The same list of problems is emailed only once.
 
 To stop it, run **`stopHourlySync`**.
 

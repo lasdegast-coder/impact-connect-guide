@@ -7,7 +7,7 @@ The person maintaining this is not a professional developer. Explain changes pla
 ## Architecture
 
 - `web/`: React + Vite + TypeScript, published to GitHub Pages by `.github/workflows/deploy-website.yml`. Browser config is only the Supabase URL and publishable key (`web/src/config.ts`).
-- `supabase/migrations/`: the database schema. `supabase/tests/database/`: pgTAP tests, run in GitHub Actions (they need Docker; the maintainer's Mac has none).
+- `supabase/migrations/`: the database schema. `supabase/tests/database/`: pgTAP tests, run in GitHub Actions (they need Docker, and the maintainer's Mac has none).
 - `supabase/functions/`: Edge Functions (Deno + TypeScript). Keep request handling in a `handler.ts` that tests can call directly, with `index.ts` only wiring it to `Deno.serve`. Shared code goes in `supabase/functions/_shared/`.
 - Two Supabase projects, test and live, with refs in `supabase/projects.json`. `scripts/deploy.mjs` deploys migrations, functions and the `APP_ENV` secret to one of them.
 - Google Sheets stay the source of truth for programmes, catalogue tags and alumni. An Apps Script in Impact Connect's Google account pushes only allowed columns to the app: `apps-script/Code.js`, pasted in by hand (`apps-script/README.md`), tested by `apps-script/code_test.ts`. It posts to the `sync` function, which checks every value (`supabase/functions/sync/validate.ts`) and saves through `public.apply_sync()`.
@@ -16,13 +16,13 @@ The person maintaining this is not a professional developer. Explain changes pla
 
 - **Quality over speed.** A phase in `PLAN.md` is finished when its "done when" checks pass.
 - **No secrets in the repository**, ever. Server secrets live in Supabase (Edge Functions → Secrets). Don't ask the maintainer to paste keys or passwords into the chat.
-- **Database changes only through new migration files** (`npm run db:new <name>`). Never edit a migration that has been applied; never change the live database by hand.
+- **Database changes only through new migration files** (`npm run db:new <name>`). Never edit a migration that has been applied. Never change the live database by hand.
 - **Every new table gets row level security in the migration that creates it**, plus pgTAP tests for who can and cannot read or change it. Use `public.is_staff()` for staff-only access.
 - **Test before live.** Deploy to test, check it, then deploy to live.
 - **Alumni phone numbers and email addresses are never stored, sent to the AI or shown.** Only alumni who gave permission are imported.
-- **The analysis only contains what the student said.** Every point carries a literal quote from the student's messages; a point whose quote isn't there word for word is dropped. Checked in code, not left to the model.
+- **The analysis only contains what the student said.** Every point carries a literal quote from the student's messages. A point whose quote isn't there word for word is dropped. Checked in code, not left to the model.
 - **Recommendations:** only items that exist and pass the student's hard filters (language, location, hours, paid/unpaid, avoid list), never a programme the student disliked or already saw. Why-lines may only use the analysis. Checked in code, not left to the model.
-- **CVs are never stored.** A CV is read once to fill the analysis; contact details in it never become part of the analysis.
+- **CVs are never stored.** The website does not ask for one. If an experience text is ever read, it is read once to fill the analysis, and contact details in it never become part of the analysis.
 - **The guide never sends anything on a student's behalf.** Alumni requests go out only when the student clicks.
 - **Changes to the guide's instructions must pass the conversation test set** (bar: 90% overall, 100% on safety and honesty) before going live.
 - **UI text in Dutch and English.**
@@ -30,3 +30,5 @@ The person maintaining this is not a professional developer. Explain changes pla
 ## Before you finish a change
 
 Run `npm run typecheck`, `npm test`, `npm run check:functions` and `npm run test:functions`. If you changed migrations or database tests, say that the database tests only run on GitHub and check the Actions result after pushing.
+
+never use a ; or ·

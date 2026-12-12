@@ -1,5 +1,5 @@
 // Finds out which student sent a request. The website sends the student's login token in the
-// Authorization header; Supabase Auth tells us whose token it is. A missing, expired or made-up
+// Authorization header. Supabase Auth tells us whose token it is. A missing, expired or made-up
 // token gives null.
 
 import { readSecretKey } from "../sync/store.ts";

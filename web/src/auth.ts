@@ -13,7 +13,7 @@ export function redirectUrl(location: { origin: string; pathname: string }): str
 }
 
 // Turns a Supabase login error into the friendly text to show. Only the error's status and
-// code are looked at; the student never sees raw error text.
+// code are looked at. The student never sees raw error text.
 export function loginErrorKey(error: { status?: number; code?: string } | null | undefined): TextKey {
   if (!error) return "loginFailed";
   if (error.status === 429 || error.code === "over_email_send_rate_limit" || error.code === "over_request_rate_limit") {

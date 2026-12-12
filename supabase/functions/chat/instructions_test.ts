@@ -19,9 +19,17 @@ Deno.test("every route gets the same common rules (so they can be reused) and it
   assertEquals(systemPrompt("land"), systemPrompt("land"));
 });
 
+Deno.test("the instructions use no semicolon and no middle dot, so the guide doesn't pick them up", () => {
+  const all = [...ROUTES.flatMap((route) => systemPrompt(route).map((part) => part.text)), EXPERIENCE_RULES];
+  for (const text of all) assertEquals(/[;\u00b7]/.test(text), false);
+  // The tool's descriptions are read by the guide too.
+  assertEquals(/[;\u00b7]/.test(JSON.stringify(UPDATE_ANALYSIS_TOOL)), false);
+  assertStringIncludes(common, "Never use a semicolon or a middle dot");
+});
+
 Deno.test("the turn limits in the instructions are the ones the code enforces", () => {
-  assertStringIncludes(systemPrompt("island")[1].text, `the limit is ${MAX_TURNS.island}`);
-  assertStringIncludes(systemPrompt("land")[1].text, `the limit is ${MAX_TURNS.land}`);
+  assertStringIncludes(systemPrompt("island")[1].text, `The limit is ${MAX_TURNS.island}`);
+  assertStringIncludes(systemPrompt("land")[1].text, `The limit is ${MAX_TURNS.land}`);
   assertStringIncludes(systemPrompt("on_track")[1].text, `The limit is ${MAX_TURNS.on_track} answers`);
 });
 

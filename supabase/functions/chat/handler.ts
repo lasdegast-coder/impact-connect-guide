@@ -1,8 +1,8 @@
 // The chat function: everything the website asks of the guide.
 //
 //   start       a new conversation: route, language and (optionally) a CV or experience text
-//   message     the student says something; the guide answers
-//   retry       the guide's answer failed; try that turn again
+//   message     the student says something, the guide answers
+//   retry       the guide's answer failed, try that turn again
 //   open        go to the analysis screen (step 3) or the check screen (step 4)
 //   correct     the student rewrites one point of the analysis in their own words
 //   confirm     the student confirms the analysis (step 5)
@@ -94,7 +94,7 @@ async function handle(request: Request, dependencies: ChatDependencies): Promise
   const { store, callModel } = dependencies;
   const student = await store.getStudent(studentId);
   if (!student) return refuse(401, "not_signed_in");
-  // The start screen records the consent; without it nothing is stored or sent to Claude.
+  // The start screen records the consent. Without it nothing is stored or sent to Claude.
   if (!student.consent_given_at) return refuse(403, "no_consent");
 
   const context: Context = {
@@ -165,7 +165,7 @@ async function start({ store, callModel, now, student, body }: Context): Promise
           });
         }
       } catch (error) {
-        // The conversation starts anyway; the student can tell their experience in the chat.
+        // The conversation starts anyway. The student can tell their experience in the chat.
         if (!(error instanceof ModelError)) {
           console.error(`chat: reading the experience failed: ${error instanceof Error ? error.message : String(error)}`);
         }
@@ -194,6 +194,9 @@ async function message({ store, callModel, now, student, body }: Context): Promi
   const text = cleanText(body.text);
   if (text === null || text === "") return refuse(400, "invalid_request");
   if (text.length > MAX_MESSAGE_LENGTH) return refuse(400, "too_long");
+  // The language the website is in now. It is left out by older pages, and then nothing changes.
+  const language = (["nl", "en"] as const).find((known) => known === body.language);
+  if (body.language !== undefined && !language) return refuse(400, "invalid_request");
   const found = await ownConversation(store, student, body.conversation_id);
   if (found instanceof Response) return found;
   let conversation = found;
@@ -214,10 +217,24 @@ async function message({ store, callModel, now, student, body }: Context): Promi
       step: conversation.step,
     });
 
+    // The student switched the website to another language: the guide continues in that language.
+    // What was said before stays as it was written.
+    if (language && language !== conversation.language) {
+      conversation = await store.updateConversation(conversation.id, { language });
+      const note = `The student switched the website to ${languageName(language)}. Write in ${languageName(language)} from this message on.`;
+      await store.addMessage({
+        conversation_id: conversation.id,
+        role: "note",
+        text: note,
+        blocks: websiteNote(note),
+        step: conversation.step,
+      });
+    }
+
     // The stop criterion: at the turn limit of the route, the guide is told to present the analysis.
     const limit = MAX_TURNS[conversation.route];
     if (conversation.presented_at === null && answersGiven >= limit) {
-      const note = `This was answer ${answersGiven} from the student; the limit for this route is ${limit}. ` +
+      const note = `This was answer ${answersGiven} from the student. The limit for this route is ${limit}. ` +
         "Don't ask another question. Record what you still can, call update_analysis with present set to " +
         "true, and write your short summary. Put what is still missing in the open questions.";
       await store.addMessage({
@@ -333,7 +350,7 @@ async function confirm({ store, callModel, now, student, body }: Context): Promi
     const analysis = await store.confirmAnalysis(current.id, now().toISOString());
     const conversation = await store.updateConversation(found.id, { step: 5 });
     const corrections = analysis.points.filter((point) => point.corrected_text !== null).length;
-    // The guide only reacts when the student changed something; otherwise the screen says thanks.
+    // The guide only reacts when the student changed something. Otherwise the screen says thanks.
     const reacts = analysis.written_by === "student";
     const note = reacts
       ? `The student confirmed the analysis on the check screen, after correcting ${corrections} of the ` +
@@ -394,7 +411,7 @@ function firstNote(conversation: Conversation, experiencePoints: Point[] | null)
 }
 
 // Runs the guide's turn inside a stream and ends it with a "done" event (or an "error" event when
-// Claude couldn't answer; the student's message is saved by then, so the website can retry).
+// Claude couldn't answer: the student's message is saved by then, so the website can retry).
 async function guideTurn(
   turn: Parameters<typeof runGuideTurn>[0],
   extra: Record<string, unknown> = {},

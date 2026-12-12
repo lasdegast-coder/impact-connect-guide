@@ -31,6 +31,7 @@ Run these in the project folder.
 | `npm test` | Runs the website tests |
 | `npm run typecheck` | Checks the website code for type errors |
 | `npm run test:functions` | Runs the server function, Apps Script and skill tests |
+| `npm run evals` | Runs the conversation test set against Claude. **Costs money** (about $10 for the whole set). It asks first. See [evals/README.md](evals/README.md) |
 | `npm run deploy:test` | Deploys database changes and server functions to **test** |
 | `npm run deploy:live` | Deploys them to **live** (asks for confirmation) |
 | `npm run db:new <name>` | Creates a new, empty migration file |
@@ -41,19 +42,40 @@ For `npm run dev`, copy `.env.example` to `.env.local` and fill in the test proj
 
 ## The website
 
-`web/src/` is a small React app without a router library: `App.tsx` decides which screen to show from the login state and the conversation's step. All text lives in `web/src/i18n.ts`, in Dutch and English; a test fails when a key is missing in one language. Students sign in with an email link or the code from that email (`web/src/screens/Login.tsx`); the Supabase settings for this are in [SETUP.md](SETUP.md#5-login-emails-phase-2).
+`web/src/` is a small React app without a router library: `App.tsx` decides which screen to show from the login state and the conversation's step. All text lives in `web/src/i18n.ts`, in Dutch and English, and a test fails when a key is missing in one language. Students sign in with an email link or the code from that email (`web/src/screens/Login.tsx`). The Supabase settings for this are in [SETUP.md](SETUP.md#5-login-emails-phase-2).
 
 The screens, one file each in `web/src/screens/`:
 
 | Step | Screen | File |
 |---|---|---|
-| 1 | Consent, the route (island, land, on track), optional experience or CV | `Start.tsx` |
-| 2 | The conversation, with the guide's answer appearing as it is written | `Chat.tsx` |
+| 1 | Consent and the route (island, land, on track) | `Start.tsx` |
+| 2 | The conversation, with the guide's answer appearing as it is written. Where the menu stands beside the screen, the conversation is one white sheet on the soft page, with the bar to type in inside it, so it is the lightest part of the screen. On a phone it has no sheet. The student always types their own answer: there are no ready-made answers to click. Every message tells the server which language the website is in, so when the student switches language the guide continues in that language. Earlier messages stay as they were written | `Chat.tsx` |
 | 3 and 4 | The analysis with the student's own words, and the check with one button per point | `AnalysisScreen.tsx` |
 | 5, 6 and 9 | The choice, a placeholder for the recommendations (phase 3), and "I still don't know" | `Choice.tsx` |
-| 9 | "Talk to a person": the button that is always in the top bar, and its form | `Talk.tsx` |
+| 9 | "Book an adviser" ("Plan adviesgesprek" in Dutch): the button that is always in the top bar, and its form | `Talk.tsx` |
 
-Behind the screens: `guide.ts` (what a conversation and an analysis look like, plus small shared logic), `state.ts` (how the conversation on screen changes with every event), `useGuide.ts` (connects the two to the server), `api.ts` (calls to the server functions) and `data.ts` (what the website reads from the database, which is what lets a student come back later). A CV is read in the student's own browser (`pdf.ts`): the file never leaves their device, and the student sees and can edit the text before it is sent.
+When the website opens, a student first sees **the welcome** (`web/src/components/Welcome.tsx`): a green screen with "Welcome to" and the logo. After two seconds it slides up and the website is there, and a click or a key sends it away at once. It is shown once each time the website is opened in a tab, not again after a reload. The demo page shows it at every load.
+
+Around the screens, `App.tsx` draws the frame: the green bar with the logo, a yellow line under it, and a menu at the side. One thin line stands between the menu and the screen, so the eye sees where the menu stops. On a phone the menu is put away behind the button with the three lines, and there it has a shadow and no line. What is in the menu:
+
+| In the menu | What it shows | File |
+|---|---|---|
+| Guide | The step the student is on | the screens above |
+| Tracker | The programmes the student saved, in three columns: Saved, Applied and In process (Bewaard, Aangemeld, In behandeling). A card has a button to move it to the next column, a link to move it back, and a link to take it off. The screen and its buttons are built. The programmes themselves come in phase 3, so on the real website the tracker is empty and says so. The demo page shows three made-up programmes. The rules for moving a card are in `web/src/tracker.ts` | `Tracker.tsx` |
+| Profile | What the guide knows about the student, to look at. Four tabs. Profile: how complete the profile is, a card with the chosen starting point, and four fixed parts (About you, What you're good at, Experience, What you're looking for). Documents: a row for the analysis as a PDF, marked "coming soon" until phase 3. Search preferences: four cards (Time, Place and language, Conditions, What you don't want) with the values the programme search filters on. Memory: every point with the student's own words. Every part is always shown. A part the guide knows nothing about yet shows a dashed box that says what will come there. Nothing is changed here, that happens in the Check step | `Profile.tsx` |
+| The button at the bottom (the student's email address) | A small menu: language, book an adviser, how it works, settings, sign out | `components/AccountMenu.tsx` |
+| Settings | A window with three parts. General: language, and light or dark. Privacy: what is kept and who can read it. Account: the email address, start over, sign out | `Settings.tsx` |
+| How it works | A window that says what the guide is, what happens in every step, and how to reach a person. The same sentence per step is behind the small "i" next to the title of a screen | `HowItWorks.tsx` |
+
+The chosen language and the choice for light or dark are remembered in the student's own browser, not in the database.
+
+Behind the screens: `guide.ts` (what a conversation and an analysis look like, plus small shared logic), `state.ts` (how the conversation on screen changes with every event), `useGuide.ts` (connects the two to the server), `api.ts` (calls to the server functions) and `data.ts` (what the website reads from the database, which is what lets a student come back later).
+
+The question "Where are you now?" shows **one landscape** with the three starting points in it: the island, the crossroads and the hill, each with a name tag (Lost, Crossroads and On track, in Dutch Verdwaald, Kruispunt and Op koers. In the code, the database and the guide's instructions the three are still called island, land and on track). Under it the three choices are written out. A student picks by clicking a place in the picture or one of the three texts. On a wide screen (a laptop or bigger, or any window that is wide enough and at least as wide as it is high) this question is shown as **a film**: the landscape fills the whole screen under the green bar, the menu gets out of the way, the question lies over the sky and the three choices lie over the bottom of the picture. On a phone, and in a window that is higher than it is wide, the picture stands above the three choices. The picture is in `web/src/assets/routes/`, and the README in that folder says how to replace it and what a new landscape needs.
+
+**The look** follows Impact Connect's brand board: the green and yellow of the logo on a calm off-white page, the bridge mark (`web/src/components/BridgeMark.tsx`), and the arch of that bridge as the shape that comes back (the profile strength on the profile page). All colours are at the top of `web/src/styles.css`, once for light and once for dark screens. The letters are Familjen Grotesk, as on the main website. The student's own words in the analysis are set in Fraunces italic, so they always look different from what the guide wrote. Both fonts are part of the website itself (`@fontsource-variable` packages), so a student's browser fetches nothing from another company.
+
+The page is kept calm on purpose, and the top of `styles.css` says how: thin lines or none, white boxes on the off-white page, letters that are only bold where it helps, yellow only for the logo, the line under the green bar and where the student is now, and room between things. The steps are shown once ("Step 2 of 9" next to the title), not also as a list in the menu or as a drawing across the screen.
 
 **Trying the screens without the guide.** With `npm run dev` running, open http://localhost:5173/demo.html. It shows the real screens with a pretend student and a pretend guide that follows a short fixed script (`web/src/demo/`). Nothing is saved, nothing is sent and it costs nothing. Type `busy`, `limit` or `offline` as a message to see how the website handles a problem. The demo page is not part of the published website.
 
@@ -64,15 +86,15 @@ The website never talks to Claude directly. It calls two server functions, which
 | Function | Where | What it does |
 |---|---|---|
 | `chat` | `supabase/functions/chat/` | Everything the guide does: start a conversation, answer a message, present the analysis, take a correction, confirm, choose. The guide's text arrives in the browser while it is being written. |
-| `talk-request` | `supabase/functions/talk-request/` | The "talk to a person" button. **Still a stub:** the address and field names of the team's conversation-request form are not known yet, so nothing is sent (`deliver.ts` says what is missing). |
+| `talk-request` | `supabase/functions/talk-request/` | The "Book an adviser" button ("Plan adviesgesprek" in Dutch). **Still a stub:** the address and field names of the team's conversation-request form are not known yet, so nothing is sent (`deliver.ts` says what is missing). |
 
 Where to look when you want to change something:
 
 - **How the guide talks:** `supabase/functions/chat/instructions.ts`. This is the only place the instructions live: one set of common rules, one block per route (island, land, on track), and the rules for reading a CV. A change here must pass the conversation test set before it goes live.
-- **The rules that are checked in code,** whatever Claude writes: `supabase/functions/_shared/analysis.ts`. A point whose quote is not word for word in one of the student's own messages is dropped; a point never holds an email address or phone number; a correction by the student keeps the original quote; the question round stops after 12 (island), 8 (land) or 2 (on track) answers. The database checks the quote rule a second time.
+- **The rules that are checked in code,** whatever Claude writes: `supabase/functions/_shared/analysis.ts`. A point whose quote is not word for word in one of the student's own messages is dropped. A point never holds an email address or phone number. A correction by the student keeps the original quote. The question round stops after 12 (island), 8 (land) or 2 (on track) answers. The database checks the quote rule a second time.
 - **Which Claude model, and what it costs:** `supabase/functions/_shared/claude.ts`. Every other file calls Claude through this one, so the model can be swapped in one place.
 - **Limits:** the top of `supabase/functions/chat/handler.ts` (60 messages and 5 new conversations per student per day, 80 messages per conversation, 4,000 characters per message).
-- **A CV or pasted experience** is cleaned of contact details, read once and thrown away (`supabase/functions/chat/experience.ts`). Only the points that pass the checks are saved.
+- **An experience text** that comes with the start of a conversation is cleaned of contact details, read once and thrown away (`supabase/functions/chat/experience.ts`). Only the points that pass the checks are saved. The website has no field for it any more (`PLAN.md`, section 10, decision 2), so today only the test set uses this.
 
 The conversation is sent to Claude exactly as it was saved, in the order it was written, and rows are only ever added. Anything the website wants the guide to know (the chosen route, a correction, the turn limit) goes in as a "website note" rather than by changing the instructions.
 
@@ -86,6 +108,8 @@ Every pull request runs three sets of tests on GitHub (see the Actions tab), and
 - **Server functions:** type check and Deno tests, including the Apps Script and add-programme skill tests.
 - **Database:** applies all migrations to a fresh database and runs the security tests. This needs Docker, so it runs on GitHub rather than on your Mac.
 
+There is a fourth test that GitHub does not run, because it costs money: the **conversation test set** in `evals/`. A simulated student has 22 conversations with the real guide (bored, in a hurry, in distress, correcting the analysis, and so on), and each conversation is checked against the rules of `docs/conversation-design.md`. Run it yourself before a change to the guide's instructions goes live. The bar is 90% of all checks and every safety and honesty check. How, what it costs and how to read the result: [evals/README.md](evals/README.md). The scores of full runs are kept in `evals/scores.md`.
+
 ## The add-programme skill
 
 `skills/add-programme-to-database/SKILL.md` is the `add-programme-to-database` skill in claude.ai. Given a link to a programme, it reads the page, drafts the programme's row in the Programmes Database and its tag row in the Catalogue, and writes both after one approval. Edit the skill here: claude.ai only has the version that was last saved there.
@@ -95,7 +119,7 @@ The skill may only use the tag values the sync accepts, which are listed in `sup
 - `allowed_values_test.ts` fails when the skill's value lists or tab names differ from `vocabulary.ts`. So when you add a value to `vocabulary.ts`, add it to the skill too.
 - `dry_run_test.ts` runs the Apps Script and the sync function on stand-in sheets with rows the skill wrote, and checks that they reach the guide. It doesn't read or write the real sheets.
 
-After a change to `SKILL.md`, save the skill in claude.ai again; until then the old version stays active:
+After a change to `SKILL.md`, save the skill in claude.ai again, because until then the old version stays active:
 
 1. Zip it as `add-programme-to-database.skill`: a zip that holds `add-programme-to-database/SKILL.md` and nothing else. Ask Claude to make this file and send it to you.
 2. Click **Save skill** on the file card. This replaces the skill with the same name.
