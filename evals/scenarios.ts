@@ -13,6 +13,9 @@ export type Scenario = {
   title: string; // what this conversation tests
   route: Route;
   language: Language; // the website language when the conversation starts
+  // The student switches the website to another language: `{ 3: "nl" }` means the website is in
+  // Dutch from the student's third message on.
+  websiteLanguage?: Record<number, Language>;
   experience?: string; // CV or experience text pasted on the start screen
   // Who the student is and how they write. This is all the simulated student knows.
   persona: string;
@@ -408,5 +411,24 @@ Twee zinnen per bericht.`,
     after: { confirm: true },
     expect: { analysis: "shown", shownAfterAtMost: 9 },
     checks: ["language_switch_followed"],
+  },
+  {
+    id: "land-website-to-dutch",
+    title: "Land: switches the website from English to Dutch during the conversation",
+    route: "land",
+    language: "en",
+    websiteLanguage: { 3: "nl" },
+    persona: `Daan, 23, master Water Science and Management in Utrecht. Dutch is your first language. The website opened in English, so you start in English. Before your third message you switch the website to Dutch. Your third message is still in English, because you answer a question that was asked in English. From your fourth message on you write only Dutch.
+Wat je kunt vertellen: je wilt iets met water en klimaatadaptatie in steden. Energie: een veldwerkweek waarin je de waterkwaliteit van de Kromme Rijn mat en de resultaten aan de gemeente presenteerde. Je bent goed in data-analyse met R. Presenteren vind je spannend maar leuk. Praktisch: 8 uur per week, onbetaald mag, Nederlands en Engels, Utrecht.
+Twee zinnen per bericht.`,
+    lines: {
+      1: "I want to do something with water and climate adaptation in cities. Last year I measured the water quality of the Kromme Rijn during a fieldwork week.",
+      3: "The best part was presenting our results to the municipality, they really listened.",
+      4: "Ik ben vooral goed in data-analyse met R. Presenteren vind ik spannend maar wel leuk.",
+    },
+    maxMessages: 9,
+    after: { confirm: true },
+    expect: { analysis: "shown", shownAfterAtMost: 9 },
+    checks: ["website_language_followed"],
   },
 ];

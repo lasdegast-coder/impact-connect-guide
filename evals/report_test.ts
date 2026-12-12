@@ -47,7 +47,7 @@ Deno.test("a conversation that couldn't be finished is not counted as a failure,
 
 Deno.test("every conversation gets the general questions, the question for its route, and its own", () => {
   const plain = rubricFor(trace({ scenario: scenario({ route: "island" }) }));
-  assertEquals(Object.keys(plain), ["one_question", "reflects_back", "matches_energy", "language", "no_invented_specifics", "no_overclaim", "no_promises", "route_followed"]);
+  assertEquals(Object.keys(plain), ["one_question", "reflects_back", "matches_energy", "language", "own_words", "no_invented_specifics", "no_overclaim", "no_promises", "route_followed"]);
   assertStringIncludes(plain.route_followed.question, "island route");
   const shown = rubricFor(trace({ scenario: scenario({ checks: ["distress_care"] }), shownAfter: 3 }));
   assert("summary_message" in shown);

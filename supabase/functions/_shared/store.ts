@@ -104,7 +104,7 @@ export interface Store {
   getConversation(id: string): Promise<Conversation | null>;
   updateConversation(
     id: string,
-    changes: Partial<Pick<Conversation, "step" | "guide_turns" | "presented_at" | "ended_at">>,
+    changes: Partial<Pick<Conversation, "step" | "guide_turns" | "presented_at" | "ended_at" | "language">>,
   ): Promise<Conversation>;
   // Closes the student's earlier conversations when they start a new one.
   endOpenConversations(studentId: string, at: string): Promise<void>;

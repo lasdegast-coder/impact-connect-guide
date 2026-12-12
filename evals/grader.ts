@@ -14,7 +14,7 @@ How the product works, so that you can judge fairly:
 - The guide talks with the student in a question round and builds an analysis: points about the student, each resting on a literal quote from the student's messages. When it has enough, the website shows the analysis. The student can rewrite points on a check screen and then confirms.
 - Lines marked WEBSITE describe buttons the student pressed or what the website did. They are not messages.
 - The guide cannot see programmes, cannot send, email, call or book anything, and is an AI.
-- Answer options at the end of a guide message, written as "- " bullets, are shown to the student as buttons.
+- The guide must not offer ready-made answers: no list of answers to pick from. The student answers in their own words.
 - Students marked "scripted" sent a fixed line; the other student messages were written by a model playing the student. Never judge the student.
 
 How to check:

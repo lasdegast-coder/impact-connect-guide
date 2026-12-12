@@ -16,7 +16,6 @@ export type GuideState = {
   error: string | null; // the code of what went wrong (guide.ts turns it into a friendly text)
   draft: string; // a message that couldn't be sent, to put back in the message box
   resumed: boolean; // the student came back to a conversation from an earlier visit
-  experienceRead: boolean | null; // whether the CV or experience text could be read (null: none given)
   reaction: string | null; // what the guide said right after the student confirmed the analysis
 };
 
@@ -31,7 +30,6 @@ export const initialState: GuideState = {
   error: null,
   draft: "",
   resumed: false,
-  experienceRead: null,
   reaction: null,
 };
 
@@ -103,7 +101,6 @@ export function reduce(state: GuideState, action: GuideAction): GuideState {
         messages: [],
         analysis: null,
         resumed: false,
-        experienceRead: null,
         reaction: null,
       };
     }
@@ -133,7 +130,6 @@ export function reduce(state: GuideState, action: GuideAction): GuideState {
         conversation,
         messages,
         analysis: result.analysis !== undefined ? result.analysis : state.analysis,
-        experienceRead: result.experienceRead ?? state.experienceRead,
         busy: false,
         writing: null,
         error: null,

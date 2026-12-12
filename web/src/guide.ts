@@ -27,7 +27,6 @@ export type Category = (typeof CATEGORIES)[number];
 // The same limits as the server functions (a test checks this). The server enforces them. The
 // website only uses them to warn before sending.
 export const MAX_MESSAGE_LENGTH = 4_000;
-export const MAX_EXPERIENCE_LENGTH = 20_000;
 export const MAX_CORRECTION_LENGTH = 500;
 export const MAX_TALK_MESSAGE_LENGTH = 2_000;
 export const LAST_STEP = 9;
@@ -91,7 +90,7 @@ export type Progress =
 
 // How a request to the guide ended. `analysis` is left out when the request didn't touch it.
 export type GuideResult =
-  | { ok: true; text?: string | null; conversation?: Conversation; analysis?: Analysis | null; experienceRead?: boolean | null }
+  | { ok: true; text?: string | null; conversation?: Conversation; analysis?: Analysis | null }
   | { ok: false; code: string; conversation?: Conversation };
 
 // The guide's answers arrive as lines of "data: {...}", separated by an empty line, and a line
@@ -145,7 +144,6 @@ export async function readGuideResponse(
         text: typeof event.text === "string" ? event.text : null,
         conversation: event.conversation as Conversation | undefined,
         analysis: (event.analysis ?? null) as Analysis | null,
-        experienceRead: typeof event.experience_read === "boolean" ? event.experience_read : null,
       };
     } else if (event.type === "error") {
       result = {
@@ -177,30 +175,7 @@ export async function readGuideResponse(
   return result ?? { ok: false, code: "connection" };
 }
 
-// Showing a message -----------------------------------------------------------------------------------
-
-// The guide can end a message with a few "- " lines: answers the student could give. The website
-// shows those as buttons. Returns the message without them, and the answers.
-export function splitSuggestions(text: string): { body: string; suggestions: string[] } {
-  const lines = text.trimEnd().split("\n");
-  const suggestions: string[] = [];
-  while (lines.length > 0) {
-    const last = lines[lines.length - 1].trim();
-    if (last === "" && suggestions.length === 0) {
-      lines.pop();
-      continue;
-    }
-    const match = /^[-•]\s+(.+)$/.exec(last);
-    if (!match) break;
-    suggestions.unshift(match[1].trim());
-    lines.pop();
-  }
-  const body = lines.join("\n").trimEnd();
-  // Only a real choice becomes buttons: at least two answers, a handful at most, and a question
-  // above them. Anything else is just a list in the message.
-  if (suggestions.length < 2 || suggestions.length > 6 || body === "") return { body: text.trim(), suggestions: [] };
-  return { body, suggestions };
-}
+// Showing the analysis ---------------------------------------------------------------------------------
 
 // The analysis grouped by kind of point, in the fixed order, without empty groups.
 export function groupPoints(points: Point[]): { category: Category; points: Point[] }[] {

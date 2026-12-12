@@ -1,14 +1,15 @@
 import { type FormEvent, type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import { Icon } from "../components/Icon";
 import { ErrorNotice } from "../components/Notice";
-import { MAX_MESSAGE_LENGTH, splitSuggestions } from "../guide";
+import { MAX_MESSAGE_LENGTH } from "../guide";
 import { type Language, t } from "../i18n";
 import type { Guide } from "../useGuide";
 
-// Step 2: the conversation. The guide's message appears while it is written, answers the guide
-// offers become buttons, and the student can always type something else.
+// Step 2: the conversation. The guide's message appears while it is written, and the student
+// answers in their own words. There are no ready-made answers to click: the analysis quotes what
+// the student said, so it has to be what the student wrote.
 export function Chat({ language, guide, onShowAnalysis }: { language: Language; guide: Guide; onShowAnalysis?: () => void }) {
-  const { messages, writing, busy, error, draft, resumed, experienceRead } = guide.state;
+  const { conversation, messages, writing, busy, error, draft, resumed } = guide.state;
   const [text, setText] = useState("");
   const input = useRef<HTMLTextAreaElement>(null);
   const end = useRef<HTMLDivElement>(null);
@@ -41,14 +42,15 @@ export function Chat({ language, guide, onShowAnalysis }: { language: Language; 
     box.style.height = `${Math.min(box.scrollHeight, 192)}px`;
   }, [text]);
 
-  const last = messages[messages.length - 1];
-  const suggestions = !busy && !error && last?.role === "guide" ? splitSuggestions(last.text).suggestions : [];
+  // The student switched the website to another language during the conversation. What was
+  // already said stays as it was written, and the guide follows from its next message.
+  const languageSwitched = conversation !== null && conversation.language !== language;
   const left = MAX_MESSAGE_LENGTH - text.trim().length;
 
   function send(message: string) {
     if (busy || message.trim() === "" || message.trim().length > MAX_MESSAGE_LENGTH) return;
     setText("");
-    void guide.send(message);
+    void guide.send(message, language);
   }
 
   function submit(event: FormEvent) {
@@ -75,21 +77,14 @@ export function Chat({ language, guide, onShowAnalysis }: { language: Language; 
         </p>
       )}
       {resumed && <p className="notice">{t(language, "chatResumed")}</p>}
-      {experienceRead !== null && (
-        <p className="notice">{t(language, experienceRead ? "chatExperienceRead" : "chatExperienceNotRead")}</p>
-      )}
 
       <div className="messages" role="log" aria-live="polite">
-        {messages.map((message, index) => {
-          // The answers under the newest message are shown as buttons below, not twice.
-          const shown = index === messages.length - 1 && suggestions.length > 0 ? splitSuggestions(message.text).body : message.text;
-          return (
-            <div key={message.id} className={`message ${message.role}`}>
-              <span className="visually-hidden">{t(language, message.role === "guide" ? "chatGuide" : "chatYou")}: </span>
-              {shown}
-            </div>
-          );
-        })}
+        {messages.map((message) => (
+          <div key={message.id} className={`message ${message.role}`}>
+            <span className="visually-hidden">{t(language, message.role === "guide" ? "chatGuide" : "chatYou")}: </span>
+            {message.text}
+          </div>
+        ))}
       </div>
 
       {/* While the guide writes, the text grows here. Screen readers get the finished message from the list above. */}
@@ -102,15 +97,7 @@ export function Chat({ language, guide, onShowAnalysis }: { language: Language; 
         {writing !== null ? t(language, "chatWriting") : ""}
       </p>
 
-      {suggestions.length > 0 && (
-        <div className="suggestions" role="group" aria-label={t(language, "chatSuggestionsLabel")}>
-          {suggestions.map((suggestion) => (
-            <button key={suggestion} type="button" className="suggestion" onClick={() => send(suggestion)}>
-              {suggestion}
-            </button>
-          ))}
-        </div>
-      )}
+      {languageSwitched && !busy && <p className="muted small chat-hint">{t(language, "chatLanguageSwitched")}</p>}
 
       <ErrorNotice language={language} code={error} onRetry={() => void guide.retry()} />
       <div ref={end} className="chat-end" />

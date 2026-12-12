@@ -194,6 +194,9 @@ async function message({ store, callModel, now, student, body }: Context): Promi
   const text = cleanText(body.text);
   if (text === null || text === "") return refuse(400, "invalid_request");
   if (text.length > MAX_MESSAGE_LENGTH) return refuse(400, "too_long");
+  // The language the website is in now. It is left out by older pages, and then nothing changes.
+  const language = (["nl", "en"] as const).find((known) => known === body.language);
+  if (body.language !== undefined && !language) return refuse(400, "invalid_request");
   const found = await ownConversation(store, student, body.conversation_id);
   if (found instanceof Response) return found;
   let conversation = found;
@@ -213,6 +216,20 @@ async function message({ store, callModel, now, student, body }: Context): Promi
       blocks: [{ type: "text", text }],
       step: conversation.step,
     });
+
+    // The student switched the website to another language: the guide continues in that language.
+    // What was said before stays as it was written.
+    if (language && language !== conversation.language) {
+      conversation = await store.updateConversation(conversation.id, { language });
+      const note = `The student switched the website to ${languageName(language)}. Write in ${languageName(language)} from this message on.`;
+      await store.addMessage({
+        conversation_id: conversation.id,
+        role: "note",
+        text: note,
+        blocks: websiteNote(note),
+        step: conversation.step,
+      });
+    }
 
     // The stop criterion: at the turn limit of the route, the guide is told to present the analysis.
     const limit = MAX_TURNS[conversation.route];

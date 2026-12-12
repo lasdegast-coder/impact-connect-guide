@@ -48,6 +48,31 @@ Deno.test("an unknown action, route or language is refused", async () => {
   assertEquals((await w.send({ action: "message", conversation_id: "not-an-id", text: "hoi" })).status, 400);
 });
 
+Deno.test("when the student switches the website to another language, the guide is told once and follows", async () => {
+  const w = world([OPENING, { text: "Fieldwork, then. What made that moment good?" }, { text: "Clear. And how much time do you have?" }, { text: "Helder." }]);
+  const id = await started(w);
+
+  // The website is now in English. The conversation was started in Dutch.
+  await w.send({ action: "message", conversation_id: id, text: "I lost track of time during fieldwork.", language: "en" });
+  assertEquals(w.store.conversations[0].language, "en");
+  const told = "The student switched the website to English. Write in English from this message on.";
+  assertEquals(w.store.messages.filter((row) => row.role === "note" && row.text === told).length, 1);
+  assert(notesIn(w.requests[1]).some((note) => note.includes(told)));
+  // What was said before is not touched.
+  assertEquals(w.store.messages[1].text, OPENING.text);
+
+  // The next message in the same language needs no new note, and a page that names no language changes nothing.
+  await w.send({ action: "message", conversation_id: id, text: "About eight hours a week.", language: "en" });
+  await w.send({ action: "message", conversation_id: id, text: "Dat is het." });
+  assertEquals(w.store.messages.filter((row) => row.role === "note" && row.text?.startsWith("The student switched")).length, 1);
+  assertEquals(w.store.conversations[0].language, "en");
+
+  // A language the website doesn't have is refused, and nothing is saved.
+  const before = w.store.messages.length;
+  assertEquals((await w.send({ action: "message", conversation_id: id, text: "Bonjour", language: "fr" })).body, { ok: false, code: "invalid_request" });
+  assertEquals(w.store.messages.length, before);
+});
+
 Deno.test("a student can't reach another student's conversation", async () => {
   const w = world([OPENING]);
   const id = await started(w);

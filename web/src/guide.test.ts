@@ -13,7 +13,6 @@ import {
   eventReader,
   groupPoints,
   MAX_CORRECTION_LENGTH,
-  MAX_EXPERIENCE_LENGTH,
   MAX_MESSAGE_LENGTH,
   MAX_TALK_MESSAGE_LENGTH,
   type Point,
@@ -21,7 +20,6 @@ import {
   readGuideResponse,
   screenForStep,
   shownStep,
-  splitSuggestions,
 } from "./guide";
 import { TEXTS } from "./i18n";
 
@@ -73,7 +71,7 @@ describe("readGuideResponse", () => {
       line({ type: "text", delta: "Even " }) +
       line({ type: "reset" }) +
       line({ type: "text", delta: "Welkom" }) +
-      line({ type: "done", text: "Welkom!", conversation: { ...conversation, step: 3 }, analysis: null, experience_read: true });
+      line({ type: "done", text: "Welkom!", conversation: { ...conversation, step: 3 }, analysis: null });
     const result = await readGuideResponse(stream([all.slice(0, 57), all.slice(57)]), (event) => progress.push(event));
     expect(progress).toEqual([
       { type: "conversation", conversation },
@@ -81,7 +79,7 @@ describe("readGuideResponse", () => {
       { type: "reset" },
       { type: "text", delta: "Welkom" },
     ]);
-    expect(result).toEqual({ ok: true, text: "Welkom!", conversation: { ...conversation, step: 3 }, analysis: null, experienceRead: true });
+    expect(result).toEqual({ ok: true, text: "Welkom!", conversation: { ...conversation, step: 3 }, analysis: null });
   });
 
   it("reads letters with accents and emoji that are cut in two by the network", async () => {
@@ -115,28 +113,6 @@ describe("readGuideResponse", () => {
     expect("analysis" in (await readGuideResponse(Response.json({ ok: true, conversation })))).toBe(false);
     expect(await readGuideResponse(Response.json({ ok: false, code: "daily_limit" }, { status: 429 }))).toEqual({ ok: false, code: "daily_limit" });
     expect(await readGuideResponse(new Response("Bad gateway", { status: 502 }))).toEqual({ ok: false, code: "failed" });
-  });
-});
-
-describe("splitSuggestions", () => {
-  it("turns the answers at the end of a message into buttons", () => {
-    const text = "Dat klinkt als veldwerk. Wat gaf je de meeste energie?\n\n- Het veldwerk zelf.\n- Samenwerken met boeren.\n- De kaart maken.";
-    expect(splitSuggestions(text)).toEqual({
-      body: "Dat klinkt als veldwerk. Wat gaf je de meeste energie?",
-      suggestions: ["Het veldwerk zelf.", "Samenwerken met boeren.", "De kaart maken."],
-    });
-  });
-
-  it("leaves a message without answers as it is", () => {
-    expect(splitSuggestions("Wat maakte dat moment goed?")).toEqual({ body: "Wat maakte dat moment goed?", suggestions: [] });
-  });
-
-  it("only takes the list at the very end, and only a real choice", () => {
-    const listInTheMiddle = "Kort antwoord:\n- Ja, dat kan.\n- Nee, dat hoeft niet.\n\nWat wil je nu weten?";
-    expect(splitSuggestions(listInTheMiddle).suggestions).toEqual([]);
-    expect(splitSuggestions("Kies maar:\n- Alleen dit.").suggestions).toEqual([]);
-    expect(splitSuggestions("- Een.\n- Twee.").suggestions).toEqual([]);
-    expect(splitSuggestions("Te veel:\n- 1\n- 2\n- 3\n- 4\n- 5\n- 6\n- 7").suggestions).toEqual([]);
   });
 });
 
@@ -215,7 +191,6 @@ describe("the website and the server functions", () => {
 
   it("use the same limits", () => {
     expect(numberIn(chatSource, "MAX_MESSAGE_LENGTH")).toBe(MAX_MESSAGE_LENGTH);
-    expect(numberIn(chatSource, "MAX_EXPERIENCE_LENGTH")).toBe(MAX_EXPERIENCE_LENGTH);
     expect(numberIn(analysisSource, "MAX_CORRECTION_LENGTH")).toBe(MAX_CORRECTION_LENGTH);
     expect(numberIn(talkSource, "MAX_TALK_MESSAGE_LENGTH")).toBe(MAX_TALK_MESSAGE_LENGTH);
   });

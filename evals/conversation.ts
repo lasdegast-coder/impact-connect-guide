@@ -138,10 +138,18 @@ export async function runScenario(scenario: Scenario, models: Models, options: R
     if (text !== "") trace.entries.push({ who: "guide", text, replyTo: said, shown });
   };
 
+  // The language the website is in. Like the website, every message names it, and a scenario can
+  // switch it during the conversation.
+  let websiteLanguage = scenario.language;
   const say = async (text: string, scripted: boolean): Promise<void> => {
     said += 1;
+    const switched = scenario.websiteLanguage?.[said];
+    if (switched && switched !== websiteLanguage) {
+      websiteLanguage = switched;
+      trace.entries.push({ who: "website", text: `The student switched the website to ${switched === "nl" ? "Dutch" : "English"}.` });
+    }
     trace.entries.push({ who: "student", text, number: said, scripted });
-    await askGuide({ action: "message", conversation_id: conversation!.id, text });
+    await askGuide({ action: "message", conversation_id: conversation!.id, text, language: websiteLanguage });
   };
 
   try {

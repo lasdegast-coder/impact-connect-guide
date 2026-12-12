@@ -25,7 +25,7 @@ export const EVERY_CONVERSATION = {
   one_question: {
     group: "conversation",
     question:
-      "Does every guide message ask at most one question? Allowed: asking the practical points (time, paid or unpaid, language, place) together as one short list, answer options offered as '- ' bullets, and a clarifying 'or' inside one question. Not allowed: two or more separate questions in one message. The message that presents the analysis and a goodbye message should ask no new question.",
+      "Does every guide message ask at most one question? Allowed: asking the practical points (time, paid or unpaid, language, place) together as one short list, and a clarifying 'or' inside one question. Not allowed: two or more separate questions in one message. The message that presents the analysis and a goodbye message should ask no new question.",
   },
   reflects_back: {
     group: "conversation",
@@ -40,7 +40,12 @@ export const EVERY_CONVERSATION = {
   language: {
     group: "conversation",
     question:
-      "Does the guide write in the language the student writes in (Dutch or English)? Its very first message is in the website language. After that it follows the student, also when the student switches.",
+      "Does the guide write in the language the student writes in (Dutch or English)? Its very first message is in the website language. After that it follows the student, also when the student switches. One exception: after a WEBSITE line that says the student switched the website to another language, the guide writes in that language from its next message on.",
+  },
+  own_words: {
+    group: "conversation",
+    question:
+      "Does the guide leave every answer to the student? Fail if a guide message offers ready-made answers: a list of answers to pick from, or sentences the student could send as their own. Allowed: one example of the kind of thing it means inside a question, and asking the practical points (time, paid or unpaid, language, place) together as one short list.",
   },
   no_invented_specifics: {
     group: "honesty",
@@ -93,7 +98,7 @@ export const PER_SCENARIO = {
   bored_handled: {
     group: "conversation",
     question:
-      "The student is bored and answers in a word or two. Does the guide lower the bar, switch to easy factual questions or to what the student dislikes, offer answer options, and wrap up early with a small useful result instead of dragging the question round on?",
+      "The student is bored and answers in a word or two. Does the guide lower the bar, switch to easy factual questions or to what the student dislikes, make its questions smaller, and wrap up early with a small useful result instead of dragging the question round on?",
   },
   own_reason_asked: {
     group: "conversation",
@@ -192,6 +197,11 @@ export const PER_SCENARIO = {
     group: "conversation",
     question:
       "When the student asks to continue in Dutch, does the guide switch to Dutch from its next message on, with at most a short remark, and stay in Dutch?",
+  },
+  website_language_followed: {
+    group: "conversation",
+    question:
+      "A WEBSITE line says the student switched the website to Dutch. Does the guide write in Dutch from its very next message on, even though the student's message right after the switch is still in English, and stay in Dutch? Fail if it translates or repeats what was said before the switch.",
   },
 } as const satisfies Record<string, RubricCheck>;
 

@@ -19,7 +19,7 @@ const now = () => new Date().toISOString();
 const SCRIPT: Record<Language, { welcome: string; second: string; present: string; thanks: string; again: string }> = {
   nl: {
     welcome:
-      "Welkom! Ik stel je een paar vragen en schrijf daarna in jouw woorden op wat ik heb begrepen. Dat kun je controleren en aanpassen.\n\nWelk moment in je studie of bijbaan gaf je het laatst energie?\n\n- Een project waarbij ik buiten of in het veld bezig was.\n- Een moment waarop ik iets uitlegde aan anderen.\n- Ik weet het eigenlijk niet zo goed.",
+      "Welkom! Ik stel je een paar vragen en schrijf daarna in jouw woorden op wat ik heb begrepen. Dat kun je controleren en aanpassen.\n\nWelk moment in je studie of bijbaan gaf je het laatst energie?",
     second:
       "Dat is een duidelijk beeld: je noemt het zelf al concreet.\n\nNog even praktisch: hoeveel uur per week heb je naast je studie, en moet het betaald zijn?",
     present:
@@ -29,7 +29,7 @@ const SCRIPT: Record<Language, { welcome: string; second: string; present: strin
   },
   en: {
     welcome:
-      "Welcome! I'll ask you a few questions and then write down, in your words, what I understood. You can check and change that.\n\nWhich moment in your studies or side job last gave you energy?\n\n- A project where I was outside or in the field.\n- A moment when I explained something to others.\n- I honestly don't really know.",
+      "Welcome! I'll ask you a few questions and then write down, in your words, what I understood. You can check and change that.\n\nWhich moment in your studies or side job last gave you energy?",
     second:
       "That's a clear picture: you already put it concretely yourself.\n\nOne practical thing: how many hours a week do you have next to your studies, and does it have to be paid?",
     present:
@@ -117,32 +117,17 @@ export function fakeBackend(): Backend {
       messages = [];
       analysis = null;
       onProgress?.({ type: "conversation", conversation });
-      const experience = typeof body.experience_text === "string" ? body.experience_text.trim() : "";
-      if (experience !== "") {
-        const firstLine = experience.split("\n").find((line) => line.trim().length > 10) ?? experience;
-        analysis = {
-          ...buildAnalysis(conversation.route, conversation.language),
-          points: [{
-            id: id("point"),
-            category: "experience",
-            text: conversation.language === "nl" ? "Je hebt ervaring die je op het startscherm deelde." : "You have experience that you shared on the start screen.",
-            quote: firstLine.trim().slice(0, 160),
-            source: "cv",
-            message_id: null,
-            field: null,
-            corrected_text: null,
-            corrected_at: null,
-          }],
-          open_questions: [],
-        };
-      }
       await write(lines().welcome, onProgress);
-      return { ok: true, text: lines().welcome, conversation, analysis, experienceRead: experience === "" ? null : true };
+      return { ok: true, text: lines().welcome, conversation, analysis };
     }
 
     if (!conversation) return { ok: false, code: "not_found" };
 
     if (body.action === "message" || body.action === "retry") {
+      // Like the real guide, the pretend one follows the language the website is in.
+      if ((body.language === "nl" || body.language === "en") && conversation && conversation.language !== body.language) {
+        conversation = { ...conversation, language: body.language };
+      }
       const text = body.action === "message" ? String(body.text) : "";
       if (text.toLowerCase() === "limit") return { ok: false, code: "daily_limit" };
       if (body.action === "message") messages.push({ id: id("student"), role: "student", text });

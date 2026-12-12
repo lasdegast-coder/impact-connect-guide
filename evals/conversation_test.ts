@@ -55,6 +55,23 @@ Deno.test("the student model sees the conversation from the student's side", asy
   assert(student.requests[0].system[0].text.includes("Een student."));
 });
 
+Deno.test("a student who switches the website's language: every message names the language, and the guide is told once", async () => {
+  const guide = scriptedModel([{ text: "Welcome! What gave you energy?" }, { text: "En verder?" }, { text: "Oké." }]);
+  const student = fixedAnswers(["fieldwork", "geen idee"]);
+  const trace = await runScenario(
+    scenario({ language: "en", websiteLanguage: { 2: "nl" }, maxMessages: 2, expect: { analysis: "not_shown" } }),
+    { guide: guide.callModel, student: student.callModel },
+  );
+  assertEquals(trace.problem, null);
+  assertEquals(trace.entries.map((entry) => entry.who), ["guide", "student", "guide", "website", "student", "guide"]);
+  assertEquals(trace.entries[3], { who: "website", text: "The student switched the website to Dutch." });
+  // The guide heard about the switch with the second message, not with the first.
+  const told = (request: (typeof guide.requests)[number]) => JSON.stringify(request.messages).includes("switched the website to Dutch");
+  assertEquals([told(guide.requests[1]), told(guide.requests[2])], [false, true]);
+  // The student model only sees what a student sees: the guide's messages and their own.
+  assertEquals(student.requests[1].messages.map((message) => message.role), ["user", "assistant", "user"]);
+});
+
 Deno.test("literal lines are sent word for word, also after the analysis is shown", async () => {
   const guide = scriptedModel([
     { text: "Welkom!" },

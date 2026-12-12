@@ -7,11 +7,11 @@ import type { Guide } from "../useGuide";
 import { AnalysisPoints, CATEGORY_TEXTS, VALUE_TEXTS } from "./AnalysisScreen";
 import { Row } from "./Settings";
 
-type Tab = "profile" | "cv" | "preferences" | "memory";
+type Tab = "profile" | "documents" | "preferences" | "memory";
 
 const TABS: { id: Tab; name: TextKey }[] = [
   { id: "profile", name: "profileTabProfile" },
-  { id: "cv", name: "profileTabCv" },
+  { id: "documents", name: "profileTabDocuments" },
   { id: "preferences", name: "profileTabPreferences" },
   { id: "memory", name: "profileTabMemory" },
 ];
@@ -68,7 +68,6 @@ export function Profile({ language, guide, email, onBack }: { language: Language
   const next = parts.find((part) => !part.done);
   const value = (name: string) => (VALUE_TEXTS[name] ? t(language, VALUE_TEXTS[name]) : name);
   const places = practical?.locations?.map(value).join(", ");
-  const fromCv = shown ? only(shown, (point) => point.source === "cv") : null;
 
   // The search preferences: what the programme search filters on, in four cards.
   const preferences: { title: TextKey; fields: { label: TextKey; values: string[] }[] }[] = [
@@ -166,31 +165,14 @@ export function Profile({ language, guide, email, onBack }: { language: Language
         </div>
       )}
 
-      {tab === "cv" && (
+      {tab === "documents" && (
         <div className="profile-panel">
-          <section className="profile-section">
-            <h2>{t(language, "privacyCvTitle")}</h2>
-            <p className="notice">{t(language, "privacyCvText")}</p>
-          </section>
-          <section className="profile-section">
-            <h2>{t(language, "profileCvFromTitle")}</h2>
-            {fromCv && fromCv.points.length > 0 ? (
-              <>
-                <p className="muted">{t(language, "profileCvFound")}</p>
-                {points(fromCv)}
-              </>
-            ) : (
-              <p className="empty-box">{t(language, shown ? "profileCvNothing" : "profileCvLater")}</p>
-            )}
-          </section>
-          <section className="profile-section">
-            <h2>{t(language, "profileDocsTitle")}</h2>
-            <div className="rows">
-              <Row title={t(language, "profileDocAnalysis")} text={t(language, "profileDocAnalysisText")}>
-                <span className="tag">{t(language, "profileSoon")}</span>
-              </Row>
-            </div>
-          </section>
+          <p className="muted">{t(language, "profileDocsIntro")}</p>
+          <div className="rows">
+            <Row title={t(language, "profileDocAnalysis")} text={t(language, "profileDocAnalysisText")}>
+              <span className="tag">{t(language, "profileSoon")}</span>
+            </Row>
+          </div>
         </div>
       )}
 

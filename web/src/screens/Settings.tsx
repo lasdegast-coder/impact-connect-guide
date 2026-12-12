@@ -93,7 +93,6 @@ export function SettingsDialog({
             <div className="rows">
               <Row title={t(language, "privacyStoredTitle")} text={t(language, "consentStored")} />
               <Row title={t(language, "privacyTeamTitle")} text={t(language, "consentTransparency")} />
-              <Row title={t(language, "privacyCvTitle")} text={t(language, "privacyCvText")} />
               <Row title={t(language, "privacySendTitle")} text={t(language, "privacySendText")} />
             </div>
           )}

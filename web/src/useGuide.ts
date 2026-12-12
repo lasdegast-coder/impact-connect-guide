@@ -12,8 +12,9 @@ import { type GuideState, initialState, reduce, waitsForGuide } from "./state";
 export type Guide = {
   state: GuideState;
   agree(language: Language): Promise<void>;
-  start(route: Route, language: Language, experienceText: string): Promise<GuideResult>;
-  send(text: string): Promise<void>;
+  start(route: Route, language: Language): Promise<GuideResult>;
+  // `language` is the language the website is in now: the guide follows it when it changed.
+  send(text: string, language: Language): Promise<void>;
   retry(): Promise<void>;
   open(screen: "analysis" | "check"): Promise<void>;
   correct(pointId: string, text: string): Promise<GuideResult>;
@@ -77,18 +78,14 @@ export function useGuide(userId: string | null, backend: Backend): Guide {
       }
     },
 
-    start(route, language, experienceText) {
-      const experience = experienceText.trim();
-      return ask(
-        { action: "start", route, language, ...(experience ? { experience_text: experience } : {}) },
-        { writing: true },
-      );
+    start(route, language) {
+      return ask({ action: "start", route, language }, { writing: true });
     },
 
-    async send(text) {
+    async send(text, language) {
       const message = text.trim();
       if (message === "" || !conversationId()) return;
-      await ask({ action: "message", conversation_id: conversationId(), text: message }, { studentText: message, writing: true });
+      await ask({ action: "message", conversation_id: conversationId(), text: message, language }, { studentText: message, writing: true });
     },
 
     // "Try again" after a failure. First look at what was really saved: the answer may have
