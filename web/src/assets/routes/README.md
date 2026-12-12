@@ -27,7 +27,14 @@ places stay inside the picture.
 
 On a laptop or a bigger screen the landscape fills the whole screen under the green bar. The
 picture is then as high as the screen, so it is wider than the screen and a strip falls off on
-the left and on the right (at most about 15% on each side). On a low screen a strip of sky at
+the left and on the right (at most about 15% on each side). In a window that is nearly square
+the picture cannot be that high, because the island and the hill would fall off. There it stops
+above the three choices and fades into the dark green of the screen.
+
+The film shows when the window is at least 768 wide, at least 544 high and at least as wide as
+it is high. That rule is `FILM_SCREEN` in `web/src/components/RoutePanorama.tsx`. A phone, also
+one on its side, and a window that is higher than it is wide keep the picture above the three
+choices. On a low screen a strip of sky at
 the top falls off as well (at most a tenth). The numbers for this are in `web/src/styles.css`
 under "The film": `--picture-height`, `--walkers` (how far down the three walkers reach, now
 71.5% of the picture) and `--lift`.

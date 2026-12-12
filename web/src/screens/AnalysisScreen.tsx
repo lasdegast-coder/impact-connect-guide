@@ -6,7 +6,7 @@ import { type Language, t, type TextKey } from "../i18n";
 import { lastGuideText } from "../state";
 import type { Guide } from "../useGuide";
 
-const CATEGORY_TEXTS: Record<Category, TextKey> = {
+export const CATEGORY_TEXTS: Record<Category, TextKey> = {
   enjoy: "categoryEnjoy",
   energy: "categoryEnergy",
   strengths: "categoryStrengths",
@@ -107,7 +107,8 @@ export function AnalysisScreen({
 }
 
 // The points per kind, the open questions and the values the programme search will filter on.
-// The profile page shows those values on a tab of their own, so there they can be left out.
+// The profile page shows those values on a tab of their own, so there they can be left out. It
+// also leaves out the name of the kind where its own heading already says it.
 export function AnalysisPoints({
   language,
   analysis,
@@ -117,6 +118,7 @@ export function AnalysisPoints({
   onEdit,
   onCorrect,
   showFilters = true,
+  headings = true,
 }: {
   language: Language;
   analysis: Analysis;
@@ -126,12 +128,13 @@ export function AnalysisPoints({
   onEdit?: (pointId: string | null) => void;
   onCorrect: (pointId: string, text: string) => Promise<void>;
   showFilters?: boolean;
+  headings?: boolean;
 }) {
   return (
     <>
       {groupPoints(analysis.points).map((group) => (
         <section key={group.category} className="point-group">
-          <h3>{t(language, CATEGORY_TEXTS[group.category])}</h3>
+          {headings && <h3>{t(language, CATEGORY_TEXTS[group.category])}</h3>}
           <ul>
             {group.points.map((point) => (
               <li key={point.id} className="point">

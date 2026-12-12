@@ -35,6 +35,7 @@ The student goes through nine steps. The guide talks in steps 2 to 4. The other 
 Also in the first version:
 - Login with an email link (no password). Students can come back anytime: their analysis and shortlist are kept, and they can ask for more cards.
 - Dutch and English.
+- **Tracker.** The shortlist is shown as a tracker with three stages: saved, applied and in process (in Dutch, as a first proposal: Bewaard, Aangemeld, In behandeling). A like puts a programme in saved. The student moves it along by hand, because applying happens on the programme's own website and the guide can't see that. There are no other stages, and a student can take a programme off the tracker. The tracker has its own place in the menu at the side, between Guide and Profile. Decided on 12 December 2026, after looking at the tracker of Jack & Jill.
 - Download the analysis and shortlist as PDF, and download or delete all their data.
 - **Staff view:** read full conversations (pilot phase), see what gets recommended and liked most, see the requests. Built with summaries and flags so it fits in about 2 hours a week (section 7).
 
@@ -84,7 +85,7 @@ Supabase (EU region, a test project and a live project)
 | `analyses` | The route chosen. The analysis points (text, category, the literal quote and the message it comes from, whether the student corrected it). Practical constraints (level, hours, period, language, location, paid/unpaid). Things to avoid. The experience the student gave. Every change saved as a new version | Chat |
 | `conversations`, `messages` | Full transcript, plus token use and cost per message | Chat |
 | `recommendations` | Student, programme, batch number, why-line, shown at, like / dislike / no answer | Steps 6 and 7 |
-| `shortlist` | Student, programme, added at | Likes |
+| `shortlist` | Student, programme, stage (saved, applied, in process), added at, stage changed at | Likes, moved along by the student |
 | `alumni_requests` | Student, alumnus, the programme it came from, question, sent at | Step 8 → sent to the existing Apps Script, which logs it in the "Alumni gelinkte personen overzicht" tab |
 | `talk_requests` | Student, sent at, whether the analysis was shared | Step 9 → sent to the existing conversation-request flow |
 
@@ -192,6 +193,7 @@ A box is ticked when the part is built and its automatic tests pass. What still 
 ### Phase 3: Recommendations (steps 6 to 8)
 - [ ] Programme search tool with the hard filters and the checks of section 4. Batches of 5 (or 8), dislikes excluded.
 - [ ] Cards with like and dislike, the shortlist, "show more" and "I'm satisfied".
+- [ ] The tracker: the shortlist in three stages (saved, applied, in process). The student moves a programme along by hand and can take it off. The screen, the menu item and the buttons were built on 12 December 2026 (`web/src/screens/Tracker.tsx`, `web/src/tracker.ts`). Still to do here: the `shortlist` table with its stage, a like that puts a programme in saved, and saving every move.
 - [ ] Sector icons with the alumni who work in that field (consenting only, LinkedIn link, no contact details) and the conversation-request button: sent to the same Google Apps Script your website form uses, with the fields the alumni-linking tab already has (Student, E-mail student, Studie, Vraag, Thema's, Kandidaten, Voorkeur). Needed first: the website form code or the Apps Script, to see the exact endpoint and field names.
 - [ ] The team's star rating: a column in the Catalogue sheet, synced like the other tags, used as a tiebreaker between programmes that fit equally well (decision 6).
 - [ ] Analysis and shortlist page with PDF download. Students can come back and ask for more cards.

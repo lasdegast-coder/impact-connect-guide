@@ -5,8 +5,9 @@ import { BridgeMark } from "./components/BridgeMark";
 import { Icon } from "./components/Icon";
 import { InfoNote } from "./components/InfoNote";
 import { FILM_SCREEN } from "./components/RoutePanorama";
-import { StepBridge, stepCount, stepHelp, stepName } from "./components/Steps";
+import { stepCount, stepHelp, stepName } from "./components/Steps";
 import { applyTheme, pickTheme, type Theme } from "./components/theme";
+import { Welcome, welcomeSeen } from "./components/Welcome";
 import { screenForStep, shownStep } from "./guide";
 import { fetchHealth, type Health } from "./health";
 import { type Language, pickLanguage, t } from "./i18n";
@@ -19,7 +20,9 @@ import { Profile } from "./screens/Profile";
 import { SettingsDialog } from "./screens/Settings";
 import { Start } from "./screens/Start";
 import { TalkDialog } from "./screens/Talk";
+import { Tracker } from "./screens/Tracker";
 import { getConfig, getSupabase } from "./supabase";
+import { moveTo, takeOff, type Tracked } from "./tracker";
 import { type Guide, useGuide } from "./useGuide";
 
 const LANGUAGE_KEY = "impact-connect-guide.language";
@@ -32,10 +35,13 @@ type Connection =
   | { state: "connected"; health: Health }
   | { state: "error"; message: string };
 
+type View = "guide" | "tracker" | "profile";
+
 type Auth = { state: "loading" } | { state: "signed-out" } | { state: "signed-in"; userId: string; email: string };
 
-// The demo page (demo.html) shows the same screens with a pretend student and a pretend guide.
-export type Demo = { backend: Backend; userId: string; email: string };
+// The demo page (demo.html) shows the same screens with a pretend student and a pretend guide,
+// and a few pretend programmes on the tracker.
+export type Demo = { backend: Backend; userId: string; email: string; tracker: Tracked[] };
 
 export function App({ demo }: { demo?: Demo }) {
   const [language, setLanguage] = useState<Language>(() =>
@@ -54,14 +60,20 @@ export function App({ demo }: { demo?: Demo }) {
   const [talkOpen, setTalkOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [howOpen, setHowOpen] = useState(false);
-  // What the menu at the side shows: the guide (the steps of the conversation) or the profile.
-  const [view, setView] = useState<"guide" | "profile">("guide");
+  // What the menu at the side shows: the guide (the steps of the conversation), the tracker or
+  // the profile.
+  const [view, setView] = useState<View>("guide");
+  // The programmes on the tracker. Until the recommendations are built (phase 3) only the demo
+  // has any, and they are kept in memory. After that they come from the database.
+  const [tracked, setTracked] = useState<Tracked[]>(demo?.tracker ?? []);
   const [theme, setTheme] = useState<Theme>(() => pickTheme(readSaved(THEME_KEY)));
   // The menu at the side. "auto" shows it on a wide screen and hides it on a phone, until the
   // student opens or closes it themself.
   const [menu, setMenu] = useState<"auto" | "open" | "closed">("auto");
   const wide = useScreen(WIDE_SCREEN);
   const filmScreen = useScreen(FILM_SCREEN);
+  // The welcome is shown once each time the website is opened. The demo shows it at every load.
+  const [welcome] = useState(() => Boolean(demo) || !welcomeSeen());
 
   // The page's language attribute follows the chosen language (screen readers use it).
   useEffect(() => {
@@ -154,7 +166,7 @@ export function App({ demo }: { demo?: Demo }) {
   const starting = !conversation || conversation.id === startingOverFrom || !student?.consent_given_at;
   // On the step-9 screen the form is already on the page. The button then only scrolls to it.
   const onTalkScreen = !starting && !inChat && screenForStep(conversation.step) === "talk";
-  // The step bridge and "Step 2 of 9" are shown on every screen of the conversation.
+  // "Step 2 of 9" is shown on every screen of the conversation.
   const step = signedIn ? shownStep(starting, conversation?.step) : null;
 
   // Returns whether the student went through with it.
@@ -193,11 +205,14 @@ export function App({ demo }: { demo?: Demo }) {
   const openTalk = () => (onTalkScreen && view === "guide" ? window.scrollTo({ top: 0, behavior: "smooth" }) : setTalkOpen(true));
   const signOut = () => (demo ? window.location.reload() : getSupabase().auth.signOut());
   // A choice in the menu shows that screen. A menu that lies over the screen then gets out of the way.
-  const show = (next: "guide" | "profile") => {
+  const show = (next: View) => {
     setView(next);
     if (drawer) setMenu("auto");
   };
   const profile = signedIn && view === "profile";
+  const tracker = signedIn && view === "tracker";
+  // The guide is what shows when neither of the other two is open.
+  const inGuide = !profile && !tracker;
   // A window opened from the menu: a menu that lies over the screen gets out of the way first.
   const fromMenu = (open: () => void) => () => {
     if (drawer) setMenu("auto");
@@ -206,6 +221,7 @@ export function App({ demo }: { demo?: Demo }) {
 
   return (
     <div className={shellClass}>
+      {welcome && <Welcome language={language} />}
       <a className="skip-link" href="#content">
         {t(language, "skipToContent")}
       </a>
@@ -247,11 +263,12 @@ export function App({ demo }: { demo?: Demo }) {
           </button>
         </span>
       </header>
-      {step !== null && <StepBridge step={step} />}
+      {/* The yellow line under the green bar: the deck of the bridge in the logo. */}
+      <div className="top-line" aria-hidden="true" />
 
       <div className="body">
-        {/* The menu at the side: the guide with its steps, the profile, and the settings at the
-            bottom. On a phone it slides over the screen when the student opens it. */}
+        {/* The menu at the side: the guide with its steps, the tracker, the profile, and the
+            settings at the bottom. On a phone it slides over the screen when the student opens it. */}
         {hasMenu && (
           <>
             <aside id="menu" className="sidebar">
@@ -262,10 +279,16 @@ export function App({ demo }: { demo?: Demo }) {
                 </button>
               </div>
               <nav className="side-nav" aria-label={t(language, "navLabel")}>
-                <button type="button" className="nav-item" aria-current={!profile ? "page" : undefined} onClick={() => show("guide")}>
+                <button type="button" className="nav-item" aria-current={inGuide ? "page" : undefined} onClick={() => show("guide")}>
                   <Icon name="compass" />
                   {t(language, "navGuide")}
                 </button>
+                {signedIn && (
+                  <button type="button" className="nav-item" aria-current={tracker ? "page" : undefined} onClick={() => show("tracker")}>
+                    <Icon name="bookmark" />
+                    {t(language, "navTracker")}
+                  </button>
+                )}
                 {signedIn && (
                   <button type="button" className="nav-item" aria-current={profile ? "page" : undefined} onClick={() => show("profile")}>
                     <Icon name="user" />
@@ -296,7 +319,13 @@ export function App({ demo }: { demo?: Demo }) {
                 <InfoNote label={t(language, "profileInfoLabel")} text={t(language, "profileInfo")} />
               </div>
             )}
-            {!profile && step !== null && (
+            {tracker && (
+              <div className="page-head">
+                <h1 className="page-title">{t(language, "navTracker")}</h1>
+                <InfoNote label={t(language, "trackerInfoLabel")} text={t(language, "trackerInfo")} />
+              </div>
+            )}
+            {inGuide && step !== null && (
               <div className="page-head">
                 <h1 className="page-title">{t(language, stepName(step))}</h1>
                 <InfoNote key={step} label={t(language, "stepInfoLabel")} text={t(language, stepHelp(step))} />
@@ -324,7 +353,16 @@ export function App({ demo }: { demo?: Demo }) {
               </section>
             )}
             {profile && <Profile language={language} guide={guide} email={auth.email} onBack={() => show("guide")} />}
-            {signedIn && !profile && starting && (
+            {tracker && (
+              <Tracker
+                language={language}
+                items={tracked}
+                building={!demo}
+                onMove={(id, stage) => setTracked((items) => moveTo(items, id, stage))}
+                onRemove={(id) => setTracked((items) => takeOff(items, id))}
+              />
+            )}
+            {signedIn && inGuide && starting && (
               <Start
                 language={language}
                 guide={guide}
@@ -338,7 +376,7 @@ export function App({ demo }: { demo?: Demo }) {
                 }
               />
             )}
-            {signedIn && !profile && !starting && (
+            {signedIn && inGuide && !starting && (
               <CurrentScreen
                 language={language}
                 guide={guide}

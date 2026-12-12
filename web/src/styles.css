@@ -2,16 +2,16 @@
 @import "@fontsource-variable/fraunces/wght-italic.css";
 
 /* The look follows Impact Connect's brand board: green and yellow, the bridge mark, and the
-   arch of that bridge as the shape that comes back (step bridge, profile strength, buttons). The
-   cream of the board is used for letters on green, the page itself is a calm off-white.
+   arch of that bridge as the shape that comes back (profile strength, buttons). The cream of
+   the board is used for letters on green, the page itself is a calm off-white.
    The letters are Familjen Grotesk, as on the main website. The student's own words are set in
    Fraunces italic, so they always look different from what the guide says.
    Both fonts are served by this website itself: nothing is fetched from another company.
-   The green bar and the step bridge are at the top. Under them a menu stands at the side (the
-   guide, the profile, the settings), and next to it the screen.
-   The page is kept calm on purpose. The step bridge is the one loud thing. Around it: thin
-   lines or none, white boxes on the off-white page, letters that are only bold where it helps,
-   yellow only for the logo, the bridge and where the student is now, and room between things. */
+   The green bar with a yellow line under it is at the top. Under it a menu stands at the side
+   (the guide, the profile, the settings), and next to it the screen.
+   The page is kept calm on purpose: thin lines or none, white boxes on the off-white page,
+   letters that are only bold where it helps, yellow only for the logo, the line under the green
+   bar and where the student is now, and room between things. */
 :root {
   /* The three colours of the brand board. */
   --brand-green: #034d18;
@@ -426,73 +426,14 @@ button.small-button {
   }
 }
 
-/* The step bridge: right under the top bar, across the whole screen. A yellow deck with a row
-   of arches under it. The arches of the steps the student has crossed are filled, the arches
-   of the step they are on now are yellow. Every arch is a true half circle. */
-.step-bridge {
-  display: flex;
-  padding-top: 0.1875rem;
-  border-top: 0.25rem solid var(--brand-yellow);
-}
-
-.step-bridge .step {
-  display: flex;
-  flex: 1;
-  min-width: 0;
-}
-
-.step-bridge .arch {
-  flex: 1;
-  aspect-ratio: 2 / 1;
-  border: 0.1875rem solid var(--color-accent-soft);
-  border-bottom: 0;
-  border-radius: 999px 999px 0 0;
-}
-
-/* Two arches next to each other stand on the same pier. */
-.step-bridge .step + .step,
-.step-bridge .arch + .arch {
-  margin-left: -0.1875rem;
-}
-
-.step-bridge .done .arch {
-  background: var(--color-step-done);
-  border-color: var(--color-step-done);
-}
-
-.step-bridge .current .arch {
-  background: var(--color-step-current);
-  border-color: var(--color-accent);
-}
-
-/* On a phone a step is one arch. The wider the screen, the more arches a step gets, so the
-   arches stay about as small as on a phone. */
-.step-bridge .arch:nth-child(n + 2) {
-  display: none;
-}
-
-@media (min-width: 35rem) {
-  .step-bridge .arch:nth-child(2) {
-    display: block;
-  }
-}
-
-@media (min-width: 62.5rem) {
-  .step-bridge .arch:nth-child(3) {
-    display: block;
-  }
-}
-
-@media (min-width: 93.75rem) {
-  .step-bridge .arch:nth-child(4) {
-    display: block;
-  }
-}
-
-@media (min-width: 125rem) {
-  .step-bridge .arch:nth-child(5) {
-    display: block;
-  }
+/* The yellow line under the green bar, across the whole screen: the deck of the bridge in the
+   logo. It is on every page. Where the student is, is said in words next to the title
+   ("Step 2 of 9"). There was a row of arches under this line, one or more for each step. It
+   took too much of the screen and is gone. */
+.top-line {
+  flex: none;
+  height: 0.25rem;
+  background: var(--brand-yellow);
 }
 
 
@@ -582,7 +523,7 @@ fieldset.routes h2 .muted {
 
 /* The landscape and the three texts under it are equally wide, so every text stands under its
    own place. Not taller than the room that is left: 29rem is roughly the height of everything
-   else that should be in view with it (top bar, step bridge, heading, the three texts), so on
+   else that should be in view with it (top bar, heading, the three texts), so on
    a laptop the landscape and the three texts fit on the screen together. */
 .route-choice {
   width: min(100%, max(34rem, (100dvh - 29rem) * 2000 / 857));
@@ -1109,6 +1050,38 @@ button.suggestion {
   margin: 0.375rem 1rem 0;
 }
 
+/* Where the menu stands beside the screen, the conversation is one white sheet on the soft page.
+   It is the lightest part of the screen, so the eye goes there. The sheet starts under the
+   yellow line and stands on the bottom of the screen, with the bar to type in inside it.
+   On a phone the conversation already is the whole screen, so there it has no sheet. */
+.shell:not(.drawer) .page:has(.chat) {
+  width: calc(100% - 2rem);
+  max-width: 44rem;
+  margin-top: 1.25rem;
+  padding: 1rem 1.5rem 0;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-bottom: 0;
+  border-radius: 1.5rem 1.5rem 0 0;
+}
+
+/* The title of the step is the head of the sheet, with a thin line under it. */
+.shell:not(.drawer) .page:has(.chat) .page-head {
+  margin: 0 -1.5rem 1.25rem;
+  padding: 0 1.5rem 0.75rem;
+  border-bottom: 1px solid var(--color-border);
+}
+
+/* On the white sheet the guide's messages get the soft colour of the page, so they still stand
+   out. The bar to type in has the colour of the sheet. */
+.shell:not(.drawer) .chat .message.guide {
+  background: var(--color-background);
+}
+
+.shell:not(.drawer) .chat .composer {
+  background: var(--color-surface);
+}
+
 /* Analysis and check */
 .point-group ul {
   margin: 0;
@@ -1249,7 +1222,7 @@ dialog.dialog::backdrop {
 }
 
 /* ------------------------------------------------------------------------------------------
-   The frame: under the green bar and the step bridge a menu stands at the side, and next to it
+   The frame: under the green bar a menu stands at the side, and next to it
    the screen. The menu holds the guide with its steps, the profile, and at the bottom the
    button that opens the settings.
    ------------------------------------------------------------------------------------------ */
@@ -1325,6 +1298,8 @@ dialog.dialog::backdrop {
   /* On a wide screen the menu has the colour of the page. As a drawer on a phone it is white. */
   --menu-background: var(--color-background);
   background: var(--menu-background);
+  /* One thin line between the menu and the screen, so the eye sees where the menu stops. */
+  border-right: 1px solid var(--color-border);
 }
 
 .menu-hidden .sidebar,
@@ -1620,10 +1595,44 @@ dialog.dialog::backdrop {
   color: var(--color-accent);
 }
 
-/* The profile strength is drawn as the step bridge, with one arch for each of its four parts. */
+/* The profile strength is drawn as a small bridge: a yellow deck with one arch under it for
+   each of its four parts. The arches of the parts that are done are filled, the arch of the
+   part that comes next is yellow. Every arch is a true half circle. */
 .strength-bridge {
+  display: flex;
   max-width: 11rem;
   margin-bottom: 0.75rem;
+  padding-top: 0.1875rem;
+  border-top: 0.25rem solid var(--brand-yellow);
+}
+
+.strength-bridge .step {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+
+.strength-bridge .arch {
+  flex: 1;
+  aspect-ratio: 2 / 1;
+  border: 0.1875rem solid var(--color-accent-soft);
+  border-bottom: 0;
+  border-radius: 999px 999px 0 0;
+}
+
+/* Two arches next to each other stand on the same pier. */
+.strength-bridge .step + .step {
+  margin-left: -0.1875rem;
+}
+
+.strength-bridge .done .arch {
+  background: var(--color-step-done);
+  border-color: var(--color-step-done);
+}
+
+.strength-bridge .current .arch {
+  background: var(--color-step-current);
+  border-color: var(--color-accent);
 }
 
 .profile-card {
@@ -1899,6 +1908,8 @@ dialog.dialog-wide {
   width: min(18rem, 86vw);
   padding-top: 0.5rem;
   --menu-background: var(--color-surface);
+  /* A drawer lies over the screen and has a shadow, so it needs no line. */
+  border-right: 0;
   box-shadow: var(--shadow);
   overflow-y: auto;
 }
@@ -1941,28 +1952,24 @@ dialog.dialog-wide {
    the opening of a film. The landscape lies behind everything, from the green bar down to the
    bottom of the screen. The question is in the top left corner, and the three choices and the
    start button lie over the bottom of the picture.
-   App.tsx puts "film" on the frame when the screen is wide enough (FILM_SCREEN in
-   components/RoutePanorama.tsx). On a phone the choice screen stays as it is described above.
+   App.tsx puts "film" on the frame when the screen is wide enough, at least as wide as it is
+   high, and not very low (FILM_SCREEN in components/RoutePanorama.tsx). On a phone the choice
+   screen stays as it is described above.
    ------------------------------------------------------------------------------------------ */
 .film {
   position: relative;
   --film-bar: 4rem; /* how high the green bar is */
 }
 
-/* Of the step bridge only the yellow line under the green bar stays. The arches are left out
-   here: over the picture they were too much. "Step 1 of 9" in the top right corner still says
-   where the student is. */
-.film .step-bridge {
+/* The yellow line under the green bar lies over the top edge of the picture, so the picture
+   starts right under the green bar. "Step 1 of 9" in the top right corner says where the
+   student is. */
+.film .top-line {
   position: absolute;
   top: var(--film-bar);
   left: 0;
   right: 0;
   z-index: 2;
-  padding-top: 0;
-}
-
-.film .step-bridge .step {
-  display: none;
 }
 
 .film .page {
@@ -2028,7 +2035,8 @@ dialog.dialog-wide {
 }
 
 /* Darker at the top, behind the question, and at the bottom, behind the three choices. The
-   bottom ends in the colour of the screen, so the picture has no edge there. */
+   bottom ends in the colour of the screen, so the picture has no edge there. The dark at the top
+   starts where the screen starts, also when the picture has moved up a little (--lift). */
 .film .panorama::after {
   content: "";
   position: absolute;
@@ -2036,8 +2044,8 @@ dialog.dialog-wide {
   pointer-events: none;
   background:
     linear-gradient(to top, #041f0c 0%, rgb(4 31 12 / 0.8) 10%, rgb(4 31 12 / 0) 30%),
-    radial-gradient(ellipse 66% 64% at 0% 0%, rgb(4 31 12 / 0.92), rgb(4 31 12 / 0.55) 40%, rgb(4 31 12 / 0) 76%),
-    linear-gradient(to bottom, rgb(4 31 12 / 0.72), rgb(4 31 12 / 0) 27%);
+    radial-gradient(ellipse 66% 64% at 0% var(--lift), rgb(4 31 12 / 0.92), rgb(4 31 12 / 0.55) 40%, rgb(4 31 12 / 0) 76%),
+    linear-gradient(to bottom, rgb(4 31 12 / 0.72) var(--lift), rgb(4 31 12 / 0) calc(27% + var(--lift)));
 }
 
 /* Everything that is read or clicked lies above the picture. */
@@ -2258,5 +2266,343 @@ dialog.dialog-wide {
   from {
     opacity: 0;
     transform: translateY(0.5rem);
+  }
+}
+
+/* The parts of the profile. Each has a small heading. Under it is what the guide wrote down,
+   or a dashed box that says what will come there. */
+.profile-section {
+  margin-top: 2rem;
+}
+
+.profile-panel > .profile-section:first-child {
+  margin-top: 0;
+}
+
+.profile-section > h2,
+.pref-card > h2 {
+  margin: 0 0 0.75rem;
+  font-size: 1.125rem;
+  letter-spacing: -0.01em;
+}
+
+.profile-section .rows,
+.profile-section .notice {
+  margin: 0;
+}
+
+/* Inside a part, the name of a kind of point is a small label, so the part's own heading stays
+   the one that stands out. */
+.profile-section .point-group h3 {
+  margin: 1rem 0 0.375rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--color-muted);
+}
+
+.profile-section > h2 + .point-group h3 {
+  margin-top: 0;
+}
+
+/* A sentence with a small label behind it. On a narrow screen the label goes to the next line
+   and starts at the left edge. */
+.with-tag {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.5rem;
+}
+
+.with-tag .tag {
+  margin-left: 0;
+}
+
+.profile-more {
+  margin: 1.25rem 0 0;
+}
+
+/* A dashed box for something that is still empty (the profile, the tracker). */
+.empty-box {
+  margin: 0;
+  padding: 1.25rem 1rem;
+  border: 1.5px dashed var(--color-accent-soft);
+  border-radius: 1rem;
+  font-size: 0.95rem;
+  color: var(--color-muted);
+  text-align: center;
+}
+
+.empty-box p {
+  margin: 0 0 0.875rem;
+}
+
+/* A value as a small pill (the search preferences, the kinds of points in the memory). */
+.chip {
+  display: inline-block;
+  padding: 0.125rem 0.75rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-accent) 10%, transparent);
+  color: var(--color-accent);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.empty-box .chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.375rem;
+  margin: 0;
+}
+
+/* The search preferences: a white card for each subject, with the values as pills. */
+.pref-card {
+  margin-top: 0.75rem;
+  padding: 1.25rem 1.5rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 1.25rem;
+}
+
+.pref-card dl {
+  margin: 0;
+}
+
+.pref-card dl div {
+  display: grid;
+  grid-template-columns: minmax(7rem, 2fr) 3fr;
+  align-items: baseline;
+  gap: 0.75rem;
+  padding: 0.375rem 0;
+}
+
+.pref-card dt {
+  color: var(--color-muted);
+}
+
+.pref-card dd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  margin: 0;
+}
+
+/* ------------------------------------------------------------------------------------------
+   The tracker (screens/Tracker.tsx): the programmes a student saved, in three stages: saved,
+   applied, in process. On a wide screen the stages stand next to each other, on a phone under
+   each other. A stage is a soft green box with white cards in it. An empty stage shows a
+   dashed box (.empty-box) that says what belongs there.
+   ------------------------------------------------------------------------------------------ */
+.page:has(.tracker) {
+  max-width: 62rem;
+}
+
+.tracker:focus {
+  outline: none;
+}
+
+.tracker-note {
+  margin: 0 0 1.25rem;
+  color: var(--color-muted);
+}
+
+.tracker-board {
+  display: grid;
+  gap: 1rem;
+}
+
+@container (min-width: 50rem) {
+  .tracker-board {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: start;
+  }
+}
+
+.tracker-column {
+  min-width: 0;
+  padding: 0.75rem;
+  border-radius: 1.25rem;
+  background: color-mix(in srgb, var(--color-accent) 6%, transparent);
+}
+
+.tracker-stage {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.25rem 0.375rem 0.75rem;
+  font-size: 1rem;
+  letter-spacing: -0.01em;
+}
+
+.tracker-stage .icon {
+  color: var(--color-accent);
+}
+
+.tracker-count {
+  min-width: 1.625rem;
+  margin-left: auto;
+  padding: 0.0625rem 0.5rem;
+  border-radius: 999px;
+  background: var(--color-surface);
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--color-muted);
+  text-align: center;
+}
+
+.tracker-list {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tracker-card {
+  padding: 1rem 1rem 0.5rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 1rem;
+}
+
+.tracker-card p {
+  margin: 0;
+}
+
+.tracker-name {
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.tracker-meta {
+  padding-top: 0.125rem;
+  font-size: 0.9rem;
+  color: var(--color-muted);
+}
+
+.tracker-deadline {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding-top: 0.625rem;
+  font-size: 0.9rem;
+}
+
+.tracker-deadline .icon {
+  width: 1.125rem;
+  height: 1.125rem;
+  color: var(--color-muted);
+}
+
+.tracker-link {
+  display: inline-block;
+  padding-top: 0.375rem;
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+
+/* The button to the next stage is as wide as the card. Under it, small: the way back on the
+   left and "take off" on the right. */
+.tracker-next {
+  width: 100%;
+  margin-top: 0.875rem;
+}
+
+.tracker-rest {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 0.5rem;
+  margin: 0.25rem -0.5rem 0;
+}
+
+.tracker-rest button.link {
+  font-size: 0.9rem;
+  text-decoration: none;
+}
+
+.tracker-rest button.link:hover {
+  text-decoration: underline;
+}
+
+.tracker-remove {
+  margin-left: auto;
+  color: var(--color-muted);
+}
+
+/* ------------------------------------------------------------------------------------------
+   The welcome (components/Welcome.tsx): the first thing a student sees when the website opens.
+   The whole screen is the green of the top bar, with "Welcome to" in cream and the logo in
+   yellow in the middle, as the opening title of a film. After two seconds it slides up like a
+   curtain. The top bar under it has the same green, so the green seems to pull back into the
+   bar. Who asked their device for less movement sees it fade away instead.
+   ------------------------------------------------------------------------------------------ */
+.welcome {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+  background: var(--brand-green);
+  color: var(--brand-cream);
+  transition: opacity 0.6s;
+}
+
+.welcome.leaving {
+  opacity: 0;
+}
+
+.welcome-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0 0.3em;
+  margin: 0;
+  font-size: clamp(2rem, 6.5vw, 4.5rem);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+  text-align: center;
+}
+
+.welcome-brand {
+  color: var(--brand-yellow);
+  white-space: nowrap;
+}
+
+.welcome-brand .bridge-mark {
+  width: 1.45em;
+  margin: 0 0.08em;
+  vertical-align: -0.06em;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .welcome-to {
+    animation: welcome-in 0.6s ease-out backwards;
+  }
+
+  .welcome-brand {
+    animation: welcome-in 0.6s 0.3s ease-out backwards;
+  }
+
+  .welcome.leaving {
+    opacity: 1;
+    translate: 0 -100%;
+    transition: translate 0.6s cubic-bezier(0.7, 0, 0.3, 1);
+  }
+
+  .welcome.leaving .welcome-line {
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+}
+
+@keyframes welcome-in {
+  from {
+    opacity: 0;
+    translate: 0 0.35em;
   }
 }

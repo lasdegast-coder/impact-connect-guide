@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { useFocusOnMount } from "../components/focus";
 import { RoutePicture } from "../components/RoutePanorama";
-import type { Analysis, Category, Point, Route } from "../guide";
+import { type Analysis, CATEGORIES, type Category, type Point, type Route } from "../guide";
 import { type Language, t, type TextKey } from "../i18n";
 import type { Guide } from "../useGuide";
-import { AnalysisPoints, Filters, VALUE_TEXTS } from "./AnalysisScreen";
+import { AnalysisPoints, CATEGORY_TEXTS, VALUE_TEXTS } from "./AnalysisScreen";
 import { Row } from "./Settings";
 
 type Tab = "profile" | "cv" | "preferences" | "memory";
@@ -22,15 +22,23 @@ const ROUTE_TEXTS: Record<Route, { name: TextKey; text: TextKey }> = {
   on_track: { name: "routeOnTrackName", text: "routeOnTrackText" },
 };
 
-// The kinds of point that say who the student is. The first tab shows these. The tab
-// "Memory" shows every point.
-const ABOUT: Category[] = ["enjoy", "energy", "strengths", "experience", "archetype"];
+// The parts of the first tab, in order. Each part shows the points of its kinds, or a dashed box
+// that says what will come there. A part with more than one kind shows the name of each kind
+// above its points. Every other point (time, practical, doubts) is on the tab "Memory".
+const PARTS: { title: TextKey; empty: TextKey; categories: Category[] }[] = [
+  { title: "profileAbout", empty: "profileAboutEmpty", categories: ["enjoy", "energy", "archetype"] },
+  { title: "categoryStrengths", empty: "profileStrengthsEmpty", categories: ["strengths"] },
+  { title: "categoryExperience", empty: "profileExperienceEmpty", categories: ["experience"] },
+  { title: "profileLooking", empty: "profileLookingEmpty", categories: ["sectors", "opportunity_type"] },
+];
 
 // How full the profile is, in four parts. The sentence under it says what the next part is.
 const STRENGTH_WORDS: TextKey[] = ["strengthEmpty", "strengthStarted", "strengthHalf", "strengthGood", "strengthComplete"];
 
 // The profile: what the guide knows about the student, to look at. Nothing can be changed
 // here. Changing a point happens in the Check step, so there is one place for it.
+// Every tab always shows all its parts, also before there is an analysis: an empty part says
+// what will come there.
 export function Profile({ language, guide, email, onBack }: { language: Language; guide: Guide; email: string; onBack: () => void }) {
   const { conversation, analysis } = guide.state;
   const section = useFocusOnMount<HTMLElement>();
@@ -58,9 +66,39 @@ export function Profile({ language, guide, email, onBack }: { language: Language
   ];
   const strength = parts.filter((part) => part.done).length;
   const next = parts.find((part) => !part.done);
-  const places = practical?.locations?.map((place) => (VALUE_TEXTS[place] ? t(language, VALUE_TEXTS[place]) : place)).join(", ");
-  const about = shown ? only(shown, (point) => ABOUT.includes(point.category)) : null;
+  const value = (name: string) => (VALUE_TEXTS[name] ? t(language, VALUE_TEXTS[name]) : name);
+  const places = practical?.locations?.map(value).join(", ");
   const fromCv = shown ? only(shown, (point) => point.source === "cv") : null;
+
+  // The search preferences: what the programme search filters on, in four cards.
+  const preferences: { title: TextKey; fields: { label: TextKey; values: string[] }[] }[] = [
+    {
+      title: "prefTime",
+      fields: [
+        { label: "filterHours", values: practical?.hours_per_week !== undefined ? [String(practical.hours_per_week)] : [] },
+        { label: "filterPeriod", values: practical?.period ? [practical.period] : [] },
+      ],
+    },
+    {
+      title: "prefPlace",
+      fields: [
+        { label: "filterLocations", values: (practical?.locations ?? []).map(value) },
+        { label: "filterLanguages", values: (practical?.languages ?? []).map(value) },
+      ],
+    },
+    {
+      title: "prefTerms",
+      fields: [
+        { label: "filterPaid", values: practical?.paid ? [value(practical.paid)] : [] },
+        { label: "filterStudyLevel", values: practical?.study_level ? [practical.study_level] : [] },
+      ],
+    },
+    { title: "categoryAvoid", fields: [{ label: "prefAvoidLabel", values: shown?.avoid ?? [] }] },
+  ];
+
+  const points = (which: Analysis, headings = true) => (
+    <AnalysisPoints language={language} analysis={which} editing={null} busy={false} error={null} onCorrect={async () => {}} showFilters={false} headings={headings} />
+  );
 
   return (
     <section className="profile" ref={section} tabIndex={-1} aria-label={t(language, "navProfile")}>
@@ -77,9 +115,9 @@ export function Profile({ language, guide, email, onBack }: { language: Language
           <div className="strength">
             <p className="strength-label">{t(language, "strengthLabel")}</p>
             <p className="strength-word">{t(language, STRENGTH_WORDS[strength])}</p>
-            {/* The same small bridge as at the top of the page: one arch per part. */}
+            {/* A small bridge as in the logo: one arch per part. */}
             <div
-              className="step-bridge strength-bridge"
+              className="strength-bridge"
               role="img"
               aria-label={t(language, "strengthOf", { count: String(strength), total: String(parts.length) })}
             >
@@ -108,17 +146,21 @@ export function Profile({ language, guide, email, onBack }: { language: Language
               {conversation && <RoutePicture route={conversation.route} />}
             </div>
 
-            {about && about.points.length > 0 ? (
-              <>
-                <AnalysisPoints language={language} analysis={about} editing={null} busy={false} error={null} onCorrect={async () => {}} showFilters={false} />
-                <p>
-                  <button type="button" className="link" onClick={() => setTab("memory")}>
-                    {t(language, "profileSeeAll")}
-                  </button>
-                </p>
-              </>
-            ) : (
-              <p className="notice">{t(language, "profileAnalysisLater")}</p>
+            {PARTS.map((part) => {
+              const mine = shown ? only(shown, (point) => part.categories.includes(point.category)) : null;
+              return (
+                <section key={part.title} className="profile-section">
+                  <h2>{t(language, part.title)}</h2>
+                  {mine && mine.points.length > 0 ? points(mine, part.categories.length > 1) : <p className="empty-box">{t(language, part.empty)}</p>}
+                </section>
+              );
+            })}
+            {shown && (
+              <p className="profile-more">
+                <button type="button" className="link" onClick={() => setTab("memory")}>
+                  {t(language, "profileSeeAll")}
+                </button>
+              </p>
             )}
           </div>
         </div>
@@ -126,41 +168,84 @@ export function Profile({ language, guide, email, onBack }: { language: Language
 
       {tab === "cv" && (
         <div className="profile-panel">
-          <div className="rows">
-            <Row title={t(language, "privacyCvTitle")} text={t(language, "privacyCvText")} />
-          </div>
-          {fromCv && fromCv.points.length > 0 ? (
-            <>
-              <p className="muted">{t(language, "profileCvFound")}</p>
-              <AnalysisPoints language={language} analysis={fromCv} editing={null} busy={false} error={null} onCorrect={async () => {}} showFilters={false} />
-            </>
-          ) : (
-            <p className="notice">{t(language, shown ? "profileCvNothing" : "profileCvLater")}</p>
-          )}
+          <section className="profile-section">
+            <h2>{t(language, "privacyCvTitle")}</h2>
+            <p className="notice">{t(language, "privacyCvText")}</p>
+          </section>
+          <section className="profile-section">
+            <h2>{t(language, "profileCvFromTitle")}</h2>
+            {fromCv && fromCv.points.length > 0 ? (
+              <>
+                <p className="muted">{t(language, "profileCvFound")}</p>
+                {points(fromCv)}
+              </>
+            ) : (
+              <p className="empty-box">{t(language, shown ? "profileCvNothing" : "profileCvLater")}</p>
+            )}
+          </section>
+          <section className="profile-section">
+            <h2>{t(language, "profileDocsTitle")}</h2>
+            <div className="rows">
+              <Row title={t(language, "profileDocAnalysis")} text={t(language, "profileDocAnalysisText")}>
+                <span className="tag">{t(language, "profileSoon")}</span>
+              </Row>
+            </div>
+          </section>
         </div>
       )}
 
       {tab === "preferences" && (
         <div className="profile-panel">
-          {practical && hasPreferences ? (
-            <Filters language={language} practical={practical} />
-          ) : (
-            <p className="notice">{t(language, "profilePreferencesLater")}</p>
-          )}
+          <p className="muted">{t(language, "profilePreferencesIntro")}</p>
+          {preferences.map((card) => (
+            <section key={card.title} className="pref-card">
+              <h2>{t(language, card.title)}</h2>
+              <dl>
+                {card.fields.map((field) => (
+                  <div key={field.label}>
+                    <dt>{t(language, field.label)}</dt>
+                    <dd>
+                      {field.values.length > 0 ? (
+                        field.values.map((item) => (
+                          <span key={item} className="chip">
+                            {item}
+                          </span>
+                        ))
+                      ) : (
+                        <span className="muted">{t(language, "prefUnknown")}</span>
+                      )}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          ))}
+          <p className="muted small">{t(language, "profileChangeHint")}</p>
         </div>
       )}
 
       {tab === "memory" && (
         <div className="profile-panel">
+          <p className="muted with-tag">
+            <span>{t(language, "profileMemoryIntro")}</span>
+            <span className="tag">{t(language, "profileMemoryReadOnly")}</span>
+          </p>
           {shown ? (
             <>
-              <p className="muted">
-                {t(language, "profileMemoryIntro")} {t(language, "profileChangeHint")}
-              </p>
-              <AnalysisPoints language={language} analysis={shown} editing={null} busy={false} error={null} onCorrect={async () => {}} showFilters={false} />
+              {points(shown)}
+              <p className="muted small">{t(language, "profileChangeHint")}</p>
             </>
           ) : (
-            <p className="notice">{t(language, "profileAnalysisLater")}</p>
+            <div className="empty-box">
+              <p>{t(language, "profileMemoryEmpty")}</p>
+              <p className="chips">
+                {CATEGORIES.map((category) => (
+                  <span key={category} className="chip">
+                    {t(language, CATEGORY_TEXTS[category])}
+                  </span>
+                ))}
+              </p>
+            </div>
           )}
         </div>
       )}

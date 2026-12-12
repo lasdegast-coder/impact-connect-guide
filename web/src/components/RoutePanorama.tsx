@@ -6,9 +6,11 @@ import { Icon } from "./Icon";
 // The landscape of the three starting points: the island on the left, the crossroads in the
 // middle and the hill on the right. It is one picture (web/src/assets/routes/, see the README
 // there). Where each place is in the picture is written in styles.css, under these names.
-// On a screen this wide, and wider than it is high, the landscape fills the whole screen (see
-// "The film" in styles.css). Narrower or higher, the outer two places would fall off the picture.
-export const FILM_SCREEN = "(min-width: 56rem) and (min-aspect-ratio: 4/3)";
+// On a screen that is wide enough, not very low, and at least as wide as it is high, the
+// landscape fills the screen (see "The film" in styles.css). Narrower, the three choices no
+// longer fit next to each other. Lower (a phone on its side), the choices would cover the
+// walkers. Higher than wide, most of the screen under the picture would stay empty.
+export const FILM_SCREEN = "(min-width: 48rem) and (min-height: 34rem) and (min-aspect-ratio: 1/1)";
 
 const PLACE_NAMES: Record<Route, string> = {
   island: "island",

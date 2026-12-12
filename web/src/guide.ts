@@ -225,8 +225,7 @@ export function screenForStep(step: number): Screen {
   return "recommendations"; // steps 6 to 8
 }
 
-// The step number shown on the step bridge and in "Step 2 of 9". Before the conversation starts
-// it is step 1. Steps 6 to 8 share one screen for now, and step 9 is the last one.
+// The step number shown in "Step 2 of 9". Before the conversation starts it is step 1. Steps 6 to 8 share one screen for now, and step 9 is the last one.
 export function shownStep(starting: boolean, step: number | undefined): number {
   if (starting) return 1;
   if (step === undefined) return 2;
