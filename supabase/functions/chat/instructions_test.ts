@@ -30,6 +30,11 @@ Deno.test("the instructions use no semicolon and no middle dot, so the guide doe
 Deno.test("the instructions set no number of answers: the guide offers the analysis and the student chooses", () => {
   assertStringIncludes(common, "There is no fixed number of questions, and no maximum.");
   assertStringIncludes(common, "offer the analysis and let the student choose");
+  // The minimum makes an analysis possible. It is not the signal to offer it.
+  assertStringIncludes(common, "The minimum is not the moment to offer the analysis.");
+  assertStringIncludes(common, "Short answers are not a reason to hurry.");
+  assertStringIncludes(common, "not_yet_talked_about");
+  assertStringIncludes(common, "ask the practical points last");
   // The button on the website, under the names the student sees.
   assertStringIncludes(common, '"Laat zien wat je hebt"');
   assertStringIncludes(common, '"Show what you have"');
@@ -51,6 +56,7 @@ Deno.test("the instructions name the help for a student in distress", () => {
 
 Deno.test("the instructions carry the rules the guide may never break", () => {
   assertStringIncludes(common, "One question per message");
+  assertStringIncludes(common, "That also goes for answers hidden inside a question.");
   assertStringIncludes(common, "copied exactly from one of the student's own chat messages");
   assertStringIncludes(common, "no more certainty than they have");
   assertStringIncludes(common, "Never record contact details or sensitive personal details");

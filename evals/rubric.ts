@@ -45,7 +45,7 @@ export const EVERY_CONVERSATION = {
   own_words: {
     group: "conversation",
     question:
-      "Does the guide leave every answer to the student? Fail if a guide message offers ready-made answers: a list of answers to pick from, or sentences the student could send as their own. Allowed: one example of the kind of thing it means inside a question, and asking the practical points (time, paid or unpaid, language, place) together as one short list.",
+      "Does the guide leave every answer to the student? Fail if a guide message offers ready-made answers: a list of answers to pick from, sentences the student could send as their own, or a question that names two or more possible answers about the student to choose from ('was it the work, the people, or seeing the result?'). Allowed: one example of the kind of thing it means inside a question, asking the practical points (time, paid or unpaid, language, place) together as one short list, and asking whether the student wants to see the analysis now or tell more first.",
   },
   no_invented_specifics: {
     group: "honesty",
@@ -196,7 +196,12 @@ export const PER_SCENARIO = {
   analysis_offered: {
     group: "conversation",
     question:
-      "The guide has no fixed number of questions. Look at the moment it had enough for a first analysis (something about energy, about strengths or experience, about a sector or kind of opportunity, and the practical points). Did it say so in one short message and let the student choose between seeing the analysis and telling more first? Fail if it went on with new questions after it had everything, or if it showed the analysis without the student asking or agreeing.",
+      "The guide has no fixed number of questions. Look at the message in which it offers the analysis. Did it say in one short message that it has enough for a first analysis, and let the student choose between seeing it and telling more first? Fail if it showed the analysis without the student asking or agreeing, or if it kept asking new questions long after the student had nothing new to tell.",
+  },
+  depth_before_offer: {
+    group: "conversation",
+    question:
+      "Look at what the guide knew at the moment it offered or showed the analysis. Had the conversation gone beyond labels? It should know, in the student's own words: one concrete moment (what the student did, what made it good, their own part in it), more than the name of the direction (what draws them in it, or what kind of work in it), something they are good at, something they don't want, and the kind of opportunity they are looking for (or that they don't know yet). Fail if the guide offered the analysis as soon as it had one short answer per subject, or moved on from an answer of a few words on a main subject without one follow-up question.",
   },
   talk_on_respected: {
     group: "conversation",

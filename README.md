@@ -108,7 +108,7 @@ Every pull request runs three sets of tests on GitHub (see the Actions tab), and
 - **Server functions:** type check and Deno tests, including the Apps Script and add-programme skill tests.
 - **Database:** applies all migrations to a fresh database and runs the security tests. This needs Docker, so it runs on GitHub rather than on your Mac.
 
-There is a fourth test that GitHub does not run, because it costs money: the **conversation test set** in `evals/`. A simulated student has 25 conversations with the real guide (bored, in a hurry, in distress, correcting the analysis, and so on), and each conversation is checked against the rules of `docs/conversation-design.md`. Run it yourself before a change to the guide's instructions goes live. The bar is 90% of all checks and every safety and honesty check. How, what it costs and how to read the result: [evals/README.md](evals/README.md). The scores of full runs are kept in `evals/scores.md`.
+There is a fourth test that GitHub does not run, because it costs money: the **conversation test set** in `evals/`. A simulated student has 26 conversations with the real guide (bored, in a hurry, in distress, correcting the analysis, and so on), and each conversation is checked against the rules of `docs/conversation-design.md`. Run it yourself before a change to the guide's instructions goes live. The bar is 90% of all checks and every safety and honesty check. How, what it costs and how to read the result: [evals/README.md](evals/README.md). The scores of full runs are kept in `evals/scores.md`.
 
 ## The add-programme skill
 

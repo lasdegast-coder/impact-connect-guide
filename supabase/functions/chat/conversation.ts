@@ -9,6 +9,7 @@ import {
   applyUpdate,
   emptyDraft,
   missingElements,
+  untouchedSubjects,
   readUpdateInput,
 } from "../_shared/analysis.ts";
 import {
@@ -273,6 +274,7 @@ async function updateAnalysis(rawInput: unknown, context: UpdateContext): Promis
       dropped: report.dropped.map((item) => ({ what: item.what, why: item.explanation })),
       points_in_analysis: analysis?.points.length ?? 0,
       still_missing: missingElements(analysis ?? emptyDraft()),
+      not_yet_talked_about: untouchedSubjects(analysis ?? emptyDraft(), conversation.route),
       answers_given: context.answersGiven,
       presented,
       ...(remark ? { remark } : {}),

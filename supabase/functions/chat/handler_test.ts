@@ -213,6 +213,8 @@ Deno.test("a message is saved, the guide records what was said and answers after
   // No limit is named: how long the round takes is not decided by a count.
   assertEquals("answer_limit" in toolAnswer, false);
   assert(toolAnswer.still_missing.includes("time") && !toolAnswer.still_missing.includes("energy"));
+  // And which subjects the conversation has not touched yet, so it doesn't offer a list of labels.
+  assertEquals(toolAnswer.not_yet_talked_about, ["what_they_are_good_at", "direction", "kind_of_opportunity", "what_they_dont_want"]);
 
   // The conversation goes back to Claude exactly as it was saved, in order, reasoning included.
   const last = w.requests[2].messages;

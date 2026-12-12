@@ -543,7 +543,7 @@ export function checkExperiencePoints(candidates: ExperienceCandidate[], experie
 }
 
 
-// The stop criterion ---------------------------------------------------------------------------------
+// Enough for an analysis, and enough to offer it -------------------------------------------------------
 
 export const ELEMENTS = [
   "energy", // a point about what gives energy, or what the student enjoys
@@ -556,8 +556,8 @@ export const ELEMENTS = [
 ] as const;
 export type Element = (typeof ELEMENTS)[number];
 
-// What the analysis still lacks before the question round can stop (PLAN.md, section 4).
-// An empty list means: enough for a first analysis.
+// What the analysis still lacks of the minimum (PLAN.md, section 4). An empty list means that an
+// analysis can be shown. It does not mean that the guide should offer it: see untouchedSubjects.
 export function missingElements(draft: AnalysisDraft): Element[] {
   const has = (...categories: Category[]) => draft.points.some((point) => categories.includes(point.category));
   const practical = draft.practical_constraints;
@@ -570,4 +570,25 @@ export function missingElements(draft: AnalysisDraft): Element[] {
   if (!practical.languages?.length) missing.push("language");
   if (!practical.locations?.length) missing.push("location");
   return missing;
+}
+
+// The subjects a conversation has to touch before the guide offers the analysis, on top of the
+// minimum. With only the minimum an analysis is a list of labels: it tells the student what they
+// already knew and gives the programme search little to choose on. Code can only see whether a
+// subject came up at all. Whether the guide went deep enough on it is up to the instructions and
+// the test set.
+export const SUBJECTS = ["what_they_are_good_at", "direction", "kind_of_opportunity", "what_they_dont_want"] as const;
+export type Subject = (typeof SUBJECTS)[number];
+
+export function untouchedSubjects(draft: AnalysisDraft, route: Route): Subject[] {
+  // The on-track route is short on purpose: this student asked to go to the programmes.
+  if (route === "on_track") return [];
+  const has = (...categories: Category[]) => draft.points.some((point) => categories.includes(point.category));
+  const untouched: Subject[] = [];
+  if (!has("strengths")) untouched.push("what_they_are_good_at");
+  // A direction is a field as a hypothesis, or a doubt between fields.
+  if (!has("sectors", "doubt")) untouched.push("direction");
+  if (!has("opportunity_type")) untouched.push("kind_of_opportunity");
+  if (!has("avoid")) untouched.push("what_they_dont_want");
+  return untouched;
 }

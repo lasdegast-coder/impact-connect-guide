@@ -4,7 +4,7 @@ The guide's conversation is the product, so this is the most important quality t
 
 How it works:
 
-1. **25 test conversations** (`scenarios.ts`). Each describes one student: undecided, bored, in a hurry, anxious, in serious distress, switching direction, asking for a real person, correcting most of the analysis, and so on. They cover the three routes, in Dutch and English.
+1. **26 test conversations** (`scenarios.ts`). Each describes one student: undecided, bored, in a hurry, anxious, in serious distress, switching direction, asking for a real person, correcting most of the analysis, and so on. They cover the three routes, in Dutch and English.
 2. **A simulated student.** A small, cheap Claude model plays the student against the *real* chat function, the same code the website calls. The database only exists in memory, so nothing is saved and no real student is involved. The moments that matter (for example the distress message) are fixed lines, so the guide meets exactly the same words in every run.
 3. **Checks.** Each conversation is checked in two ways:
    - by code (`checks.ts`), where code can decide: is every quote literally the student's, did the analysis come at the right moment, are the practical values what the student said, were the GP, the student psychologist and 113 named, did contact details or health details stay out of the analysis.
@@ -18,7 +18,7 @@ Every run talks to Claude and costs money on your Anthropic account. The script 
 | Run | Expected cost | Time |
 |---|---|---|
 | One conversation | about $0.45 | 2 minutes |
-| The whole set (25 conversations) | about $10 | 10 to 15 minutes |
+| The whole set (26 conversations) | roughly $10 to $15, not measured yet | 10 to 15 minutes |
 
 These numbers are an estimate: the set has not been run yet. Start with two conversations (about $1), look at the real cost in the report, and correct `ESTIMATED_COST_PER_CONVERSATION` in `run.ts` if it is far off. The report of every run shows what it really cost.
 

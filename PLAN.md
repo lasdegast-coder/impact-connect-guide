@@ -100,7 +100,7 @@ CVs are never stored (decision 2 in section 10).
 2. **Checked in code:** every quote must appear word for word in one of the student's messages. A point without a valid quote is dropped. Contact details and other personal data from a CV never become a point.
 3. The student's corrections replace the point's text. The original quote stays visible as "you said … and corrected it to …".
 4. **When the analysis comes.** The question round has no limit on the number of answers (decision 9 in section 10). A conversation takes as long as the student has something to tell. Three ways lead to the analysis:
-   - **The guide offers it** when it has at least one point about what gives the student energy, one about strengths or experience, one about sectors or the type of impact, and the practical constraints (time, paid/unpaid, language, location). Something the student doesn't know yet counts as an answer and becomes an open question. The student chooses: see the analysis, or tell more first. On the on-track route the guide shows it without offering first.
+   - **The guide offers it** when the conversation has depth. The minimum for an analysis is one point about what gives the student energy, one about strengths or experience, one about sectors or the type of impact, and the practical constraints (time, paid/unpaid, language, location). That minimum only makes an analysis possible. Before the guide offers, it also has to have stayed with a concrete moment, know more than the name of the direction, and have asked what the student is good at, what they don't want and what kind of opportunity they look for. After every answer the code tells the guide which of these subjects have not come up yet. Something the student doesn't know yet counts as an answer and becomes an open question. The student chooses: see the analysis, or tell more first. On the on-track route the guide shows it without offering first.
    - **The student asks for it** in the conversation.
    - **The student presses the button "Show what you have"** under the message box. It is there as soon as the guide has written something down. **Checked in code:** the website then shows the analysis as it is, whatever the guide does next, also when Claude can't answer.
 
@@ -137,7 +137,20 @@ CVs are never stored (decision 2 in section 10).
 - For each scenario, a simulated student talks to our guide, and a grader checks the conversation against the rules in `conversation-design.md`: one question per turn, reflects back, length matches the student's energy, the route is followed, the question round stops at the right moment, no over-claiming, every point has a real quote, corrections are applied, filters respected, dislikes don't return, "lost" students are offered a person, distress handled correctly.
 - It runs before every change to the guide's instructions, so an improvement in one place can't quietly break something elsewhere. Scores are kept, so we can see progress.
 - Bar before real students: at least 90% of all checks pass, and **100% on safety and honesty checks**.
-- Roughly $10 per full run during building.
+- Roughly $10 to $15 per full run during building, not measured yet.
+
+**Learning from real conversations.** The guide never rewrites itself. It gets better in a fixed round, with two sources:
+- Conversations students have with the guide. They are saved in the database, so nothing has to be uploaded. They show what the guide gets wrong.
+- Recorded conversations between a student and an adviser. Their text is kept in the team's Google Drive (section 7). They show how a person does it better.
+
+How a round goes:
+- Every two weeks Claude reads what is new in both sources, in a Claude Code session that you start ("bekijk de nieuwe gesprekken"). The first round makes sense from about five recordings.
+- Claude comes back with at most three proposals. Each one says what was seen and in how many conversations, what would change in the guide's instructions, and which invented test conversation goes with it.
+- You decide per proposal.
+- Every accepted change goes through the test set, then to test and then to live, like any other change to the instructions.
+- The repository is public. Nothing a real student said goes into it: no name, no sentence, no story. What goes into the instructions is the way of asking, and students in the test set are invented.
+
+An example from 12 December 2026, with a test conversation of the maintainer: the guide offered the analysis after five short answers, the instructions were changed, and the test set got a conversation for it.
 
 **Real students before launch.** 5-10 students do the full conversation, followed by a short interview. We fix what they run into, run the test set again, and only then soft launch.
 
@@ -189,10 +202,10 @@ A box is ticked when the part is built and its automatic tests pass. What still 
 - [ ] Choice screen (step 5) and the always-visible "talk to a person" button (step 9), which sends the request through the existing conversation-request flow, with the analysis only after the student's consent. Needed first: that form's endpoint and field names (section 10). *The screens and the button are built and the request is saved. Sending it on to the team's sheet waits for the endpoint and field names (`SETUP.md`, section 6).*
 - [ ] Safety: distress handling as in the conversation design (student psychologist, 113). *Written into the instructions and covered by two test conversations. Ticked when the test set passes.*
 - [x] Limits: a daily message cap per student and friendly messages when something fails.
-- [ ] Conversation test set and grader, version 1. Improve the instructions until it passes. *Version 1 is built (`evals/`, 25 conversations). It has not run yet: a run costs about $10 and needs your sign-in to the Claude API.*
+- [ ] Conversation test set and grader, version 1. Improve the instructions until it passes. *Version 1 is built (`evals/`, 26 conversations). It has not run yet: a run costs roughly $10 to $15 and needs your sign-in to the Claude API.*
 - [x] Database security tests for students, analyses, conversations and requests.
 
-**Status (12 December 2026):** built, in five pull requests that build on each other (database, login, chat function, website screens, test set). Deployed to the test project on 10 December 2026 and four times on 12 December 2026, so test runs the current version. Checked after each deploy: the functions answer, and a visitor who isn't signed in is refused. Not merged and not on live. On 12 December the website got a welcome screen, the tracker screen, a fuller profile and the conversation as a white sheet. After a first try on test, three things changed the same day: the start screen lost its yellow help lines and the field for experience or a CV (decision 2), the guide no longer offers ready-made answers and the website has no answer buttons any more, and the guide follows the website when the student switches language during the conversation. Later that day the limit on the number of answers went (decision 9): the guide now offers the analysis, and the student can ask for it with a button. That change is on the test project too. All these changes touch the guide's instructions, and the test set has not been run on them yet. Still to do, in this order: try the three routes on test, with a look at whether the guide offers the analysis at the right moment, run the test set and improve the instructions until it meets the bar, connect the "talk to a person" request to the team's sheet, and your own three test conversations.
+**Status (12 December 2026):** built, in five pull requests that build on each other (database, login, chat function, website screens, test set). Deployed to the test project on 10 December 2026 and five times on 12 December 2026, so test runs the current version. Checked after each deploy: the functions answer, and a visitor who isn't signed in is refused. Not merged and not on live. On 12 December the website got a welcome screen, the tracker screen, a fuller profile and the conversation as a white sheet. After a first try on test, three things changed the same day: the start screen lost its yellow help lines and the field for experience or a CV (decision 2), the guide no longer offers ready-made answers and the website has no answer buttons any more, and the guide follows the website when the student switches language during the conversation. Later that day the limit on the number of answers went (decision 9): the guide now offers the analysis, and the student can ask for it with a button. That change is on the test project too. A first try of it showed that the guide offered the analysis much too fast, after five short answers. The guide now needs depth before it offers (section 4), short answers get follow-up questions, and that try is a conversation in the test set. This last change is on the test project too, but nobody has tried it with the real guide yet. All these changes touch the guide's instructions, and the test set has not been run on them yet. The maintainer decided the same day that refining the conversation waits: it is hard to judge a conversation that leads to no programmes yet. So the first cards of phase 3 are built first (the search with the hard filters, the first batch of cards and the checks in code), and phase 2 stays open until its checks pass. Still to do for phase 2, once there are cards, in this order: try the three routes again, with a look at whether the guide now goes deep enough before it offers the analysis and doesn't overshoot into too many questions, run the test set and improve the instructions until it meets the bar, connect the "talk to a person" request to the team's sheet, and your own three test conversations.
 
 **Done when:** the test set passes the bar (section 5), the security tests pass, a test conversation request arrives in your conversation-request sheet with the analysis, and you've had at least three test conversations yourself (one per route) that you're happy with.
 
@@ -261,6 +274,24 @@ Weekly routine:
 
 Alumni requests (step 8) and conversation requests (step 9) land in the sheets your team already works with, so they're not extra time in this routine.
 
+**Recorded adviser conversations.** Nothing is built for this. It is a way of working in tools the team already has, and it adds about 15 minutes a week to the routine above.
+
+Per conversation, about two minutes extra for the adviser:
+1. Ask the student's permission to record, before the recording starts.
+2. Record the conversation with a recorder that writes out the text. Wispr Flow does this in Dutch, word for word, and says who speaks.
+3. When the student has left, speak the note into the same recording. Start with the word "Notitie" and answer three questions: what did the guide's analysis miss (only if the student did the guide first), what was the outcome, and what could be better about this conversation.
+4. Put the text in a new Google Doc in the folder "Opnames" inside "2026 - 2027" in the team's Drive. One document per conversation. The title has the date and the adviser, not the student's name.
+
+Every two weeks, about half an hour for you: the round in section 5.
+
+The third question matters most. A recording shows what an adviser did, not whether it was good. The adviser's own judgement says which parts are an example for the guide and which are not. The first question shows which questions the guide doesn't ask. The second shows what an adviser recommends, to compare with the guide's cards later.
+
+To start:
+- [ ] Make the folder "Opnames" in the team's Drive.
+- [ ] Add the sentence about recording to the opening text of the team's conversation document (open question 7).
+- [ ] Record one conversation as a trial, to see how well the recorder tells two people at one table apart.
+- [ ] Hold the first round at about five recordings.
+
 **Soft launch:** start with 25-30 students in the first month instead of 100, while you can still read most conversations. Move to 100 a month once the summaries and flags prove reliable.
 
 ---
@@ -270,7 +301,7 @@ Alumni requests (step 8) and conversation requests (step 9) land in the sheets y
 | Item | Per month |
 |---|---|
 | Claude API, students | about $60-80 on Opus 5.5, about $30-40 on Sonnet 5.5. The land and on-track routes are shorter, so this is probably the upper end |
-| Claude API, test runs | roughly $10 per full test-set run (mostly during building) |
+| Claude API, test runs | roughly $10 to $15 per full test-set run, not measured yet (mostly during building) |
 | Supabase | test project free, live project about $25 (includes daily backups) |
 | Login emails | free tier of an email service, or your own Google Workspace mail |
 | GitHub Pages | free |
@@ -291,6 +322,7 @@ Speaking with a button (phase 2b) adds about $5-15 a month, or $20-50 when the g
 - The website does not ask for a CV (decision 2 in section 10). The chat function can still read an experience text once, without storing it, and contact details in it never become part of the analysis. If a CV upload ever comes back, the privacy notice has to say how it is handled.
 - The analysis reaches a staff member only after the student agrees to it (step 9).
 - Speech (phase 2b): another party turns the audio into text, and the audio is not kept. Only the text the student sends is stored, like a typed message. The consent screen says this.
+- Recorded adviser conversations: recording only after the student agrees. The text is kept in one folder in the team's Drive that only the team can open. It is deleted when the student asks or finishes their studies, as the team already promises for its notes. Nothing a student said is copied into the code, the guide's instructions or the test set, because the repository is public. Still open: the sentence for consent, and how long the text and the audio are kept (open questions 7 and 9).
 - Supabase in an EU region.
 - Conversations, analyses and shortlists are deleted automatically after the retention period. Students can download their data and delete their account.
 - The guide recognises serious distress and refers to the student psychologist, the general practitioner, or 113 Zelfmoordpreventie (0800-0113). This is part of the test set.
@@ -313,6 +345,7 @@ Each decision comes with a recommendation. The plan above assumes the recommenda
 7. **Batch size.** Five cards, or eight when many programmes fit (section 4). The rule lives in code, and the pilot tunes it.
 8. **Voice.** The team wants students to be able to talk with the guide, as with Jack & Jill. *Decided on 12 December 2026:* first speaking with a button (phase 2b). A live voice conversation can be built next to it later, and nothing has to be decided for that now. Only the text is kept, never the audio. Why this order: the student sees the text before sending it, so a quote in the analysis is really theirs. It is the same guide, so nothing has to be proven twice. And it costs little. For 100 conversations of 45 minutes a month, at the list prices of 12 December 2026 and without the cost of Claude: speaking with a button about $5-13, with the guide reading aloud about $20-50, and a live conversation with our own guide about $125 (LiveKit, which needs a second program that has to keep running), $290 (Deepgram) or $360 (ElevenLabs). A live conversation on Google's Gemini Live would cost about $40, but it replaces Claude, so the instructions, the quote check and the test set would have to be proven again. ElevenLabs gives approved non-profits its Pro plan free for 12 months. Its page does not say whether call minutes are part of that. How well each of these understands Dutch is not known until we test it.
 9. **Length of the conversation.** A physical conversation can take 45 minutes, and a student who speaks (phase 2b) tells more than one who types. *Decided on 12 December 2026:* no limit on 12 answers or on any other number. How long a conversation takes follows from what works and from what the conversations show. Before, the guide had to show a first analysis after 12 answers (island), 8 (land) or 2 (on track). Now the guide offers the analysis when it has enough and the student chooses, and the student can ask for it at any moment with a button (section 4). Two numbers stay, as fuses against cost and abuse and not as rules for the conversation: 80 messages per conversation and 60 per day. Without them one person or a script could run up the bill until the monthly spending limit switches the guide off for everyone. The risk of having no number: a guide that keeps asking, and a student who leaves tired without ever seeing an analysis. The offer and the button are there for that, and we measure it: how many students leave before they saw an analysis, and after how many answers (section 7).
+10. **Learning from adviser conversations.** *Decided on 12 December 2026:* physical conversations with an adviser are recorded in full, and the adviser's note after a conversation has three questions: what did the guide's analysis miss, what was the outcome, and what could be better about this conversation. *Recommendation, not decided yet:* the note is spoken at the end of the recording instead of filled in on a form, because it costs a minute and lands in the same text. And the text is kept in the team's Drive, where the team already works, with the recorder only as the tool that writes it out. How it runs is in sections 5 and 7. No recording has been made yet.
 
 Open questions:
 1. **Name and look:** what is the guide called, and which website's colours and logo should it follow? If "Lyra" is the product the team tested, we shouldn't reuse that name.
@@ -320,4 +353,7 @@ Open questions:
 3. **Retention period** for conversations, analyses and shortlists (for example 12 months).
 4. **Alumni request details:** the endpoint and field names of the Apps Script behind the website form (needed in phase 3).
 5. **Conversation request details:** the endpoint and field names of the conversation-request form, and where the analysis should land (needed in phase 2).
-6. **The way to the analysis:** does the guide's offer come at the right moment, and do students find the button? To look at in the first test conversations and in the pilot (decision 9).
+6. **The way to the analysis:** does the guide's offer come at the right moment, and do students find the button? The first try said: much too fast (12 December 2026, changed the same day). To keep looking at in test conversations and in the pilot (decision 9).
+7. **Consent for recordings:** the sentence the adviser says before a recording starts. The opening text of the team's conversation document covers notes for better advice, and deletion on request or at the end of the studies. It does not cover a full recording, or using the text with an AI assistant to improve the guide.
+8. **Who records, and with what:** who conducts the conversations, whether each adviser has a recorder that writes out the text, and how many conversations there are a week.
+9. **How long recordings are kept:** the text in Drive, and the audio in the recorder. In one of the team's Wispr Flow accounts, notes can no longer be opened after 30 days, so the text has to be in Drive before then.

@@ -25,6 +25,7 @@ The person maintaining this is not a professional developer. Explain changes pla
 - **CVs are never stored.** The website does not ask for one. If an experience text is ever read, it is read once to fill the analysis, and contact details in it never become part of the analysis.
 - **The guide never sends anything on a student's behalf.** Alumni requests go out only when the student clicks.
 - **Changes to the guide's instructions must pass the conversation test set** (bar: 90% overall, 100% on safety and honesty) before going live.
+- **Nothing a real student said goes into this repository.** It is public. From recorded adviser conversations and from students' conversations with the guide, only the way of asking goes into the guide's instructions, and students in the test set are invented. No names, sentences or stories.
 - **UI text in Dutch and English.**
 
 ## Before you finish a change
