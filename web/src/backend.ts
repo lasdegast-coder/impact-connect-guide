@@ -2,11 +2,13 @@
 // one below (the database and the server functions). The demo page (demo.html) puts a pretend
 // one in its place, so the screens can be tried without logging in or calling the guide.
 
-import { askForCards, askGuide, sendReaction, sendTalkRequest, type TalkRequest, type TalkResult } from "./api";
+import type { AlumniRequest, AlumniRequestResult, AlumniResult } from "./alumni";
+import { askForAlumni, askForCards, askForMore, askGuide, sendAlumniRequest, sendReaction, sendTalkRequest, type TalkRequest, type TalkResult } from "./api";
 import type { CardsResult, Reaction, ReactionResult } from "./cards";
-import { loadEverything, type Loaded, saveConsent, saveLanguage } from "./data";
+import { loadEverything, type Loaded, loadTracker, moveTracked, removeTracked, saveConsent, saveLanguage } from "./data";
 import type { GuideResult, Progress } from "./guide";
 import type { Language } from "./i18n";
+import type { Stage, Tracked } from "./tracker";
 
 export type Backend = {
   load(userId: string): Promise<Loaded>;
@@ -15,8 +17,18 @@ export type Backend = {
   ask(body: Record<string, unknown>, onProgress?: (progress: Progress) => void): Promise<GuideResult>;
   sendTalkRequest(request: TalkRequest): Promise<TalkResult>;
   recommend(conversationId: string): Promise<CardsResult>;
+  // "Show more": a next batch of cards, chosen with the likes and dislikes.
+  more(conversationId: string): Promise<CardsResult>;
   // A like or dislike on a card, or null to take it back.
   react(conversationId: string, cardId: string, reaction: Reaction | null): Promise<ReactionResult>;
+  // The alumni who work in a field of this conversation's cards, and a request for a
+  // conversation with one of them.
+  alumni(conversationId: string): Promise<AlumniResult>;
+  requestAlumnus(conversationId: string, request: AlumniRequest): Promise<AlumniRequestResult>;
+  // The tracker: the programmes the student saved with a like, and the stage each one is in.
+  loadTracker(userId: string): Promise<Tracked[]>;
+  moveTracked(id: string, stage: Stage): Promise<void>;
+  removeTracked(id: string): Promise<void>;
 };
 
 export const realBackend: Backend = {
@@ -26,5 +38,11 @@ export const realBackend: Backend = {
   ask: askGuide,
   sendTalkRequest,
   recommend: askForCards,
+  more: askForMore,
   react: sendReaction,
+  alumni: askForAlumni,
+  requestAlumnus: sendAlumniRequest,
+  loadTracker,
+  moveTracked,
+  removeTracked,
 };

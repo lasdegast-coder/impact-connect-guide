@@ -125,13 +125,36 @@ function programmeForModel(programme: Programme) {
   };
 }
 
+// A programme the student saw before, as Claude gets it: what kind of thing it was, and nothing
+// it could be named by. No id, no name and no description, so a why-line can't point at it.
+function seenForModel(programme: Programme) {
+  return {
+    type: programme.type,
+    field: programme.main_field,
+    other_fields: programme.other_fields,
+    topics: programme.topics,
+    ways_of_contributing: programme.ways_of_contributing,
+    skills: programme.skills,
+    hours: programme.hours_per_week ?? "not given",
+    costs: programme.costs,
+    place: programme.location,
+  };
+}
+
+// `liked` and `disliked` are the programmes of earlier batches the student answered. They are
+// never among the candidates: the handler takes out everything that was shown before.
 export async function chooseCards(
   callModel: CallModel,
-  input: { analysis: Analysis; candidates: Programme[]; size: number; language: Language },
+  input: { analysis: Analysis; candidates: Programme[]; size: number; language: Language; liked?: Programme[]; disliked?: Programme[] },
 ): Promise<ModelAnswer> {
+  const liked = input.liked ?? [];
+  const disliked = input.disliked ?? [];
   const text = [
     `Choose ${input.size} ${input.size === 1 ? "programme" : "programmes"}. Write the why-lines in ${languageName(input.language)}.`,
     `<analysis>\n${JSON.stringify(analysisForModel(input.analysis), null, 1)}\n</analysis>`,
+    ...(liked.length + disliked.length > 0
+      ? [`<seen_before>\n${JSON.stringify({ liked: liked.map(seenForModel), disliked: disliked.map(seenForModel) })}\n</seen_before>`]
+      : []),
     `<programmes>\n${input.candidates.map((programme) => JSON.stringify(programmeForModel(programme))).join("\n")}\n</programmes>`,
   ].join("\n\n");
   return read(

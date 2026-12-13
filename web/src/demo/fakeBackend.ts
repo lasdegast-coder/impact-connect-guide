@@ -10,10 +10,12 @@
 //   "limit"   the daily limit is reached
 //   "offline" the connection drops halfway
 
+import { type Alumnus, programmeFields, withRequest } from "../alumni";
 import type { Backend } from "../backend";
-import { type Batch, type CardProgramme, type CardsResult, withReaction } from "../cards";
+import { allCards, type Batch, type Card, type CardProgramme, type CardsResult, withReaction } from "../cards";
 import type { Analysis, ChatMessage, Conversation, GuideResult, Point, Progress, Route, Student } from "../guide";
 import type { Language } from "../i18n";
+import { moveTo, readTracked, takeOff, type Tracked } from "../tracker";
 
 const pause = (milliseconds: number) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 const now = () => new Date().toISOString();
@@ -45,8 +47,9 @@ const SCRIPT: Record<Language, { welcome: string; second: string; offer: string;
   },
 };
 
-// Five pretend programmes for the cards. They are made up: none of them is in the programmes
-// database. `why` holds one reason per language for the first two points of the analysis.
+// Ten pretend programmes for the cards: five for the first cards and five for "show more". They
+// are made up: none of them is in the programmes database. `why` holds one reason per language
+// for the first two points of the analysis.
 const PRETEND_PROGRAMMES: { programme: CardProgramme; why: Record<Language, string[]> }[] = [
   {
     programme: {
@@ -115,6 +118,102 @@ const PRETEND_PROGRAMMES: { programme: CardProgramme; why: Record<Language, stri
       en: ["Here you work together with others and see the result straight away.", "Two hours a week fits well within the time you named."],
     },
   },
+  {
+    programme: {
+      id: "DEMO-06", name: "Voedselbos in de wijk", type: "Volunteering", host: "Voorbeeld Buurtcollectief",
+      one_liner: "Om de week op zaterdag werk je met buurtbewoners in een jong voedselbos: planten, snoeien en oogsten.",
+      description: null, url: "https://example.org", main_field: "Food & Agriculture", location: "Utrecht",
+      location_details: "Aan de rand van de stad", hours_per_week: "4", duration: null, costs: "Free",
+      costs_details: null, languages: ["Dutch"], deadline_status: "Rolling", next_deadline: null,
+    },
+    why: {
+      nl: ["Je bent hier buiten en met anderen aan het werk. Dat past bij het moment dat je beschreef.", "Vier uur om de week blijft binnen de tijd die je noemde."],
+      en: ["Here you work outside and with others. That fits the moment you described.", "Four hours every other week stays within the time you named."],
+    },
+  },
+  {
+    programme: {
+      id: "DEMO-07", name: "Cursus circulair ontwerpen", type: "Course / training", host: "Voorbeeld Academie",
+      one_liner: "In zes weken leer je hoe je een product zo ontwerpt dat het gerepareerd en hergebruikt kan worden.",
+      description: null, url: "https://example.org", main_field: "Circular Economy & Materials", location: "Online",
+      location_details: null, hours_per_week: "3", duration: "6 weken", costs: "Costs money", costs_details: "€ 45",
+      languages: ["English"], deadline_status: "Open", next_deadline: "2027-01-15",
+    },
+    why: {
+      nl: ["Je maakt hier zelf iets, en dat sluit aan bij wat je vertelde."],
+      en: ["You make something yourself here, and that connects to what you told."],
+    },
+  },
+  {
+    programme: {
+      id: "DEMO-08", name: "Studentenadviesbureau Groen", type: "Student consultancy", host: "Voorbeeld Studentenstichting",
+      one_liner: null,
+      description:
+        "Met een team van vier studenten werk je een semester lang aan een vraag van een klein bedrijf dat duurzamer wil werken. Je doet onderzoek, praat met de mensen in het bedrijf en levert aan het eind een advies op dat ze echt kunnen uitvoeren. Een oud-student begeleidt je team.",
+      url: "https://example.org", main_field: "Sustainable Business & Finance", location: "Utrecht", location_details: null,
+      hours_per_week: "6-8", duration: "1 semester", costs: "Free", costs_details: null,
+      languages: ["Dutch", "English"], deadline_status: "Open", next_deadline: "2027-02-12",
+    },
+    why: {
+      nl: ["Je werkt in een klein team aan een echte vraag. Dat past bij wat je vertelde.", "Zes tot acht uur per week is wat je zei dat je hebt."],
+      en: ["You work in a small team on a real question. That fits what you told.", "Six to eight hours a week is what you said you have."],
+    },
+  },
+  {
+    programme: {
+      id: "DEMO-09", name: "Fellowship jonge klimaatmakers", type: "Fellowship / programme", host: "Voorbeeld Fonds",
+      one_liner: "Vijf maanden lang werk je aan een eigen klimaatproject, met trainingen en een mentor uit de praktijk.",
+      description: null, url: "https://example.org", main_field: "Climate & Energy", location: "Netherlands and online",
+      location_details: "Trainingsdagen in Utrecht en Zwolle", hours_per_week: "4-6", duration: "5 maanden", costs: "Free",
+      costs_details: null, languages: ["Dutch", "English"], deadline_status: "Not announced", next_deadline: null,
+    },
+    why: {
+      nl: ["Je bouwt hier aan iets van jezelf, met mensen om je heen die meedenken."],
+      en: ["Here you build something of your own, with people around you who think along."],
+    },
+  },
+  {
+    programme: {
+      id: "DEMO-10", name: "Eetclub zonder afval", type: "Network / community", host: null,
+      one_liner: "Elke maand kook je met andere studenten van eten dat over is, en praat je over wat er beter kan.",
+      description: null, url: null, main_field: "Food & Agriculture", location: "Utrecht", location_details: "Wisselende keukens in de stad",
+      hours_per_week: "2", duration: null, costs: "Free", costs_details: null,
+      languages: ["Dutch", "English"], deadline_status: "Rolling", next_deadline: null,
+    },
+    why: {
+      nl: ["Je doet hier iets samen met anderen. Dat kwam terug in wat je vertelde.", "Een avond per maand past ruim binnen de tijd die je noemde."],
+      en: ["You do something together with others here. That came back in what you told.", "One evening a month fits well within the time you named."],
+    },
+  },
+];
+
+// Pretend alumni for the demo page. They are invented: none of them is a real person, and the
+// LinkedIn links lead nowhere.
+const pretendAlumnus = (number: number, name: string, work: string, study: string, interests: string, fields: string[]): Alumnus => ({
+  id: `demo-alumnus-${number}`,
+  name,
+  current_occupation: work,
+  previous_occupation: number % 2 ? "Trainee bij een voorbeeldgemeente" : null,
+  bachelor: "BSc Global Sustainability Science",
+  master: study,
+  interests,
+  linkedin_url: "https://www.linkedin.com/in/voorbeeld",
+  fields,
+  requested: null,
+});
+
+const PRETEND_ALUMNI: Alumnus[] = [
+  pretendAlumnus(1, "Noor Voorbeeld", "Ecoloog bij een voorbeeldbureau", "MSc Sustainable Development", "Biodiversity, nature restoration", ["Nature & Biodiversity"]),
+  pretendAlumnus(2, "Daan Proef", "Adviseur energietransitie bij een voorbeeldgemeente", "MSc Energy Science", "Energy transition, grid congestion, policy", ["Climate & Energy", "Policy & Governance"]),
+  pretendAlumnus(3, "Iris Test", "Projectleider circulair bouwen", "MSc Innovation Sciences", "Circular economy, LCA, urban planning", ["Circular Economy & Materials", "Cities & Built Environment"]),
+  pretendAlumnus(4, "Sam Verzonnen", "Onderzoeker waterbeheer", "MSc Water Science and Management", "Water management, climate adaptation", ["Water & Oceans", "Climate & Energy"]),
+  pretendAlumnus(5, "Lotte Bedacht", "Beleidsmedewerker voedsel bij een voorbeeldprovincie", "MSc Sustainable Development", "Agriculture, sustainable food environments", ["Food & Agriculture"]),
+  pretendAlumnus(6, "Milan Nep", "Consultant duurzame financiering", "MSc Sustainable Business and Innovation", "Sustainable finance, ESG", ["Sustainable Business & Finance"]),
+  pretendAlumnus(7, "Yara Fictief", "Programmamaker klimaat bij een voorbeeldstichting", "MSc Sustainable Development", "Climate change, climate communication", ["Climate & Energy", "Education, Activism & Engagement"]),
+  pretendAlumnus(8, "Jesse Voorbeeld", "Analist energiemarkten", "MSc Energy Science", "Energy markets, renewables", ["Climate & Energy"]),
+  pretendAlumnus(9, "Fenna Proef", "Adviseur klimaatadaptatie", "MSc Water Science and Management", "Klimaatadaptatie, energietransitie", ["Climate & Energy"]),
+  pretendAlumnus(10, "Ruben Test", "Ontwikkelaar windparken", "MSc Energy Science", "Offshore wind, energy systems", ["Climate & Energy"]),
+  pretendAlumnus(11, "Sara Verzonnen", "Beleidsadviseur warmtetransitie", "MSc Sustainable Development", "Energy transition, public sector", ["Climate & Energy", "Policy & Governance"]),
 ];
 
 export function fakeBackend(): Backend {
@@ -123,6 +222,9 @@ export function fakeBackend(): Backend {
   let messages: ChatMessage[] = [];
   let analysis: Analysis | null = null;
   let batch: Batch | null = null;
+  // The pretend tracker. It starts empty, like a real student's, and follows the likes.
+  let tracked: Tracked[] = [];
+  let alumni = PRETEND_ALUMNI;
   let count = 0;
   const id = (kind: string) => `demo-${kind}-${++count}`;
   const lines = () => SCRIPT[conversation?.language ?? "nl"];
@@ -288,17 +390,58 @@ export function fakeBackend(): Backend {
       return { ok: true, delivered: false }; // like the test version: saved, not sent
     },
     recommend,
+    more,
     // A like or dislike is kept in memory, so the cards come back with the answers on them.
+    // Like the real database, a like puts the programme on the tracker, and taking the like back
+    // takes it off while it is still in "saved".
     react: async (_conversationId, cardId, reaction) => {
       await pause(150);
-      if (!batch || !batch.cards.some((card) => card.id === cardId)) return { ok: false, code: "not_found" };
+      const card = batch ? allCards(batch).find((one) => one.id === cardId) : undefined;
+      if (!batch || !card) return { ok: false, code: "not_found" };
       batch = withReaction(batch, cardId, reaction);
+      const rowId = `demo-tracked-${card.programme.id}`;
+      if (reaction === "like" && !tracked.some((item) => item.id === rowId)) {
+        const item = readTracked({ id: rowId, stage: "saved", programme: card.programme }, now().slice(0, 10));
+        if (item) tracked = [...tracked, item];
+      } else if (reaction !== "like" && card.reaction === "like") {
+        tracked = tracked.filter((item) => item.id !== rowId || item.stage !== "saved");
+      }
       return { ok: true };
+    },
+    // The pretend alumni of the fields on the cards. A request is "saved, not sent", like on
+    // the test version: nothing goes anywhere from the demo page.
+    alumni: async () => {
+      await pause(300);
+      const shown = new Set((batch ? allCards(batch) : []).flatMap((card) => programmeFields(card.programme)));
+      return {
+        ok: true,
+        alumni: alumni
+          .map((alumnus) => ({ ...alumnus, fields: alumnus.fields.filter((field) => shown.has(field)) }))
+          .filter((alumnus) => alumnus.fields.length > 0),
+      };
+    },
+    requestAlumnus: async (_conversationId, request) => {
+      await pause(600);
+      if (!alumni.some((alumnus) => alumnus.id === request.alumnusId)) return { ok: false, code: "alumnus_not_found" };
+      alumni = withRequest(alumni, request.alumnusId, "not_sent");
+      return { ok: true, delivered: false };
+    },
+    loadTracker: async () => {
+      await pause(200);
+      return tracked.map((item) => ({ ...item }));
+    },
+    moveTracked: async (rowId, stage) => {
+      tracked = moveTo(tracked, rowId, stage);
+    },
+    removeTracked: async (rowId) => {
+      tracked = takeOff(tracked, rowId);
     },
   };
 
   // Pretend cards. Like the real ones they rest on the analysis: every reason points at a point,
-  // and shows the words the visitor typed. The numbers are made up.
+  // and shows the words the visitor typed. The numbers are made up, and the pretend database is
+  // small on purpose: after "show more" once, everything that fits has been shown, so the honest
+  // "that was all of them" can be seen here too.
   async function recommend(): Promise<CardsResult> {
     if (!conversation || !analysis || analysis.points.length === 0) return { ok: false, code: "not_presented" };
     if (analysis.confirmed_at === null) return { ok: false, code: "not_confirmed" };
@@ -306,13 +449,33 @@ export function fakeBackend(): Backend {
     // About as long as the real search, which took 25 to 35 seconds on the test project on
     // 12 December 2026. So the waiting screen with the bridge can be judged here.
     await pause(31_000);
-    const practical = analysis.practical_constraints;
+    batch = nextBatch(1, []);
+    return { ok: true, batch };
+  }
+
+  // Pretend "show more". Like the real one it wants a like or a dislike on every card first,
+  // never shows a programme twice, and says so when nothing is left.
+  async function more(): Promise<CardsResult> {
+    if (!batch) return recommend();
+    const shown = allCards(batch);
+    if (shown.some((card) => card.reaction === null)) return { ok: false, code: "not_answered" };
+    if (shown.length >= PRETEND_PROGRAMMES.length) return { ok: false, code: "nothing_left" };
+    await pause(31_000);
+    batch = nextBatch(batch.batch_number + 1, shown);
+    return { ok: true, batch };
+  }
+
+  // The next five pretend programmes, after the ones in `earlier`.
+  function nextBatch(number: number, earlier: Card[]): Batch {
+    const practical = analysis?.practical_constraints ?? {};
     const filtered = Object.keys(practical).length > 0;
-    const points = analysis.points;
-    const language = conversation.language;
-    batch = {
+    const points = analysis?.points ?? [];
+    const language = conversation?.language ?? "nl";
+    const candidates = PRETEND_PROGRAMMES.length;
+    const chosen = PRETEND_PROGRAMMES.slice(earlier.length, earlier.length + 5);
+    return {
       id: id("batch"),
-      batch_number: 1,
+      batch_number: number,
       created_at: now(),
       filters: {
         languages: practical.languages ?? [],
@@ -320,19 +483,22 @@ export function fakeBackend(): Backend {
         hours_per_week: practical.hours_per_week ?? null,
         paid_only: practical.paid === "paid_only",
         exclusions: [],
-        removed: { language: 0, location: filtered ? 22 : 0, hours: filtered ? 5 : 0, paid: 0, avoid: 0 },
+        removed: { language: 0, location: filtered ? 3 : 0, hours: filtered ? 1 : 0, paid: 0, avoid: 0 },
+        ...(earlier.length > 0 ? { seen: earlier.length } : {}),
       },
-      total: 154,
-      candidates: filtered ? 127 : 154,
-      cards: PRETEND_PROGRAMMES.map(({ programme, why }, index) => ({
+      total: candidates + (filtered ? 4 : 0),
+      candidates,
+      cards: chosen.map(({ programme, why }, index) => ({
         id: id("card"),
         position: index + 1,
         reaction: null,
         closed: programme.deadline_status === "Closed",
         programme,
-        why: why[language].slice(0, points.length).map((text, number) => ({ text, point_id: points[number].id, quote: points[number].quote })),
+        why: why[language].slice(0, points.length).map((text, at) => ({ text, point_id: points[at].id, quote: points[at].quote })),
       })),
+      earlier,
+      left: candidates - earlier.length - chosen.length,
+      analysis_changed: false,
     };
-    return { ok: true, batch };
   }
 }

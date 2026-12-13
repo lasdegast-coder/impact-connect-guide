@@ -11,7 +11,9 @@ export type Exclusion = { kind: "type" | "field" | "way" | "costs"; value: strin
 export const FILTER_NAMES = ["language", "location", "hours", "paid", "avoid"] as const;
 export type FilterName = (typeof FILTER_NAMES)[number];
 
-// The hard filters that were used. `removed` says how many programmes each one took out.
+// The hard filters that were used. `removed` says how many programmes each one took out. `seen`
+// is only there from the second batch on: how many of the programmes that passed the filters
+// the student had already been shown.
 export type BatchFilters = {
   languages: string[];
   locations: string[];
@@ -19,6 +21,7 @@ export type BatchFilters = {
   paid_only: boolean;
   exclusions: Exclusion[];
   removed: Record<FilterName, number>;
+  seen?: number;
 };
 
 // Everything on a card about the programme comes from the programmes database.
@@ -31,6 +34,7 @@ export type CardProgramme = {
   description: string | null;
   url: string | null;
   main_field: string;
+  other_fields?: string[]; // at most two more fields. Missing from an older recommend function.
   location: string;
   location_details: string | null;
   hours_per_week: string | null;
@@ -57,6 +61,8 @@ export type Card = {
   why: WhyLine[];
 };
 
+// The newest batch of cards of a conversation. After "show more" the cards of the batches
+// before it come along in `earlier`, so the shortlist stays whole.
 export type Batch = {
   id: string;
   batch_number: number;
@@ -65,6 +71,11 @@ export type Batch = {
   total: number; // programmes in the database
   candidates: number; // programmes that passed the hard filters
   cards: Card[];
+  earlier: Card[]; // the cards of earlier batches
+  left: number; // programmes that passed the filters and were not shown yet
+  // True when the student confirmed another version of the analysis since these cards were
+  // chosen. `left` was counted with the old one then.
+  analysis_changed: boolean;
 };
 
 export type CardsResult = { ok: true; batch: Batch } | { ok: false; code: string };
@@ -73,7 +84,17 @@ export type CardsResult = { ok: true; batch: Batch } | { ok: false; code: string
 export function readCardsAnswer(body: unknown): CardsResult {
   const answer = (body ?? {}) as { ok?: unknown; code?: unknown; batch?: Partial<Batch> | null };
   if (answer.ok === true && answer.batch && Array.isArray(answer.batch.cards) && typeof answer.batch.filters === "object") {
-    return { ok: true, batch: answer.batch as Batch };
+    const batch = answer.batch as Batch;
+    // A recommend function from before "show more" gives one batch and nothing about the rest.
+    return {
+      ok: true,
+      batch: {
+        ...batch,
+        earlier: Array.isArray(batch.earlier) ? batch.earlier : [],
+        left: typeof batch.left === "number" ? batch.left : Math.max(0, batch.candidates - batch.cards.length),
+        analysis_changed: batch.analysis_changed === true,
+      },
+    };
   }
   return { ok: false, code: typeof answer.code === "string" ? answer.code : "failed" };
 }
@@ -87,9 +108,31 @@ export function readReactionAnswer(body: unknown): ReactionResult {
   return { ok: false, code: typeof answer.code === "string" ? answer.code : "failed" };
 }
 
-// The same batch with the answer on one card changed. Null takes the answer back.
+// The same batch with the answer on one card changed. Null takes the answer back. The card can
+// be one of an earlier batch: on the shortlist every choice can be undone.
 export function withReaction(batch: Batch, cardId: string, reaction: Reaction | null): Batch {
-  return { ...batch, cards: batch.cards.map((card) => (card.id === cardId ? { ...card, reaction } : card)) };
+  const change = (cards: Card[]) => cards.map((card) => (card.id === cardId ? { ...card, reaction } : card));
+  return { ...batch, cards: change(batch.cards), earlier: change(batch.earlier) };
+}
+
+// Every card the student was shown in this conversation, in the order they were shown. This is
+// what the shortlist is made of.
+export function allCards(batch: Batch): Card[] {
+  return [...batch.earlier, ...batch.cards];
+}
+
+// What the shortlist can offer under the last card:
+// - "answer_first": a card has no like or dislike yet. The next batch is chosen with those.
+// - "again": the student changed and confirmed the analysis since. A new search is worth it,
+//   whatever the count of what is left says.
+// - "more": there are programmes that fit and were not shown yet.
+// - "none": everything that fits was shown. That is said honestly.
+export type MoreOffer = "answer_first" | "again" | "more" | "none";
+
+export function moreOffer(batch: Batch): MoreOffer {
+  if (allCards(batch).some((card) => card.reaction === null)) return "answer_first";
+  if (batch.analysis_changed) return "again";
+  return batch.left > 0 ? "more" : "none";
 }
 
 // The card to show after the one at `from`: the next card without an answer, looking onwards
@@ -211,6 +254,8 @@ const ERROR_TEXTS: Record<string, TextKey> = {
   not_confirmed: "cardsErrorNotConfirmed",
   not_presented: "cardsErrorNotConfirmed",
   ended: "errorEnded",
+  not_answered: "cardsErrorNotAnswered",
+  nothing_left: "moreNoneText",
 };
 
 export function cardsErrorKey(code: string): TextKey {

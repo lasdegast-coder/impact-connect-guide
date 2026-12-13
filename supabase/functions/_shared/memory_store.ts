@@ -7,6 +7,8 @@ import type { Analysis } from "./analysis.ts";
 import { hasContactDetails } from "./contact_details.ts";
 import type { Programme } from "./recommendations.ts";
 import {
+  type AlumniRequest,
+  type Alumnus,
   analysisColumns,
   type Conversation,
   type Message,
@@ -22,6 +24,8 @@ export type MemoryStore = Store & {
   messages: Message[];
   analyses: Analysis[];
   talkRequests: TalkRequest[];
+  alumni: Alumnus[];
+  alumniRequests: AlumniRequest[];
   programmes: Programme[];
   batches: SavedBatch[];
 };
@@ -32,6 +36,8 @@ export function memoryStore(now: () => Date = () => new Date()): MemoryStore {
   const messages: Message[] = [];
   const analyses: Analysis[] = [];
   const talkRequests: TalkRequest[] = [];
+  const alumni: Alumnus[] = [];
+  const alumniRequests: AlumniRequest[] = [];
   const programmes: Programme[] = [];
   const batches: SavedBatch[] = [];
   let nextId = 1;
@@ -75,6 +81,8 @@ export function memoryStore(now: () => Date = () => new Date()): MemoryStore {
     messages,
     analyses,
     talkRequests,
+    alumni,
+    alumniRequests,
     programmes,
     batches,
 
@@ -170,6 +178,34 @@ export function memoryStore(now: () => Date = () => new Date()): MemoryStore {
     countTalkRequestsSince(studentId, since) {
       return Promise.resolve(
         talkRequests.filter((row) => row.student_id === studentId && row.created_at > since).length,
+      );
+    },
+
+    listAlumni: () => Promise.resolve(copy(alumni)),
+    listAlumniRequests: (studentId) => Promise.resolve(copy(alumniRequests.filter((row) => row.student_id === studentId))),
+    // The same rules as the alumni_requests table: an alumnus who is in the guide, a question,
+    // and one request per student and alumnus.
+    addAlumniRequest(row) {
+      if (!alumni.some((alumnus) => alumnus.id === row.alumnus_id)) {
+        return Promise.reject(new Error("Refused: the alumnus does not exist."));
+      }
+      if (row.question.trim() === "" || row.question.length > 1000) {
+        return Promise.reject(new Error("Refused: a request needs a question of at most 1000 characters."));
+      }
+      if (alumniRequests.some((other) => other.student_id === row.student_id && other.alumnus_id === row.alumnus_id)) {
+        return Promise.reject(new Error("Refused: this student already asked this alumnus."));
+      }
+      const request: AlumniRequest = { id: newId(), ...row, created_at: stamp(), delivered_at: null, error: null };
+      alumniRequests.push(request);
+      return Promise.resolve(copy(request));
+    },
+    updateAlumniRequest(id, changes) {
+      Object.assign(find(alumniRequests, id, "alumni request"), changes);
+      return Promise.resolve();
+    },
+    countAlumniRequestsSince(studentId, since) {
+      return Promise.resolve(
+        alumniRequests.filter((row) => row.student_id === studentId && row.created_at > since).length,
       );
     },
 

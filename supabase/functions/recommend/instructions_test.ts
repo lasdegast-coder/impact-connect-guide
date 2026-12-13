@@ -23,3 +23,9 @@ Deno.test("the rules that keep the why-lines honest are in the instructions", ()
   assertStringIncludes(CHOOSE_RULES, "Never choose a programme that goes against something the student doesn't want.");
   assertStringIncludes(EXCLUSION_RULES, "When in doubt, give nothing.");
 });
+
+Deno.test("likes and dislikes steer the choice, and never show up in a why-line", () => {
+  assertStringIncludes(CHOOSE_RULES, "They are not on the list, and you never choose them again.");
+  assertStringIncludes(CHOOSE_RULES, "One dislike doesn't rule out a whole type or field. The analysis still weighs most.");
+  assertStringIncludes(CHOOSE_RULES, "Never mention the earlier programmes, the likes or the dislikes in a why-line.");
+});

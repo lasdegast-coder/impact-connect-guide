@@ -50,6 +50,11 @@ What fits:
 - Prefer some variety in type, unless the student asked for one type.
 - When little fits well, still choose the best ones. Don't stretch the truth in the why-lines to make them look better.
 
+Sometimes the student has seen programmes before and gave them a like or a dislike. Then you also get what those programmes were like: their type, field, topics and ways of contributing, without their names. They are not on the list, and you never choose them again.
+- Use them as a signal. Lean towards what the liked ones have in common and away from what the disliked ones share, as long as it fits the analysis.
+- One dislike doesn't rule out a whole type or field. The analysis still weighs most.
+- Never mention the earlier programmes, the likes or the dislikes in a why-line. A why-line rests on a point of the analysis, as always.
+
 For each programme write one to three why-lines. A why-line is one sentence to the student that connects one point of the analysis to this programme. Give the id of that point.
 - About the student, say only what the point says. Don't add traits, wishes or experience that are not in the analysis. Don't turn a doubt into a certainty.
 - About the programme, say only what its row says. No promises that they will get in or will like it, and no deadlines or prices: the card shows those.

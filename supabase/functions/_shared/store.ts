@@ -98,8 +98,42 @@ export type NewTalkRequest = Pick<
   "student_id" | "conversation_id" | "analysis_id" | "analysis_shared" | "message"
 >;
 
+// An alumnus who gave permission to be in the guide. The app holds no phone number or email
+// address of them: those never leave the team's own sheet.
+export type Alumnus = {
+  id: string;
+  full_name: string;
+  bachelor: string | null;
+  master: string | null;
+  current_occupation: string | null;
+  previous_occupation: string | null;
+  fields_of_interest: string | null; // free text, as the alumnus wrote it
+  linkedin_url: string | null;
+};
+
+// A student's request for a conversation with an alumnus (step 8).
+export type AlumniRequest = {
+  id: string;
+  student_id: string;
+  alumnus_id: string;
+  conversation_id: string | null;
+  programme_id: string | null; // the card it came from
+  field: string; // the field the student found the alumnus under
+  question: string;
+  created_at: string;
+  delivered_at: string | null;
+  error: string | null;
+};
+
+export type NewAlumniRequest = Pick<
+  AlumniRequest,
+  "student_id" | "alumnus_id" | "conversation_id" | "programme_id" | "field" | "question"
+>;
+
 // The hard filters of one batch, with how many programmes each filter took out.
-export type BatchFilters = Filters & { removed: Record<FilterName, number> };
+// `seen` is only there from the second batch of cards on: how many of the programmes that passed
+// the filters the student had already been shown.
+export type BatchFilters = Filters & { removed: Record<FilterName, number>; seen?: number };
 
 // What a student can say about a card.
 export type Reaction = "like" | "dislike";
@@ -157,6 +191,16 @@ export interface Store {
   updateTalkRequest(id: string, changes: Partial<Pick<TalkRequest, "delivered_at" | "error">>): Promise<void>;
   countTalkRequestsSince(studentId: string, since: string): Promise<number>;
 
+  listAlumni(): Promise<Alumnus[]>; // everyone who gave permission
+  listAlumniRequests(studentId: string): Promise<AlumniRequest[]>;
+  // One request per student and alumnus: the database refuses a second one.
+  addAlumniRequest(row: NewAlumniRequest): Promise<AlumniRequest>;
+  updateAlumniRequest(
+    id: string,
+    changes: Partial<Pick<AlumniRequest, "conversation_id" | "programme_id" | "field" | "question" | "delivered_at" | "error">>,
+  ): Promise<void>;
+  countAlumniRequestsSince(studentId: string, since: string): Promise<number>;
+
   listProgrammes(ids?: string[]): Promise<Programme[]>; // all of them, or only the ones with these ids
   listBatches(conversationId: string): Promise<SavedBatch[]>; // with their cards, in order
   // Saves a batch and its cards together or not at all. The database checks the why-lines again.
@@ -173,6 +217,9 @@ const ANALYSIS_COLUMNS =
   "id,conversation_id,version,route,points,practical_constraints,avoid,open_questions,written_by,confirmed_at,created_at";
 const TALK_REQUEST_COLUMNS =
   "id,student_id,conversation_id,analysis_id,analysis_shared,message,created_at,delivered_at,error";
+const ALUMNUS_COLUMNS = "id,full_name,bachelor,master,current_occupation,previous_occupation,fields_of_interest,linkedin_url";
+const ALUMNI_REQUEST_COLUMNS =
+  "id,student_id,alumnus_id,conversation_id,programme_id,field,question,created_at,delivered_at,error";
 const BATCH_COLUMNS = "id,conversation_id,analysis_id,batch_number,filters,total,candidates,created_at";
 const CARD_COLUMNS = "id,batch_id,programme_id,position,why,reaction";
 
@@ -312,6 +359,31 @@ export function databaseStore(
     },
     countTalkRequestsSince(studentId, since) {
       return count("talk_requests", { student_id: `eq.${studentId}`, created_at: `gt.${since}` });
+    },
+
+    async listAlumni() {
+      const { rows } = await call<Alumnus>("GET", "alumni", { select: ALUMNUS_COLUMNS, order: "id.asc" });
+      return rows;
+    },
+    async listAlumniRequests(studentId) {
+      const { rows } = await call<AlumniRequest>("GET", "alumni_requests", {
+        select: ALUMNI_REQUEST_COLUMNS,
+        student_id: `eq.${studentId}`,
+        order: "created_at.asc",
+      });
+      return rows;
+    },
+    addAlumniRequest(row) {
+      return one(
+        call<AlumniRequest>("POST", "alumni_requests", { select: ALUMNI_REQUEST_COLUMNS }, row),
+        "alumni request",
+      );
+    },
+    async updateAlumniRequest(id, changes) {
+      await call("PATCH", "alumni_requests", { id: `eq.${id}` }, changes, { "Prefer": "return=minimal" });
+    },
+    countAlumniRequestsSince(studentId, since) {
+      return count("alumni_requests", { student_id: `eq.${studentId}`, created_at: `gt.${since}` });
     },
 
     async listProgrammes(ids) {

@@ -4,6 +4,7 @@ import rulesSource from "../../supabase/functions/_shared/recommendations.ts?raw
 import vocabularySource from "../../supabase/functions/sync/vocabulary.ts?raw";
 import {
   aboutText,
+  allCards,
   type Batch,
   type Card,
   cardsErrorKey,
@@ -14,6 +15,7 @@ import {
   hoursText,
   LANGUAGE_TEXTS,
   LONG_TEXT,
+  moreOffer,
   nextOpen,
   PLACE_TEXTS,
   readCardsAnswer,
@@ -61,6 +63,9 @@ describe("the website and the programmes database", () => {
     const codes = [...recommendSource.matchAll(/refuse\([^,]+, "([a-z_]+)"\)/g)].map((match) => match[1]);
     expect(codes).toContain("not_confirmed");
     expect(codes).toContain("daily_limit");
+    // The two ways "show more" can be refused.
+    expect(codes).toContain("not_answered");
+    expect(codes).toContain("nothing_left");
     // These can't be caused by the cards screen itself, so they share the general text.
     const general = ["failed", "invalid_request", "no_consent", "not_found"];
     for (const code of codes) {
@@ -73,12 +78,28 @@ describe("the website and the programmes database", () => {
 
 describe("reading the answer of the recommend function", () => {
   it("accepts a batch and refuses everything else", () => {
-    const batch = { id: "b1", batch_number: 1, created_at: "2026-12-12T12:00:00Z", filters, total: 154, candidates: 0, cards: [] };
+    const batch = {
+      id: "b1", batch_number: 1, created_at: "2026-12-12T12:00:00Z", filters, total: 154, candidates: 0, cards: [],
+      earlier: [], left: 0, analysis_changed: false,
+    };
     expect(readCardsAnswer({ ok: true, batch })).toEqual({ ok: true, batch });
     expect(readCardsAnswer({ ok: false, code: "busy" })).toEqual({ ok: false, code: "busy" });
     expect(readCardsAnswer({ ok: true })).toEqual({ ok: false, code: "failed" });
     expect(readCardsAnswer({ ok: true, batch: { cards: "none" } })).toEqual({ ok: false, code: "failed" });
     expect(readCardsAnswer(null)).toEqual({ ok: false, code: "failed" });
+  });
+
+  it("reads a batch after show more with the earlier cards and what is left", () => {
+    const earlier = batchWith("like", "dislike").cards;
+    const batch = { ...batchWith(null), id: "b2", batch_number: 2, earlier, left: 21, analysis_changed: true };
+    expect(readCardsAnswer({ ok: true, batch })).toEqual({ ok: true, batch });
+  });
+
+  it("fills in what a recommend function from before show more doesn't say", () => {
+    const { earlier: _earlier, left: _left, analysis_changed: _changed, ...old } = batchWith(null, null, null);
+    const result = readCardsAnswer({ ok: true, batch: old });
+    // 28 programmes passed the filters and 3 are on the cards.
+    expect(result).toEqual({ ok: true, batch: { ...old, earlier: [], left: 25, analysis_changed: false } });
   });
 });
 
@@ -144,7 +165,16 @@ describe("what a card shows", () => {
 // A batch of made-up cards with these answers, in order.
 function batchWith(...reactions: Card["reaction"][]): Batch {
   const cards = reactions.map((reaction, index) => ({ id: `card-${index + 1}`, position: index + 1, reaction }) as Card);
-  return { id: "batch-1", batch_number: 1, created_at: "2026-12-12T12:00:00.000Z", filters, total: 154, candidates: 28, cards };
+  return {
+    id: "batch-1", batch_number: 1, created_at: "2026-12-12T12:00:00.000Z", filters, total: 154, candidates: 28, cards,
+    earlier: [], left: 28 - cards.length, analysis_changed: false,
+  };
+}
+
+// The batch after "show more": the cards with `earlier` answers came first, then these.
+function secondBatch(earlier: Card["reaction"][], newest: Card["reaction"][], left = 18): Batch {
+  const cards = newest.map((reaction, index) => ({ id: `new-${index + 1}`, position: index + 1, reaction }) as Card);
+  return { ...batchWith(...earlier), id: "batch-2", batch_number: 2, earlier: batchWith(...earlier).cards, cards, left };
 }
 
 describe("like and dislike", () => {
@@ -156,6 +186,15 @@ describe("like and dislike", () => {
     expect(before.cards[1].reaction).toBeNull();
     expect(withReaction(after, "card-2", null).cards[1].reaction).toBeNull();
     expect(withReaction(after, "card-9", "like")).toEqual(after);
+  });
+
+  it("also changes an answer on a card of an earlier batch", () => {
+    const before = secondBatch(["like", "dislike"], [null, null]);
+    const after = withReaction(before, "card-2", "like");
+    expect(after.earlier.map((card) => card.reaction)).toEqual(["like", "like"]);
+    expect(after.cards).toEqual(before.cards);
+    expect(before.earlier[1].reaction).toBe("dislike");
+    expect(withReaction(after, "new-1", "dislike").cards.map((card) => card.reaction)).toEqual(["dislike", null]);
   });
 
   it("goes to the next card without an answer, and knows when every card has one", () => {
@@ -189,5 +228,38 @@ describe("like and dislike", () => {
     expect(readReactionAnswer({ ok: false, code: "not_found" })).toEqual({ ok: false, code: "not_found" });
     expect(readReactionAnswer(null)).toEqual({ ok: false, code: "failed" });
     expect(readReactionAnswer("<html>")).toEqual({ ok: false, code: "failed" });
+  });
+});
+
+describe("show more", () => {
+  it("makes the shortlist from every card that was shown, the earlier ones first", () => {
+    expect(allCards(batchWith("like", null)).map((card) => card.id)).toEqual(["card-1", "card-2"]);
+    expect(allCards(secondBatch(["like", "dislike"], [null])).map((card) => card.id)).toEqual(["card-1", "card-2", "new-1"]);
+  });
+
+  it("is only offered once every card has a like or a dislike", () => {
+    expect(moreOffer(batchWith("like", null, "dislike"))).toBe("answer_first");
+    expect(moreOffer(batchWith("like", "dislike"))).toBe("more");
+    expect(moreOffer(secondBatch(["like", "dislike"], ["like", null]))).toBe("answer_first");
+    expect(moreOffer(secondBatch(["like", "dislike"], ["dislike", "dislike"]))).toBe("more");
+    // A card of an earlier batch whose answer was taken back counts too.
+    expect(moreOffer(secondBatch(["like", null], ["like"]))).toBe("answer_first");
+  });
+
+  it("says honestly when everything that fits was shown", () => {
+    expect(moreOffer({ ...batchWith("like", "dislike"), left: 0 })).toBe("none");
+    expect(moreOffer(secondBatch(["like"], ["dislike"], 0))).toBe("none");
+  });
+
+  it("offers a new search after the analysis changed, whatever was left before", () => {
+    expect(moreOffer({ ...batchWith("like", "dislike"), left: 0, analysis_changed: true })).toBe("again");
+    expect(moreOffer({ ...batchWith("like", "dislike"), left: 12, analysis_changed: true })).toBe("again");
+    // Not before every card has an answer.
+    expect(moreOffer({ ...batchWith("like", null), analysis_changed: true })).toBe("answer_first");
+  });
+
+  it("has its own text for the two ways show more can be refused", () => {
+    expect(cardsErrorKey("not_answered")).toBe("cardsErrorNotAnswered");
+    expect(cardsErrorKey("nothing_left")).toBe("moreNoneText");
   });
 });

@@ -2,16 +2,27 @@
 //
 // What happens when a student asks for their cards:
 // 1. If this conversation already has cards, those are given back. Claude is not asked again.
-//    One exception: when nothing passed the filters and the student has changed and confirmed
-//    the analysis since, the search runs again.
+//    Two exceptions. When nothing passed the filters and the student has changed and confirmed
+//    the analysis since, the search runs again. And when the student asks for more
+//    ({"action": "more"}), a next batch is made.
 // 2. The hard filters, in code: language, place, hours, paid or unpaid, and what the student
 //    ruled out. Claude only translates the student's "what I don't want" into tags. Which
 //    programmes go out is decided here (_shared/recommendations.ts).
-// 3. Claude chooses among the programmes that are left and writes why each one fits.
-// 4. The choice is checked in code: only programmes that passed the filters, each one once, and
-//    only why-lines that rest on a point of the analysis the student confirmed. What doesn't hold
-//    up is dropped, never filled in.
-// 5. The batch and its cards are saved together. The database checks the why-lines once more.
+// 3. Everything the student was shown before in this conversation goes out too, liked or not.
+//    A programme is shown once.
+// 4. Claude chooses among the programmes that are left and writes why each one fits. From the
+//    second batch on Claude also gets what the liked and disliked programmes were like (their
+//    tags, never their names), as a signal for what to choose now.
+// 5. The choice is checked in code: only programmes that passed the filters and were not shown
+//    before, each one once, and only why-lines that rest on a point of the analysis the student
+//    confirmed. What doesn't hold up is dropped, never filled in.
+// 6. The batch and its cards are saved together. The database checks the why-lines once more,
+//    and refuses a programme that was shown before.
+//
+// Asking for more is refused with "not_answered" while a card has no like or dislike yet: the
+// next batch is chosen with those answers. When everything that fits has been shown it gives
+// "nothing_left". Nothing is made up to fill a batch. A next batch is made from the newest
+// confirmed analysis, so a student who changed a practical point gets programmes that fit it.
 //
 // Everything on a card about the programme comes from the database row, never from Claude.
 //
@@ -56,7 +67,7 @@ export type CardView = {
   closed: boolean; // closed for this year: the website marks it "for next year"
   programme: Pick<
     Programme,
-    | "id" | "name" | "type" | "host" | "one_liner" | "description" | "url" | "main_field" | "location"
+    | "id" | "name" | "type" | "host" | "one_liner" | "description" | "url" | "main_field" | "other_fields" | "location"
     | "location_details" | "hours_per_week" | "duration" | "costs" | "costs_details" | "languages"
     | "deadline_status" | "next_deadline"
   >;
@@ -64,6 +75,7 @@ export type CardView = {
   why: { text: string; point_id: string; quote: string | null }[];
 };
 
+// The newest batch of a conversation, as the website gets it.
 export type BatchView = {
   id: string;
   batch_number: number;
@@ -72,6 +84,11 @@ export type BatchView = {
   total: number;
   candidates: number;
   cards: CardView[];
+  earlier: CardView[]; // the cards of earlier batches, for the shortlist
+  left: number; // programmes that passed the filters and were not shown yet
+  // True when the student confirmed another version of the analysis since these cards were
+  // chosen. `left` was counted with the old one then, so asking for more is worth a try.
+  analysis_changed: boolean;
 };
 
 export async function handleRecommend(request: Request, dependencies: RecommendDependencies): Promise<Response> {
@@ -114,10 +131,12 @@ async function handle(request: Request, dependencies: RecommendDependencies): Pr
   if (!conversation || conversation.student_id !== student.id) return refuse(404, "not_found");
 
   if (body.action === "react") return react(store, conversation.id, body, now().toISOString());
-  // Without an action, or with "cards", the student asks for their cards.
-  if (body.action !== undefined && body.action !== "cards") return refuse(400, "invalid_request");
+  // Without an action, or with "cards", the student asks for their cards. "more" asks for a
+  // next batch.
+  if (body.action !== undefined && body.action !== "cards" && body.action !== "more") return refuse(400, "invalid_request");
 
-  const saved = (await store.listBatches(conversation.id)).at(-1);
+  const batches = await store.listBatches(conversation.id);
+  const saved = batches.at(-1);
   const analysis = await store.latestAnalysis(conversation.id);
   const open = conversation.ended_at === null;
   const presented = conversation.presented_at !== null && analysis !== null && analysis.points.length > 0;
@@ -125,14 +144,21 @@ async function handle(request: Request, dependencies: RecommendDependencies): Pr
   // (other hours, another place) and confirmed it, the search runs again.
   const searchAgain = saved !== undefined && saved.cards.length === 0 && open && presented &&
     analysis.confirmed_at !== null && analysis.id !== saved.analysis_id;
+  // "Show more" only means something once cards were shown. Before that it is the same as
+  // asking for the cards.
+  const more = body.action === "more" && saved !== undefined && saved.cards.length > 0;
   // Cards that were shown before are given back as they were. Claude is not asked again.
-  if (saved && !searchAgain) return answer(await savedBatchView(store, saved));
+  if (saved && !searchAgain && !more) return answer(await conversationView(store, batches, analysis));
 
   if (!open) return refuse(409, "ended");
   if (!presented) return refuse(409, "not_presented");
   // The cards rest on the analysis, so the student has to have said it is right.
   if (analysis.confirmed_at === null) return refuse(409, "not_confirmed");
   const batchNumber = (saved?.batch_number ?? 0) + 1;
+  // Everything the student was shown in this conversation so far.
+  const earlier = batches.flatMap((batch) => batch.cards);
+  // The next batch is chosen with the likes and dislikes, so every card needs one first.
+  if (more && earlier.some((card) => card.reaction === null)) return refuse(409, "not_answered");
 
   const since = new Date(now().getTime() - DAY).toISOString();
   if (await store.countBatchesSince(student.id, since) >= DAILY_BATCH_LIMIT) return refuse(429, "daily_limit");
@@ -144,7 +170,10 @@ async function handle(request: Request, dependencies: RecommendDependencies): Pr
   // What the student ruled out, as tags to leave out. When Claude can't be reached the request
   // fails: a hard filter is never skipped quietly.
   let exclusions: Exclusion[] = [];
-  if (analysis.avoid.length > 0) {
+  if (saved && saved.analysis_id === analysis.id) {
+    // The same confirmed analysis as last time: what was read from it then still holds.
+    exclusions = saved.filters.exclusions ?? [];
+  } else if (analysis.avoid.length > 0) {
     const reply = await readExclusions(callModel, analysis.avoid);
     exclusions = checkExclusions(reply.answer, analysis.avoid);
     usage = addUsage(usage, reply.usage);
@@ -153,12 +182,30 @@ async function handle(request: Request, dependencies: RecommendDependencies): Pr
 
   const filters = filtersFor(analysis.practical_constraints, exclusions);
   const { candidates, removed } = selectCandidates(programmes, filters);
-  const size = batchSize(candidates.length, 1);
+  // A programme is shown once in a conversation, whether the student liked it or not. So what
+  // was shown before never reaches Claude, and can't pass the check on Claude's choice.
+  const shown = new Set(earlier.map((card) => card.programme_id));
+  const fresh = candidates.filter((programme) => !shown.has(programme.id));
+  const seen = candidates.length - fresh.length;
+  // Everything that fits has been shown. That is said honestly: nothing is saved, and Claude
+  // is not asked to pad the list.
+  if (more && fresh.length === 0) return refuse(409, "nothing_left");
+  // The first cards a student sees can be eight. After that it is five at a time.
+  const size = batchSize(fresh.length, earlier.length === 0 ? 1 : 2);
+  const answered = (reaction: Reaction) =>
+    programmes.filter((programme) => earlier.some((card) => card.programme_id === programme.id && card.reaction === reaction));
 
   let cards: ReturnType<typeof checkCards>["cards"] = [];
   if (size > 0) {
-    const reply = await chooseCards(callModel, { analysis, candidates, size, language: conversation.language });
-    const checked = checkCards(reply.answer, candidates, analysis.points, size);
+    const reply = await chooseCards(callModel, {
+      analysis,
+      candidates: fresh,
+      size,
+      language: conversation.language,
+      liked: answered("like"),
+      disliked: answered("dislike"),
+    });
+    const checked = checkCards(reply.answer, fresh, analysis.points, size);
     usage = addUsage(usage, reply.usage);
     model = reply.model;
     cards = checked.cards;
@@ -174,7 +221,7 @@ async function handle(request: Request, dependencies: RecommendDependencies): Pr
       conversation_id: conversation.id,
       analysis_id: analysis.id,
       batch_number: batchNumber,
-      filters: { ...filters, removed },
+      filters: { ...filters, removed, ...(seen > 0 ? { seen } : {}) },
       total: programmes.length,
       candidates: candidates.length,
       model,
@@ -182,15 +229,15 @@ async function handle(request: Request, dependencies: RecommendDependencies): Pr
     }, cards);
   } catch (error) {
     // Asked twice at the same moment: the other request saved its cards first. Those are shown.
-    const other = (await store.listBatches(conversation.id)).at(-1);
-    if (!other) throw error;
-    return answer(batchView(other, programmes, analysis));
+    const others = await store.listBatches(conversation.id);
+    if (others.length <= batches.length) throw error;
+    return answer(await conversationView(store, others, analysis));
   }
   console.log(
     `recommend: batch ${batch.batch_number}, ${candidates.length} of ${programmes.length} programmes passed the ` +
-      `filters, ${batch.cards.length} of ${size} cards`,
+      `filters, ${seen} of them shown before, ${batch.cards.length} of ${size} cards`,
   );
-  return answer(batchView(batch, programmes, analysis));
+  return answer(await conversationView(store, [...batches, batch], analysis));
 }
 
 // A like or dislike on one card, or taking it back (reaction null). It also works after the
@@ -205,13 +252,23 @@ async function react(store: Store, conversationId: string, body: Record<string, 
   return Response.json({ ok: true, card: { id: card.id, reaction: card.reaction } }, { headers: corsHeaders });
 }
 
-// A saved batch with the programme rows and the student's own words looked up again.
-async function savedBatchView(store: Store, batch: SavedBatch): Promise<BatchView> {
-  const [programmes, analysis] = await Promise.all([
-    store.listProgrammes(batch.cards.map((card) => card.programme_id)),
-    batch.analysis_id ? store.getAnalysis(batch.analysis_id) : Promise.resolve(null),
+// What the website gets for a conversation: its newest batch, and with it the cards of the
+// earlier batches. The programme rows and the student's own words are looked up again, for
+// every batch from the analysis it was made from. `latest` is the newest version of the
+// student's analysis.
+async function conversationView(store: Store, batches: SavedBatch[], latest: Analysis | null): Promise<BatchView> {
+  const newest = batches[batches.length - 1];
+  const analysisIds = [...new Set(batches.map((batch) => batch.analysis_id).filter((id): id is string => id !== null))];
+  const [programmes, analyses] = await Promise.all([
+    store.listProgrammes(batches.flatMap((batch) => batch.cards.map((card) => card.programme_id))),
+    Promise.all(analysisIds.map((id) => store.getAnalysis(id))),
   ]);
-  return batchView(batch, programmes, analysis);
+  const analysisOf = (batch: SavedBatch) => analyses.find((analysis) => analysis?.id === batch.analysis_id) ?? null;
+  return {
+    ...batchView(newest, programmes, analysisOf(newest)),
+    earlier: batches.slice(0, -1).flatMap((batch) => batchView(batch, programmes, analysisOf(batch)).cards),
+    analysis_changed: latest !== null && latest.confirmed_at !== null && latest.id !== newest.analysis_id,
+  };
 }
 
 export function batchView(batch: SavedBatch, programmes: Programme[], analysis: Analysis | null): BatchView {
@@ -233,6 +290,7 @@ export function batchView(batch: SavedBatch, programmes: Programme[], analysis: 
         description: programme.description,
         url: programme.url,
         main_field: programme.main_field,
+        other_fields: programme.other_fields,
         location: programme.location,
         location_details: programme.location_details,
         hours_per_week: programme.hours_per_week,
@@ -258,6 +316,9 @@ export function batchView(batch: SavedBatch, programmes: Programme[], analysis: 
     total: batch.total,
     candidates: batch.candidates,
     cards,
+    earlier: [],
+    left: Math.max(0, batch.candidates - (batch.filters.seen ?? 0) - batch.cards.length),
+    analysis_changed: false,
   };
 }
 

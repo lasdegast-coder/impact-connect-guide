@@ -28,7 +28,7 @@ async function setup(options: Options = {}): Promise<Setup> {
     { id: BRAM, email: "bram@example.com", language: "en", consent_given_at: null },
   );
   store.programmes.push(
-    programme({ id: "VOL-01", name: "Bermbeheer met vrijwilligers", hours_per_week: "2-4", host: "Stichting Berm" }),
+    programme({ id: "VOL-01", name: "Bermbeheer met vrijwilligers", hours_per_week: "2-4", host: "Stichting Berm", other_fields: ["Cities & Built Environment"] }),
     programme({ id: "VOL-02", name: "Voedselbos onderhouden", main_field: "Food & Agriculture", deadline_status: "Closed" }),
     programme({ id: "VOL-03", name: "Natuurwerkdag elders", location: "Netherlands" }), // not in Utrecht
     programme({ id: "VOL-04", name: "English river clean-up", languages: ["English"] }), // not in Dutch
@@ -141,6 +141,9 @@ Deno.test("the cards: hard filters first, then Claude chooses, and the facts com
   assertEquals(batch.cards[0].programme.name, "Bermbeheer met vrijwilligers");
   assertEquals(batch.cards[0].programme.host, "Stichting Berm");
   assertEquals(batch.cards[0].programme.hours_per_week, "2-4");
+  // The other fields go along too: the alumni of step 8 are shown per field of a programme.
+  assertEquals(batch.cards[0].programme.other_fields, ["Cities & Built Environment"]);
+  assertEquals(batch.cards[1].programme.other_fields, []);
   // Every why-line comes with the student's own words it rests on.
   assertEquals(batch.cards[0].why, [
     { text: "Je werkt hier buiten met een vaste groep vrijwilligers.", point_id: "v1p1", quote: "bomen aan het planten met een groep" },
@@ -457,4 +460,238 @@ Deno.test("the batch is saved with what Claude cost", async () => {
     cost_usd: 0.00246,
   });
   assertEquals(saved?.analysis_id, s.store.analyses[0].id);
+});
+
+// Show more -----------------------------------------------------------------------------------------
+
+// Five more programmes that pass Anna's filters, so there is something left after the first cards.
+function moreProgrammes(s: Setup) {
+  s.store.programmes.push(
+    programme({ id: "NET-01", name: "Netwerk groene studenten", type: "Network / community", main_field: "Climate & Energy", topics: ["energy transition"] }),
+    programme({ id: "CRS-01", name: "Cursus bodemleven", type: "Course / training", topics: ["soil"] }),
+    programme({ id: "VOL-05", name: "Moestuin in de wijk", main_field: "Food & Agriculture", topics: ["urban farming"] }),
+    programme({ id: "VOL-06", name: "Heggen leggen", topics: ["hedgerows"] }),
+    programme({ id: "YTH-01", name: "Jongeren voor de rivier", type: "Youth organisation", main_field: "Water & Oceans", topics: ["rivers"] }),
+  );
+}
+
+const more = (s: Setup, script: Scripted[]) => ask(s, script, { body: { action: "more", conversation_id: s.conversationId } });
+const reactTo = (s: Setup, card_id: string, reaction: string | null) =>
+  ask(s, [], { body: { action: "react", conversation_id: s.conversationId, card_id, reaction } });
+
+// Anna saw two cards, liked the road verges and put the food forest aside.
+async function firstCardsAnswered(s: Setup) {
+  const first = await ask(s, [NO_SUMMER_SCHOOL, TWO_CARDS]);
+  const [verge, forest] = first.body.batch.cards;
+  await reactTo(s, verge.id, "like");
+  await reactTo(s, forest.id, "dislike");
+  return first.body.batch;
+}
+
+Deno.test("show more: new cards from what is left, chosen with the likes and dislikes, and never what was shown", async () => {
+  const s = await setup();
+  moreProgrammes(s);
+  const first = await firstCardsAnswered(s);
+  assertEquals([first.candidates, first.left, first.earlier, first.analysis_changed], [7, 5, [], false]);
+
+  const { status, body } = await more(s, [{
+    json: {
+      cards: [
+        { programme_id: "VOL-06", why: [line("Je legt hier heggen met een groep, buiten.", "v1p1")] },
+        // Shown before, liked or not: Claude may not bring these back.
+        { programme_id: "VOL-01", why: [line("Je vond dit leuk.", "v1p1")] },
+        { programme_id: "VOL-02", why: [line("Misschien toch iets voor jou.", "v1p2")] },
+        // Outside Anna's filters.
+        { programme_id: "VOL-03", why: [line("Een werkdag in de natuur.", "v1p1")] },
+        { programme_id: "NET-01", why: [line("Je ontmoet hier andere studenten.", "v1p1")] },
+      ],
+    },
+  }]);
+  assertEquals(status, 200);
+
+  // Claude was asked once. What Anna ruled out was read from the same analysis the first time.
+  assertEquals(s.requests.length, 1);
+  const request = sentText(s.requests[0]);
+  assertStringIncludes(request, "Choose 5 programmes. Write the why-lines in Dutch.");
+  // What was shown before is not among the programmes to choose from.
+  const list = request.slice(request.indexOf("<programmes>"));
+  for (const id of ["NET-01", "CRS-01", "VOL-05", "VOL-06", "YTH-01"]) assertStringIncludes(list, `"id":"${id}"`);
+  for (const id of ["VOL-01", "VOL-02", "VOL-03", "VOL-04", "JOB-01", "SUM-01"]) assert(!request.includes(id), `${id} was sent to Claude`);
+  // The like and the dislike go along as tags, never by name.
+  const seenBefore = request.slice(request.indexOf("<seen_before>"), request.indexOf("</seen_before>"));
+  const seen = JSON.parse(seenBefore.replace("<seen_before>", ""));
+  assertEquals([seen.liked.length, seen.disliked.length], [1, 1]);
+  assertEquals([seen.liked[0].type, seen.liked[0].field, seen.liked[0].topics], ["Volunteering", "Nature & Biodiversity", ["road verges"]]);
+  assertEquals(seen.disliked[0].field, "Food & Agriculture");
+  for (const name of ["Bermbeheer met vrijwilligers", "Voedselbos onderhouden", "Stichting Berm"]) assert(!request.includes(name), `${name} was sent to Claude`);
+
+  // Only the two new programmes that pass the filters become cards.
+  const batch = body.batch;
+  assertEquals(batch.batch_number, 2);
+  assertEquals(batch.cards.map((card: any) => [card.position, card.programme.id, card.reaction]), [[1, "VOL-06", null], [2, "NET-01", null]]);
+  // The earlier cards come along for the shortlist, with their answers and the student's words.
+  assertEquals(batch.earlier.map((card: any) => [card.programme.id, card.reaction]), [["VOL-01", "like"], ["VOL-02", "dislike"]]);
+  assertEquals(batch.earlier[0].why[0].quote, "bomen aan het planten met een groep");
+  // Seven programmes fit, two were shown before, two are new: three are left.
+  assertEquals([batch.candidates, batch.filters.seen, batch.left], [7, 2, 3]);
+  assertEquals(batch.filters.exclusions, first.filters.exclusions);
+  assertEquals(batch.filters.removed, first.filters.removed);
+
+  // From here on asking for the cards gives this batch, without asking Claude.
+  const again = await ask(s, []);
+  assertEquals(again.body.batch, batch);
+  assertEquals(s.requests.length, 0);
+  assertEquals(s.store.batches.length, 2);
+});
+
+Deno.test("show more waits until every card has a like or a dislike", async () => {
+  const s = await setup();
+  moreProgrammes(s);
+  const first = await ask(s, [NO_SUMMER_SCHOOL, TWO_CARDS]);
+  await reactTo(s, first.body.batch.cards[0].id, "like");
+  const early = await more(s, []);
+  assertEquals([early.status, early.body], [409, { ok: false, code: "not_answered" }]);
+  assertEquals(s.requests.length, 0);
+  // Also when an answer was taken back.
+  await reactTo(s, first.body.batch.cards[1].id, "dislike");
+  await reactTo(s, first.body.batch.cards[0].id, null);
+  assertEquals((await more(s, [])).body.code, "not_answered");
+  assertEquals(s.store.batches.length, 1);
+});
+
+Deno.test("when everything that fits was shown, show more says so honestly and nothing is made up", async () => {
+  const s = await setup();
+  const first = await firstCardsAnswered(s);
+  // Two programmes fit and Anna saw both.
+  assertEquals([first.candidates, first.left], [2, 0]);
+  const { status, body } = await more(s, []);
+  assertEquals([status, body], [409, { ok: false, code: "nothing_left" }]);
+  assertEquals(s.requests.length, 0);
+  assertEquals(s.store.batches.length, 1);
+  // Her cards are still there.
+  assertEquals((await ask(s, [])).body.batch.id, first.id);
+});
+
+Deno.test("show more before there are cards is the same as asking for the cards", async () => {
+  const s = await setup();
+  const first = await more(s, [NO_SUMMER_SCHOOL, TWO_CARDS]);
+  assertEquals([first.status, first.body.batch.batch_number, first.body.batch.cards.length], [200, 1, 2]);
+
+  // After "nothing fits" it gives that same answer, without a new search.
+  const none = await setup({ avoid: [], practical: { languages: ["English"], locations: ["International"] } });
+  const empty = await ask(none, []);
+  assertEquals(empty.body.batch.cards, []);
+  const again = await more(none, []);
+  assertEquals([again.status, again.body.batch.id, none.store.batches.length], [200, empty.body.batch.id, 1]);
+});
+
+Deno.test("show more follows an analysis the student changed and confirmed", async () => {
+  const s = await setup();
+  const first = await firstCardsAnswered(s);
+  assertEquals(first.left, 0);
+
+  // Anna goes back and says the rest of the Netherlands is fine too, and no paid jobs.
+  const said = s.store.messages[0];
+  const widened = await s.store.addAnalysis({
+    ...emptyDraft(),
+    points: [{
+      id: "v2p1", category: "energy", text: "Je krijgt energie van buiten werken met een groep.", quote: "bomen aan het planten",
+      source: "message", message_id: said.id, field: null, corrected_text: null, corrected_at: null,
+    }],
+    practical_constraints: { hours_per_week: 8, languages: ["Dutch"], locations: ["Utrecht", "Netherlands"], paid: "unpaid_ok" },
+    avoid: ["Ik wil geen betaalde baan."],
+    conversation_id: s.conversationId,
+    version: 2,
+    route: "land",
+    written_by: "guide",
+    confirmed_at: null,
+  });
+  // Not confirmed yet: no new cards on an analysis the student hasn't said is right.
+  const unconfirmed = await more(s, []);
+  assertEquals([unconfirmed.status, unconfirmed.body.code], [409, "not_confirmed"]);
+  assertEquals((await ask(s, [])).body.batch.analysis_changed, false);
+
+  await s.store.confirmAnalysis(widened.id, NOW);
+  // The website is told, so it can offer a new search although nothing was left.
+  const told = (await ask(s, [])).body.batch;
+  assertEquals([told.id, told.left, told.analysis_changed], [first.id, 0, true]);
+
+  const { status, body } = await more(s, [
+    { json: { exclusions: [{ avoid: 1, kind: "type", value: "Paid job / traineeship" }] } },
+    { json: { cards: [{ programme_id: "VOL-03", why: [line("Een dag buiten werken met een groep.", "v2p1"), line("Past bij je handen.", "v1p2")] }] } },
+  ]);
+  assertEquals(status, 200);
+  // What she doesn't want was read again, from the new version.
+  assertEquals(s.requests.length, 2);
+  assertStringIncludes(sentText(s.requests[0]), "1. Ik wil geen betaalde baan.");
+  const batch = body.batch;
+  assertEquals([batch.batch_number, batch.candidates, batch.filters.seen, batch.left, batch.analysis_changed], [2, 4, 2, 1, false]);
+  assertEquals(batch.filters.locations, ["Utrecht", "Netherlands"]);
+  // The why-line on a point of the old version is dropped. The new card rests on the new one.
+  assertEquals(batch.cards.map((card: any) => [card.programme.id, card.why]), [
+    ["VOL-03", [{ text: "Een dag buiten werken met een groep.", point_id: "v2p1", quote: "bomen aan het planten" }]],
+  ]);
+  // The earlier cards keep the student's words of the version they were made from.
+  assertEquals(batch.earlier.map((card: any) => card.why[0].quote), ["bomen aan het planten met een groep", "vergat de tijd"]);
+});
+
+Deno.test("show more counts for the fuse on batches a day, and stops when the conversation has ended", async () => {
+  const s = await setup();
+  moreProgrammes(s);
+  await firstCardsAnswered(s);
+  const filters = s.store.batches[0].filters;
+  for (let number = 1; number < DAILY_BATCH_LIMIT; number++) {
+    const earlier = await s.store.createConversation({ student_id: ANNA, route: "land", language: "nl" });
+    s.store.batches.push({
+      id: `batch-${number}`, conversation_id: earlier.id, analysis_id: null, batch_number: 1, filters, total: 11, candidates: 0,
+      created_at: "2026-12-12T09:00:00.000Z", cards: [],
+    });
+  }
+  const limited = await more(s, []);
+  assertEquals([limited.status, limited.body.code], [429, "daily_limit"]);
+  assertEquals(s.requests.length, 0);
+
+  s.store.batches.splice(1);
+  await s.store.updateConversation(s.conversationId, { ended_at: NOW });
+  const ended = await more(s, []);
+  assertEquals([ended.status, ended.body.code], [409, "ended"]);
+  assertEquals(s.store.batches.length, 1);
+});
+
+Deno.test("show more asked twice at the same moment: one new batch, and both get it", async () => {
+  const s = await setup();
+  moreProgrammes(s);
+  await firstCardsAnswered(s);
+  const save = s.store.saveBatch;
+  // The other request saves its batch while this one is still waiting for Claude.
+  s.store.saveBatch = async (batch, cards) => {
+    s.store.saveBatch = save;
+    await save(batch, cards.slice(0, 1));
+    return save(batch, cards);
+  };
+  const { status, body } = await more(s, [{
+    json: {
+      cards: [
+        { programme_id: "VOL-06", why: [line("Je legt hier heggen met een groep.", "v1p1")] },
+        { programme_id: "NET-01", why: [line("Je ontmoet hier andere studenten.", "v1p1")] },
+      ],
+    },
+  }]);
+  assertEquals(status, 200);
+  assertEquals([body.batch.batch_number, body.batch.cards.map((card: any) => card.programme.id)], [2, ["VOL-06"]]);
+  assertEquals(body.batch.earlier.length, 2);
+  assertEquals(s.store.batches.length, 2);
+});
+
+Deno.test("who may ask for more", async () => {
+  const s = await setup();
+  moreProgrammes(s);
+  await firstCardsAnswered(s);
+  assertEquals((await ask(s, [], { as: null, body: { action: "more", conversation_id: s.conversationId } })).status, 401);
+  // Someone else's conversation looks like one that doesn't exist.
+  s.store.students[1].consent_given_at = NOW;
+  const other = await ask(s, [], { as: BRAM, body: { action: "more", conversation_id: s.conversationId } });
+  assertEquals([other.status, other.body.code], [404, "not_found"]);
+  assertEquals(s.requests.length, 0);
+  assertEquals(s.store.batches.length, 1);
 });

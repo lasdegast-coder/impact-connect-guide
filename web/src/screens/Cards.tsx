@@ -1,6 +1,8 @@
 import { type PointerEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import { type Alumnus, alumniIn, FIELD_TEXTS, fieldsWithAlumni, withRequest } from "../alumni";
 import {
   aboutText,
+  allCards,
   type Batch,
   type Card,
   cardsErrorKey,
@@ -11,6 +13,8 @@ import {
   hoursText,
   LANGUAGE_TEXTS,
   LONG_TEXT,
+  type MoreOffer,
+  moreOffer,
   nextOpen,
   PLACE_TEXTS,
   type Reaction,
@@ -25,11 +29,15 @@ import { BridgeBuilding } from "../components/BridgeBuilding";
 import { useFocusOnMount } from "../components/focus";
 import { Icon } from "../components/Icon";
 import { canRetry } from "../guide";
+import { type AboutMe, AlumniDialog } from "./Alumni";
 import { VALUE_TEXTS } from "./AnalysisScreen";
 import { type Language, t, type TextKey } from "../i18n";
 import type { Guide } from "../useGuide";
 
 type State = { status: "loading" } | { status: "ready"; batch: Batch } | { status: "error"; code: string };
+
+// Asking for more programmes: not asked, waiting for the guide, or failed with a reason.
+type More = { status: "idle" } | { status: "loading" } | { status: "error"; code: string };
 
 // The deck shows the cards one at a time. The list shows what the student saved and put aside.
 type View = "deck" | "list";
@@ -37,21 +45,49 @@ type View = "deck" | "list";
 // Steps 6 and 7: the programmes that fit the student's analysis. The student sees them one at
 // a time and gives each a like or a dislike, with the thumbs, by swiping the card or with the
 // arrow keys. A like puts the programme on the shortlist, which shows after the last card.
-// Every card says why it fits, with the student's own words underneath, and what was filtered
-// on stays visible. Which programmes are shown and what the why-lines may say is decided by
-// the recommend function.
+// Under it the student chooses: "Show more" has the guide choose new programmes with the likes
+// and dislikes, and what was shown before does not come back. "I'm satisfied" goes on to the
+// tracker, where every programme with a like stands. Every card says why it fits, with the
+// student's own words underneath, and what was filtered on stays visible. Which programmes are
+// shown and what the why-lines may say is decided by the recommend function.
 //
-// Still to come: showing more programmes based on the likes and dislikes, and the alumni.
-export function Cards({ language, guide, onTalk }: { language: Language; guide: Guide; onTalk: () => void }) {
+// Step 8: a programme on the shortlist shows its fields that have alumni. Choosing one opens
+// the alumni who work in that field (Alumni.tsx), and the student can ask one for a conversation.
+export function Cards({
+  language,
+  guide,
+  onTalk,
+  onTracker,
+}: {
+  language: Language;
+  guide: Guide;
+  onTalk: () => void;
+  onTracker: () => void;
+}) {
   const [state, setState] = useState<State>({ status: "loading" });
+  const [more, setMore] = useState<More>({ status: "idle" });
   const [attempt, setAttempt] = useState(0);
   const [view, setView] = useState<View>("deck");
   const [index, setIndex] = useState(0); // the card the deck shows
   const [unsaved, setUnsaved] = useState<string | null>(null); // the programme whose answer could not be saved
   const [said, setSaid] = useState(""); // what a screen reader hears after an answer
+  // The alumni who work in a field of these cards. Empty until they are read, and when reading
+  // fails: the cards then simply show no alumni.
+  const [alumni, setAlumni] = useState<Alumnus[]>([]);
+  const [lookingAt, setLookingAt] = useState<{ card: Card; field: string } | null>(null); // the open alumni window
+  const [me, setMe] = useState<AboutMe>({ name: "", study: "" });
   const heading = useFocusOnMount<HTMLHeadingElement>();
   // Answers are sent one after the other, so a change of mind never arrives before the first answer.
   const sending = useRef<Promise<void>>(Promise.resolve());
+
+  // Shows the cards as the server holds them: the deck at the first card without an answer, or
+  // the shortlist when every card has one.
+  const showBatch = (batch: Batch) => {
+    const open = nextOpen(batch.cards);
+    setIndex(Math.max(open, 0));
+    setView(open === -1 ? "list" : "deck");
+    setState({ status: "ready", batch });
+  };
 
   useEffect(() => {
     let current = true;
@@ -59,12 +95,8 @@ export function Cards({ language, guide, onTalk }: { language: Language; guide: 
     void guide.recommend().then((result) => {
       if (!current) return;
       if (!result.ok) return setState({ status: "error", code: result.code });
-      // A student who comes back goes on where they stopped, or sees the shortlist when every
-      // card has an answer.
-      const open = nextOpen(result.batch.cards);
-      setIndex(Math.max(open, 0));
-      setView(open === -1 ? "list" : "deck");
-      setState({ status: "ready", batch: result.batch });
+      // A student who comes back goes on where they stopped.
+      showBatch(result.batch);
     });
     return () => {
       current = false;
@@ -74,13 +106,53 @@ export function Cards({ language, guide, onTalk }: { language: Language; guide: 
   }, [attempt]);
 
   const batch = state.status === "ready" ? state.batch : null;
-  const empty = batch !== null && batch.cards.length === 0;
-  const listed = batch !== null && !empty && view === "list";
-  const liked = batch ? batch.cards.filter((card) => card.reaction === "like").length : 0;
+  const batchId = batch?.id;
+
+  // The alumni are read again with every new batch of cards: new programmes can bring new fields.
+  useEffect(() => {
+    if (!batchId) return;
+    let current = true;
+    void guide.alumni().then((result) => {
+      if (current && result.ok) setAlumni(result.alumni);
+    });
+    return () => {
+      current = false;
+    };
+    // `guide` is new on every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [batchId]);
+
+  const searching = state.status === "loading" || more.status === "loading";
+  const all = batch ? allCards(batch) : [];
+  const empty = batch !== null && all.length === 0;
+  const shown = batch !== null && !empty && !searching; // the cards are on the screen
+  const inDeck = shown && view === "deck" && batch.cards.length > 0;
+  const listed = shown && !inDeck;
+  const liked = all.filter((card) => card.reaction === "like").length;
+  const seen = batch?.filters.seen ?? 0;
   const numbers: Record<string, string> = batch
-    ? { total: String(batch.total), candidates: String(batch.candidates), count: String(batch.cards.length), liked: String(liked) }
+    ? {
+      total: String(batch.total),
+      candidates: String(batch.candidates),
+      count: String(batch.cards.length),
+      liked: String(liked),
+      shown: String(all.length),
+      fresh: String(batch.candidates - seen),
+      left: String(batch.left),
+    }
     : {};
-  const title: TextKey = state.status === "loading" ? "cardsLoadingTitle" : empty ? "cardsEmptyTitle" : listed ? "listTitle" : "cardsTitle";
+  const title: TextKey = more.status === "loading"
+    ? "cardsLoadingMoreTitle"
+    : state.status === "loading"
+    ? "cardsLoadingTitle"
+    : empty
+    ? "cardsEmptyTitle"
+    : listed
+    ? "listTitle"
+    : "cardsTitle";
+  // What the shortlist offers under the last card. When the recommend function said nothing is
+  // left, that stands, whatever the numbers on this screen say.
+  const offer: MoreOffer = more.status === "error" && more.code === "nothing_left" ? "none" : batch ? moreOffer(batch) : "answer_first";
 
   const change = (cardId: string, reaction: Reaction | null) =>
     setState((now) => (now.status === "ready" ? { ...now, batch: withReaction(now.batch, cardId, reaction) } : now));
@@ -115,13 +187,50 @@ export function Cards({ language, guide, onTalk }: { language: Language; guide: 
     else setIndex(next);
   };
 
-  // From the deck to the shortlist and back: reading starts at the top again.
-  const show = (next: View) => {
-    if (next === "deck" && batch) setIndex(Math.max(nextOpen(batch.cards), 0));
-    setView(next);
+  // Reading starts at the top again.
+  const toTop = () => {
     heading.current?.focus({ preventScroll: true });
     window.scrollTo({ top: 0 });
   };
+
+  // From the deck to the shortlist and back.
+  const show = (next: View) => {
+    if (next === "deck" && batch) setIndex(Math.max(nextOpen(batch.cards), 0));
+    setView(next);
+    toTop();
+  };
+
+  // "Show more": the guide chooses new programmes with the likes and dislikes. It is sent after
+  // the answers that are still on their way, so every one of them counts.
+  const askMore = () => {
+    if (more.status === "loading") return;
+    setMore({ status: "loading" });
+    setUnsaved(null);
+    setSaid(""); // what was said about the last card is over
+    toTop();
+    void sending.current
+      .then(() => guide.more())
+      .catch(() => ({ ok: false as const, code: "failed" }))
+      .then(async (result) => {
+        if (result.ok) {
+          showBatch(result.batch);
+          setMore({ status: "idle" });
+          return toTop();
+        }
+        // This screen was behind on what the server holds: a card without an answer, or cards
+        // that were asked for somewhere else. Show what is there now.
+        if (result.code === "not_answered" || result.code === "nothing_left") {
+          const saved = await guide.recommend().catch(() => ({ ok: false as const }));
+          if (saved.ok) showBatch(saved.batch);
+        }
+        setMore(result.code === "not_answered" ? { status: "idle" } : { status: "error", code: result.code });
+        toTop();
+      });
+  };
+
+  // "I'm satisfied": on to the tracker, after the answers that are still on their way, so every
+  // like is there when the tracker opens.
+  const toTracker = () => void sending.current.then(onTracker);
 
   const analysisButton = (
     <button type="button" className={empty ? "primary" : "secondary"} disabled={guide.state.busy} onClick={() => void guide.open("analysis")}>
@@ -131,33 +240,35 @@ export function Cards({ language, guide, onTalk }: { language: Language; guide: 
 
   return (
     <>
-      <section className="rec-head" aria-busy={state.status === "loading"}>
+      <section className="rec-head" aria-busy={searching}>
         <h2 ref={heading} tabIndex={-1}>
           {t(language, title)}
         </h2>
         {/* Read out by a screen reader when the search is done, and when the shortlist changes. */}
         <div role="status">
-          {state.status === "loading" && (
+          {searching && (
             <>
               {/* What has to be read stands above the bridge: the eye rests on the bridge, and
                   a text under it is skipped. */}
               <ol className="rec-wait-steps">
-                <li>{t(language, "cardsLoadingFilter")}</li>
-                <li>{t(language, "cardsLoadingChoose")}</li>
+                <li>{t(language, more.status === "loading" ? "cardsLoadingMoreSeen" : "cardsLoadingFilter")}</li>
+                <li>{t(language, more.status === "loading" ? "cardsLoadingMoreChoose" : "cardsLoadingChoose")}</li>
                 <li>{t(language, "cardsLoadingWhy")}</li>
               </ol>
               <BridgeBuilding />
               <p className="rec-wait-time muted small">{t(language, "cardsLoadingTime")}</p>
             </>
           )}
-          {batch && !empty && !listed && (
+          {inDeck && (
             <>
               <p>{t(language, "cardsIntro")}</p>
-              <p className="muted">{t(language, batch.candidates === batch.total ? "cardsCountAll" : "cardsCount", numbers)}</p>
+              <p className="muted">
+                {t(language, seen > 0 ? "cardsCountMore" : batch.candidates === batch.total ? "cardsCountAll" : "cardsCount", numbers)}
+              </p>
             </>
           )}
           {listed && <p>{t(language, "listIntro", numbers)}</p>}
-          {batch && empty && <p>{t(language, "cardsEmptyText", numbers)}</p>}
+          {empty && !searching && <p>{t(language, "cardsEmptyText", numbers)}</p>}
         </div>
         {state.status === "error" && (
           <div className="notice notice-error" role="alert">
@@ -169,28 +280,31 @@ export function Cards({ language, guide, onTalk }: { language: Language; guide: 
             )}
           </div>
         )}
-        {unsaved && (
+        {unsaved && !searching && (
           <div className="notice notice-error" role="alert">
             <p>{t(language, "cardsReactError", { name: unsaved })}</p>
           </div>
         )}
       </section>
 
-      {batch && !empty && !listed && (
+      {inDeck && (
         <Deck
           language={language}
           cards={batch.cards}
           index={Math.min(index, batch.cards.length - 1)}
           said={said}
+          hasList={all.some((card) => card.reaction !== null)}
           onAnswer={answerInDeck}
           onBack={() => setIndex(Math.max(index - 1, 0))}
           onList={() => show("list")}
         />
       )}
-      {batch && listed && (
+      {listed && (
         <Shortlist
           language={language}
-          cards={batch.cards}
+          cards={all}
+          alumni={alumni}
+          onAlumni={(card, field) => setLookingAt({ card, field })}
           onAnswer={(card, reaction) => {
             answer(card, reaction);
             // The button that was pressed is gone, so the focus goes back to the heading.
@@ -199,9 +313,43 @@ export function Cards({ language, guide, onTalk }: { language: Language; guide: 
           onDeck={() => show("deck")}
         />
       )}
+      {listed && offer !== "answer_first" && (
+        <MoreOrDone
+          language={language}
+          offer={offer}
+          hasLikes={liked > 0}
+          left={numbers.left}
+          error={more.status === "error" && more.code !== "nothing_left" ? more.code : null}
+          onMore={askMore}
+          onSatisfied={toTracker}
+        />
+      )}
 
-      {batch && <FilterSummary language={language} batch={batch} startOpen={empty} />}
-      {batch && !empty && <p className="rec-note muted small">{t(language, "cardsNote")}</p>}
+      {batch && !searching && <FilterSummary language={language} batch={batch} startOpen={empty} />}
+
+      <AlumniDialog
+        open={lookingAt !== null}
+        onClose={() => setLookingAt(null)}
+        language={language}
+        fieldName={lookingAt ? label(language, FIELD_TEXTS, lookingAt.field) : ""}
+        alumni={lookingAt ? alumniIn(alumni, lookingAt.field) : []}
+        email={guide.state.student?.email ?? ""}
+        me={me}
+        onMe={setMe}
+        onRequest={async (alumnus, question) => {
+          if (!lookingAt) return { ok: false, code: "failed" };
+          const result = await guide.requestAlumnus({
+            cardId: lookingAt.card.id,
+            alumnusId: alumnus.id,
+            field: lookingAt.field,
+            name: me.name,
+            study: me.study,
+            question,
+          });
+          if (result.ok) setAlumni((now) => withRequest(now, alumnus.id, result.delivered ? "sent" : "not_sent"));
+          return result;
+        }}
+      />
 
       <div className="actions">
         {empty && analysisButton}
@@ -225,6 +373,7 @@ function Deck({
   cards,
   index,
   said,
+  hasList,
   onAnswer,
   onBack,
   onList,
@@ -233,6 +382,7 @@ function Deck({
   cards: Card[];
   index: number;
   said: string;
+  hasList: boolean; // true when a card has an answer, also a card of an earlier batch
   onAnswer: (card: Card, reaction: Reaction) => void;
   onBack: () => void;
   onList: () => void;
@@ -277,7 +427,9 @@ function Deck({
       if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
       if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
       const target = event.target instanceof Element ? event.target : null;
-      if (target?.closest("input, textarea, select, [contenteditable], [role='radiogroup'], [role='dialog'], nav")) return;
+      if (target?.closest("input, textarea, select, [contenteditable], [role='radiogroup'], [role='dialog'], dialog, nav")) return;
+      // A window over the cards (book an adviser, the alumni) keeps the keys to itself.
+      if (document.querySelector("dialog[open]")) return;
       event.preventDefault();
       choose(event.key === "ArrowRight" ? "like" : "dislike");
     };
@@ -401,7 +553,7 @@ function Deck({
             {t(language, "deckBack")}
           </button>
         )}
-        {cards.some((item) => item.reaction !== null) && (
+        {hasList && (
           <button type="button" className="link deck-to-list" onClick={onList}>
             {t(language, "deckToList")}
           </button>
@@ -416,11 +568,15 @@ function Deck({
 function Shortlist({
   language,
   cards,
+  alumni,
+  onAlumni,
   onAnswer,
   onDeck,
 }: {
   language: Language;
   cards: Card[];
+  alumni: Alumnus[];
+  onAlumni: (card: Card, field: string) => void; // open the alumni of one field of a card
   onAnswer: (card: Card, reaction: Reaction) => void;
   onDeck: () => void;
 }) {
@@ -443,7 +599,9 @@ function Shortlist({
         <ol className="rec-list">
           {liked.map((card) => (
             <li key={card.id} className="rec-card">
-              <CardBody language={language} card={card} />
+              <CardBody language={language} card={card}>
+                <AlumniFields language={language} card={card} alumni={alumni} onOpen={(field) => onAlumni(card, field)} />
+              </CardBody>
               <div className="rec-card-actions">
                 <button
                   type="button"
@@ -482,6 +640,63 @@ function Shortlist({
         </details>
       )}
     </>
+  );
+}
+
+// Under the shortlist, once every card has an answer: more programmes, or done. What it says
+// depends on what the recommend function can still give: programmes the student hasn't seen
+// ("more"), a new search after the analysis changed ("again"), or nothing ("none"). Nothing is
+// offered that can't be given, and "nothing left" is said as it is. "I'm satisfied" goes on to
+// the tracker.
+function MoreOrDone({
+  language,
+  offer,
+  hasLikes,
+  left,
+  error,
+  onMore,
+  onSatisfied,
+}: {
+  language: Language;
+  offer: Exclude<MoreOffer, "answer_first">;
+  hasLikes: boolean; // "I'm satisfied" needs a tracker with something on it
+  left: string;
+  error: string | null; // why asking for more failed, as a code of the recommend function
+  onMore: () => void;
+  onSatisfied: () => void;
+}) {
+  const texts: Record<typeof offer, { title: TextKey; text: TextKey; button?: TextKey }> = {
+    more: { title: "moreTitle", text: "moreText", button: "moreButton" },
+    again: { title: "moreAgainTitle", text: "moreAgainText", button: "moreAgainButton" },
+    none: { title: "moreNoneTitle", text: "moreNoneText" },
+  };
+  const { title, text, button } = texts[offer];
+
+  return (
+    <section className="rec-more" aria-labelledby="rec-more-title">
+      <h3 id="rec-more-title">{t(language, title)}</h3>
+      <p>{t(language, text, { left })}</p>
+      {error && (
+        <div className="notice notice-error" role="alert">
+          <p>{t(language, cardsErrorKey(error))}</p>
+        </div>
+      )}
+      {(button || hasLikes) && (
+        <div className="actions">
+          {button && (
+            <button type="button" className="primary" onClick={onMore}>
+              {t(language, button)}
+            </button>
+          )}
+          {hasLikes && (
+            <button type="button" className="secondary" onClick={onSatisfied}>
+              {t(language, "moreSatisfied")}
+            </button>
+          )}
+        </div>
+      )}
+      {hasLikes && <p className="muted small">{t(language, "moreSatisfiedNote")}</p>}
+    </section>
   );
 }
 
@@ -542,6 +757,9 @@ function FilterSummary({ language, batch, startOpen }: { language: Language; bat
         ))}
       </dl>
       <p className="muted small">{t(language, "cardsRemovedNote")}</p>
+      {filters.seen !== undefined && filters.seen > 0 && (
+        <p className="muted small">{t(language, "cardsSeenNote", { seen: String(filters.seen) })}</p>
+      )}
     </details>
   );
 }
@@ -549,13 +767,14 @@ function FilterSummary({ language, batch, startOpen }: { language: Language; bat
 function exclusionText(language: Language, exclusion: Exclusion): string {
   if (exclusion.kind === "type") return label(language, TYPE_TEXTS, exclusion.value);
   if (exclusion.kind === "costs") return label(language, COSTS_TEXTS, exclusion.value);
-  return t(language, exclusion.kind === "field" ? "cardsExcludeField" : "cardsExcludeWay", { value: exclusion.value });
+  const value = exclusion.kind === "field" ? label(language, FIELD_TEXTS, exclusion.value) : exclusion.value;
+  return t(language, exclusion.kind === "field" ? "cardsExcludeField" : "cardsExcludeWay", { value });
 }
 
 // One programme: what it is, why it fits this student, and the practical facts. The facts come
 // from the programmes database. Free text (the description, hours, details) is shown in the
 // language the team wrote it in.
-function CardBody({ language, card }: { language: Language; card: Card }) {
+function CardBody({ language, card, children }: { language: Language; card: Card; children?: ReactNode }) {
   const { programme } = card;
   const [expanded, setExpanded] = useState(false);
   const about = aboutText(programme);
@@ -587,7 +806,7 @@ function CardBody({ language, card }: { language: Language; card: Card }) {
     <article aria-labelledby={`rec-${card.id}`}>
       <p className="rec-tags">
         <span className="tag tag-type">{label(language, TYPE_TEXTS, programme.type)}</span>
-        <span className="tag tag-field">{programme.main_field}</span>
+        <span className="tag tag-field">{label(language, FIELD_TEXTS, programme.main_field)}</span>
         {card.closed && <span className="tag tag-corrected">{t(language, "cardsNextYear")}</span>}
       </p>
       <h3 id={`rec-${card.id}`} className="rec-name">
@@ -633,12 +852,57 @@ function CardBody({ language, card }: { language: Language; card: Card }) {
         ))}
       </dl>
 
+      {children}
+
       {link && (
         <a className="rec-link" href={link} target="_blank" rel="noreferrer">
           {t(language, "cardsOpen")}
         </a>
       )}
     </article>
+  );
+}
+
+// Step 8 on a saved programme: its fields that have alumni, each with how many. A field
+// without alumni is not shown, and a programme without any shows nothing at all.
+function AlumniFields({
+  language,
+  card,
+  alumni,
+  onOpen,
+}: {
+  language: Language;
+  card: Card;
+  alumni: Alumnus[];
+  onOpen: (field: string) => void;
+}) {
+  const fields = fieldsWithAlumni(card.programme, alumni);
+  if (fields.length === 0) return null;
+  return (
+    <div className="rec-alumni">
+      <h4>{t(language, "alumniChipsTitle")}</h4>
+      <p className="muted small">{t(language, "alumniChipsText")}</p>
+      <div className="rec-alumni-fields">
+        {fields.map(({ field, count }) => {
+          const name = label(language, FIELD_TEXTS, field);
+          return (
+            <button
+              key={field}
+              type="button"
+              className="secondary small-button"
+              aria-haspopup="dialog"
+              aria-label={t(language, "alumniChipLabel", { field: name, count: String(count) })}
+              onClick={() => onOpen(field)}
+            >
+              {name}
+              <span className="rec-alumni-count" aria-hidden="true">
+                {count}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
   );
 }
 
