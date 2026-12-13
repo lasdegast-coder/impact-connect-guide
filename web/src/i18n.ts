@@ -9,6 +9,7 @@ const texts = {
   nl: {
     appName: "Impact Connect gids",
     appKind: "gids",
+    testBadge: "test",
     welcomeTo: "Welkom bij",
     languageSwitch: "English",
     languageSwitchShort: "EN",
@@ -467,6 +468,7 @@ const texts = {
   en: {
     appName: "Impact Connect guide",
     appKind: "guide",
+    testBadge: "test",
     welcomeTo: "Welcome to",
     languageSwitch: "Nederlands",
     languageSwitchShort: "NL",

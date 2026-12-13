@@ -245,6 +245,10 @@ export function App({ demo }: { demo?: Demo }) {
             Impact <BridgeMark /> Connect
           </span>{" "}
           <span className="brand-kind">{t(language, "appKind")}</span>
+          {/* On the test project the bar says so, so nobody mistakes this website for the real one. */}
+          {connection.state === "connected" && connection.health.environment === "test" && (
+            <span className="brand-test">{t(language, "testBadge")}</span>
+          )}
         </span>
         <span className="top-actions">
           {signedIn && (

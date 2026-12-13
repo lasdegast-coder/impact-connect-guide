@@ -217,6 +217,19 @@ a {
   color: var(--brand-cream);
 }
 
+/* The label "test" after the name, when the website talks to the test project. */
+.brand-test {
+  align-self: center;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  background: var(--brand-yellow);
+  color: var(--brand-green);
+  font-size: 0.7em;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
 .top-bar button.secondary {
   color: var(--brand-cream);
   border-color: rgb(255 247 214 / 0.55);
