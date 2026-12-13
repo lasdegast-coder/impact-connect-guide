@@ -15,10 +15,11 @@ export function bridgeWidth(spans: number = SPANS): number {
   return PITCH * spans + PIER;
 }
 
-// Seconds each piece takes, and the breath between two pieces. Three arches take about 27
-// seconds. The real search took 25 to 35 seconds on the test project on 12 December 2026, so
-// the bridge is about finished when the cards come.
-export const BUILD = { start: 0.4, pier: 1.4, arch: 4, keystone: 0.7, deck: 1.8, gap: 0.2 };
+// Seconds each piece takes, and the breath between two pieces. The first seconds belong to
+// the three lines above the bridge, then three arches take about 27 seconds. The real search
+// took 25 to 35 seconds on the test project on 12 December 2026, so the bridge is about
+// finished when the cards come.
+export const BUILD = { start: 2.4, pier: 1.4, arch: 4, keystone: 0.7, deck: 1.8, gap: 0.2 };
 
 export type PieceKind = "pier" | "arch" | "keystone" | "deck";
 export type Piece = { kind: PieceKind; index: number; start: number; duration: number };

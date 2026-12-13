@@ -305,7 +305,7 @@ export function fakeBackend(): Backend {
     if (batch) return { ok: true, batch };
     // About as long as the real search, which took 25 to 35 seconds on the test project on
     // 12 December 2026. So the waiting screen with the bridge can be judged here.
-    await pause(28_000);
+    await pause(31_000);
     const practical = analysis.practical_constraints;
     const filtered = Object.keys(practical).length > 0;
     const points = analysis.points;

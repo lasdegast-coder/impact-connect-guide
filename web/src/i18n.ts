@@ -299,8 +299,10 @@ const texts = {
 
     // Recommendations (steps 6 and 7): the cards
     cardsLoadingTitle: "De gids zoekt programma's die bij je passen",
-    cardsLoading:
-      "Eerst vallen de programma's af die niet bij je praktische punten passen. Daarna kiest de gids uit wat overblijft en schrijft bij elk programma waarom het past. Dit kan een minuut duren.",
+    cardsLoadingFilter: "Eerst valt af wat niet bij je praktische punten past.",
+    cardsLoadingChoose: "Daarna kiest de gids uit wat overblijft.",
+    cardsLoadingWhy: "Bij elk programma schrijft de gids waarom het bij je past.",
+    cardsLoadingTime: "Dit kan een minuut duren.",
     cardsTitle: "Programma's die bij je analyse passen",
     cardsIntro: "Je ziet de programma's één voor één, de beste match eerst. Bij elk staat waarom het past, met jouw eigen woorden eronder.",
     cardsCount: "{candidates} van de {total} programma's passen bij je praktische punten. Daaruit koos de gids er {count}.",
@@ -696,8 +698,10 @@ const texts = {
 
     // Recommendations (steps 6 and 7): the cards
     cardsLoadingTitle: "The guide is looking for programmes that fit you",
-    cardsLoading:
-      "First the programmes that don't fit your practical points drop out. Then the guide chooses from what is left and writes why each one fits. This can take a minute.",
+    cardsLoadingFilter: "First, what doesn't fit your practical points drops out.",
+    cardsLoadingChoose: "Then the guide chooses from what is left.",
+    cardsLoadingWhy: "For each programme the guide writes why it fits you.",
+    cardsLoadingTime: "This can take a minute.",
     cardsTitle: "Programmes that fit your analysis",
     cardsIntro: "You see the programmes one by one, the best match first. Each one says why it fits, with your own words underneath.",
     cardsCount: "{candidates} of the {total} programmes fit your practical points. The guide chose {count} of them.",

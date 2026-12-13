@@ -139,8 +139,15 @@ export function Cards({ language, guide, onTalk }: { language: Language; guide: 
         <div role="status">
           {state.status === "loading" && (
             <>
+              {/* What has to be read stands above the bridge: the eye rests on the bridge, and
+                  a text under it is skipped. */}
+              <ol className="rec-wait-steps">
+                <li>{t(language, "cardsLoadingFilter")}</li>
+                <li>{t(language, "cardsLoadingChoose")}</li>
+                <li>{t(language, "cardsLoadingWhy")}</li>
+              </ol>
               <BridgeBuilding />
-              <p>{t(language, "cardsLoading")}</p>
+              <p className="rec-wait-time muted small">{t(language, "cardsLoadingTime")}</p>
             </>
           )}
           {batch && !empty && !listed && (

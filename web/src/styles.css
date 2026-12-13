@@ -2553,7 +2553,63 @@ dialog.dialog-wide {
   margin: 0 0 0.5rem;
 }
 
-/* While the search is under way: the bridge from the logo, built piece by piece
+/* While the search is under way. First three short lines that say what happens, each with a
+   small arch in front of it. They come in one after the other in the first two seconds, and
+   only then the bridge starts. They do not follow the search: the website can't know how far
+   the guide is, so no line is ever marked as done. */
+.rec-wait-steps {
+  display: grid;
+  gap: 0.625rem;
+  margin: 1.25rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rec-wait-steps li {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  font-size: 1.0625rem;
+  font-weight: 500;
+}
+
+.rec-wait-steps li::before {
+  content: "";
+  flex: none;
+  box-sizing: border-box;
+  width: 1.125rem;
+  height: 0.5625rem;
+  border: 0.1875rem solid var(--color-step-done);
+  border-bottom: 0;
+  border-radius: 999px 999px 0 0;
+}
+
+.rec-head .rec-wait-time {
+  margin: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .rec-wait-steps li {
+    animation: wait-line 0.6s ease-out both;
+  }
+
+  .rec-wait-steps li:nth-child(2) {
+    animation-delay: 0.7s;
+  }
+
+  .rec-wait-steps li:nth-child(3) {
+    animation-delay: 1.4s;
+  }
+}
+
+@keyframes wait-line {
+  from {
+    opacity: 0;
+    transform: translateY(0.25rem);
+  }
+}
+
+/* Under the lines: the bridge from the logo, built piece by piece
    (components/BridgeBuilding.tsx, the order and the times are in bridge.ts). The whole bridge
    stands there faintly as a plan. The stone has the green of a step that is done, the deck
    the yellow of the logo. Without motion the bridge stands there finished. */
@@ -2562,7 +2618,7 @@ dialog.dialog-wide {
   width: 100%;
   max-width: 24rem;
   height: auto;
-  margin: 1.75rem 0 1.5rem;
+  margin: 1.75rem 0 0.875rem;
 }
 
 .bridge-plan {
