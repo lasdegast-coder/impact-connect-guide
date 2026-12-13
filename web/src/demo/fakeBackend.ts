@@ -2,16 +2,20 @@
 // a short fixed script, so the screens can be tried without logging in, without the database and
 // without paying for Claude. It follows the same rules as the real chat function in broad lines
 // (steps, quotes taken from what you typed), but it is not the guide: don't judge the
-// conversation by it.
+// conversation by it. It says so itself, in its first message and when it offers the analysis
+// after two answers, so nobody takes the short script for the real conversation.
 //
 // Typing one of these as your message shows how the website handles a problem:
 //   "busy"    the guide can't answer right now (try again works)
 //   "limit"   the daily limit is reached
 //   "offline" the connection drops halfway
 
+import { type Alumnus, programmeFields, withRequest } from "../alumni";
 import type { Backend } from "../backend";
+import { allCards, type Batch, type Card, type CardProgramme, type CardsResult, withReaction } from "../cards";
 import type { Analysis, ChatMessage, Conversation, GuideResult, Point, Progress, Route, Student } from "../guide";
 import type { Language } from "../i18n";
+import { moveTo, readTracked, takeOff, type Tracked } from "../tracker";
 
 const pause = (milliseconds: number) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 const now = () => new Date().toISOString();
@@ -19,35 +23,208 @@ const now = () => new Date().toISOString();
 const SCRIPT: Record<Language, { welcome: string; second: string; offer: string; more: string; present: string; thanks: string; again: string }> = {
   nl: {
     welcome:
-      "Welkom! Ik stel je een paar vragen en schrijf daarna in jouw woorden op wat ik heb begrepen. Dat kun je controleren en aanpassen.\n\nWelk moment in je studie of bijbaan gaf je het laatst energie?",
+      "Welkom op de demopagina. Ik ben een nepgids met een paar vaste zinnen: ik lees niet echt wat je typt. Zo kun je de schermen bekijken zonder dat het iets kost. De echte gids vraagt veel langer door, tot hij een goed beeld van je heeft.\n\nWelk moment in je studie of bijbaan gaf je het laatst energie?",
     second:
       "Dat is een duidelijk beeld: je noemt het zelf al concreet.\n\nNog even praktisch: hoeveel uur per week heb je naast je studie, en moet het betaald zijn?",
     present:
-      "Dit is wat ik van je heb begrepen. Je vertelde over een moment dat je energie gaf, en je gaf aan hoeveel tijd je hebt. Een keuze voor een sector heb ik niet opgeschreven. Dat zou verder gaan dan wat je nu weet.\n\nHieronder staan de punten, elk naast jouw eigen woorden. Op het volgende scherm kun je alles aanpassen.",
-    offer: "Ik heb nu genoeg voor een eerste analyse. Wil je die nu zien, of wil je eerst nog iets vertellen?",
-    more: "Dat heb ik erbij gezet. Vertel gerust verder. Je analyse bekijk je op elk moment met de knop onder het gesprek.",
+      "Dit is de analyse van de demo: alleen wat je in je eerste antwoorden typte. De echte gids bouwt een veel voller beeld op. Je vertelde over een moment dat je energie gaf, en je gaf aan hoeveel tijd je hebt. Een keuze voor een sector heb ik niet opgeschreven. Dat zou verder gaan dan wat je nu weet.\n\nHieronder staan de punten, elk naast jouw eigen woorden. Op het volgende scherm kun je alles aanpassen.",
+    offer: "In deze demo stop ik hier al. De echte gids gaat nu pas de diepte in, en biedt de analyse aan als hij een goed beeld van je heeft.\n\nWil je de analyse van de demo nu zien, of wil je eerst nog iets vertellen?",
+    more: "Dat heb ik erbij gezet. Vertel gerust verder, of zeg het als je de analyse wilt zien.",
     thanks: "Dank je, dat is helder. Ik heb het aangepast zoals jij het zegt.",
     again: "Goed dat je het aanvult. Ik heb het erbij gezet.",
   },
   en: {
     welcome:
-      "Welcome! I'll ask you a few questions and then write down, in your words, what I understood. You can check and change that.\n\nWhich moment in your studies or side job last gave you energy?",
+      "Welcome to the demo page. I'm a pretend guide with a few fixed lines: I don't really read what you type. This way you can look at the screens without it costing anything. The real guide keeps asking much longer, until it has a good picture of you.\n\nWhich moment in your studies or side job last gave you energy?",
     second:
       "That's a clear picture: you already put it concretely yourself.\n\nOne practical thing: how many hours a week do you have next to your studies, and does it have to be paid?",
     present:
-      "This is what I understood. You told me about a moment that gave you energy, and how much time you have. I haven't written down a choice of sector. That would go further than what you know now.\n\nThe points are below, each next to your own words. On the next screen you can change anything.",
-    offer: "I have enough for a first analysis now. Do you want to see it now, or would you like to tell more first?",
-    more: "I've added that. Feel free to go on. You can look at your analysis at any moment with the button under the conversation.",
+      "This is the demo's analysis: only what you typed in your first answers. The real guide builds a much fuller picture. You told me about a moment that gave you energy, and how much time you have. I haven't written down a choice of sector. That would go further than what you know now.\n\nThe points are below, each next to your own words. On the next screen you can change anything.",
+    offer: "In this demo I stop here already. The real guide only now starts to go deeper, and offers the analysis once it has a good picture of you.\n\nDo you want to see the demo's analysis now, or would you like to tell more first?",
+    more: "I've added that. Feel free to go on, or tell me when you want to see the analysis.",
     thanks: "Thank you, that's clear. I've changed it to the way you put it.",
     again: "Good that you add that. I've put it in.",
   },
 };
+
+// Ten pretend programmes for the cards: five for the first cards and five for "show more". They
+// are made up: none of them is in the programmes database. `why` holds one reason per language
+// for the first two points of the analysis.
+const PRETEND_PROGRAMMES: { programme: CardProgramme; why: Record<Language, string[]> }[] = [
+  {
+    programme: {
+      id: "DEMO-01", name: "Bermen en bijen", type: "Volunteering", host: "Voorbeeld Stichting",
+      one_liner: "Elke week met een vaste groep bermen in en om de stad beheren, zodat er meer bloemen en insecten komen.",
+      description: null, url: "https://example.org", main_field: "Nature & Biodiversity", location: "Utrecht",
+      location_details: "Verschillende plekken in de stad", hours_per_week: "2-4", duration: null, costs: "Free",
+      costs_details: null, languages: ["Dutch"], deadline_status: "Rolling", next_deadline: null,
+    },
+    why: {
+      nl: ["Wat je over dat moment vertelde past bij werk dat je samen en buiten doet.", "Het vraagt een paar uur per week. Dat past bij de tijd die je noemde."],
+      en: ["What you told about that moment fits work you do together and outside.", "It asks a few hours a week. That fits the time you named."],
+    },
+  },
+  {
+    programme: {
+      id: "DEMO-02", name: "Klimaat Challenge 2027", type: "Competition / challenge", host: "Voorbeeld Fonds",
+      one_liner: null,
+      description:
+        "In tien weken werk je met een team van studenten aan een vraag van een gemeente over klimaatadaptatie. Je krijgt begeleiding van mensen uit de praktijk, presenteert je voorstel aan een jury en het beste team voert zijn plan uit met een startbudget. Je leert onderzoeken, samenwerken met een opdrachtgever en je idee helder uitleggen aan mensen die er elke dag mee werken.",
+      url: "https://example.org", main_field: "Climate & Energy", location: "Online", location_details: "Slotdag in Utrecht",
+      hours_per_week: "8", duration: "10 weken", costs: "Free (prize money)", costs_details: null,
+      languages: ["English", "Dutch"], deadline_status: "Open", next_deadline: "2027-02-01",
+    },
+    why: {
+      nl: ["Je werkt aan een echte vraag met een team. Dat sluit aan bij het moment dat je beschreef.", "Acht uur per week is wat je zei dat je hebt."],
+      en: ["You work on a real question with a team. That connects to the moment you described.", "Eight hours a week is what you said you have."],
+    },
+  },
+  {
+    programme: {
+      id: "DEMO-03", name: "Zomerschool landschap en water", type: "Summer school", host: "Voorbeeld Universiteit",
+      one_liner: "Twee weken veldwerk en colleges over hoe een landschap met droogte en natte winters omgaat.",
+      description: null, url: "https://example.org", main_field: "Water & Oceans", location: "Netherlands", location_details: "Wageningen",
+      hours_per_week: "full-time (2 weeks)", duration: "2 weken in juli", costs: "Costs money", costs_details: "€ 350",
+      languages: ["English"], deadline_status: "Closed", next_deadline: null,
+    },
+    why: {
+      nl: ["Veel buiten zijn en samen iets uitzoeken past bij wat je vertelde."],
+      en: ["Being outside a lot and working something out together fits what you told."],
+    },
+  },
+  {
+    programme: {
+      id: "DEMO-04", name: "Jongerenraad duurzame stad", type: "Youth organisation", host: null,
+      one_liner: "Jongeren die de gemeente gevraagd en ongevraagd adviseren over een duurzame stad.",
+      description: null, url: null, main_field: "Cities & Built Environment", location: "Utrecht", location_details: null,
+      hours_per_week: "flexible", duration: "1 jaar", costs: "Free", costs_details: null,
+      languages: ["Dutch"], deadline_status: "Not announced", next_deadline: null,
+    },
+    why: {
+      nl: ["Je denkt hier mee over je eigen stad, met mensen van je eigen leeftijd."],
+      en: ["Here you think along about your own city, with people your own age."],
+    },
+  },
+  {
+    programme: {
+      id: "DEMO-05", name: "Repair Café op de campus", type: "Network / community", host: "Voorbeeld Studentenvereniging",
+      one_liner: "Om de week repareer je met andere studenten kapotte spullen van bezoekers, van fietslampen tot broodroosters.",
+      description: null, url: "https://example.org", main_field: "Circular Economy & Materials", location: "Utrecht",
+      location_details: "Utrecht Science Park", hours_per_week: "2", duration: null, costs: "Free", costs_details: null,
+      languages: ["Dutch", "English"], deadline_status: "Rolling", next_deadline: null,
+    },
+    why: {
+      nl: ["Je bent hier samen met anderen bezig en ziet meteen wat het oplevert.", "Twee uur per week past ruim binnen de tijd die je noemde."],
+      en: ["Here you work together with others and see the result straight away.", "Two hours a week fits well within the time you named."],
+    },
+  },
+  {
+    programme: {
+      id: "DEMO-06", name: "Voedselbos in de wijk", type: "Volunteering", host: "Voorbeeld Buurtcollectief",
+      one_liner: "Om de week op zaterdag werk je met buurtbewoners in een jong voedselbos: planten, snoeien en oogsten.",
+      description: null, url: "https://example.org", main_field: "Food & Agriculture", location: "Utrecht",
+      location_details: "Aan de rand van de stad", hours_per_week: "4", duration: null, costs: "Free",
+      costs_details: null, languages: ["Dutch"], deadline_status: "Rolling", next_deadline: null,
+    },
+    why: {
+      nl: ["Je bent hier buiten en met anderen aan het werk. Dat past bij het moment dat je beschreef.", "Vier uur om de week blijft binnen de tijd die je noemde."],
+      en: ["Here you work outside and with others. That fits the moment you described.", "Four hours every other week stays within the time you named."],
+    },
+  },
+  {
+    programme: {
+      id: "DEMO-07", name: "Cursus circulair ontwerpen", type: "Course / training", host: "Voorbeeld Academie",
+      one_liner: "In zes weken leer je hoe je een product zo ontwerpt dat het gerepareerd en hergebruikt kan worden.",
+      description: null, url: "https://example.org", main_field: "Circular Economy & Materials", location: "Online",
+      location_details: null, hours_per_week: "3", duration: "6 weken", costs: "Costs money", costs_details: "€ 45",
+      languages: ["English"], deadline_status: "Open", next_deadline: "2027-01-15",
+    },
+    why: {
+      nl: ["Je maakt hier zelf iets, en dat sluit aan bij wat je vertelde."],
+      en: ["You make something yourself here, and that connects to what you told."],
+    },
+  },
+  {
+    programme: {
+      id: "DEMO-08", name: "Studentenadviesbureau Groen", type: "Student consultancy", host: "Voorbeeld Studentenstichting",
+      one_liner: null,
+      description:
+        "Met een team van vier studenten werk je een semester lang aan een vraag van een klein bedrijf dat duurzamer wil werken. Je doet onderzoek, praat met de mensen in het bedrijf en levert aan het eind een advies op dat ze echt kunnen uitvoeren. Een oud-student begeleidt je team.",
+      url: "https://example.org", main_field: "Sustainable Business & Finance", location: "Utrecht", location_details: null,
+      hours_per_week: "6-8", duration: "1 semester", costs: "Free", costs_details: null,
+      languages: ["Dutch", "English"], deadline_status: "Open", next_deadline: "2027-02-12",
+    },
+    why: {
+      nl: ["Je werkt in een klein team aan een echte vraag. Dat past bij wat je vertelde.", "Zes tot acht uur per week is wat je zei dat je hebt."],
+      en: ["You work in a small team on a real question. That fits what you told.", "Six to eight hours a week is what you said you have."],
+    },
+  },
+  {
+    programme: {
+      id: "DEMO-09", name: "Fellowship jonge klimaatmakers", type: "Fellowship / programme", host: "Voorbeeld Fonds",
+      one_liner: "Vijf maanden lang werk je aan een eigen klimaatproject, met trainingen en een mentor uit de praktijk.",
+      description: null, url: "https://example.org", main_field: "Climate & Energy", location: "Netherlands and online",
+      location_details: "Trainingsdagen in Utrecht en Zwolle", hours_per_week: "4-6", duration: "5 maanden", costs: "Free",
+      costs_details: null, languages: ["Dutch", "English"], deadline_status: "Not announced", next_deadline: null,
+    },
+    why: {
+      nl: ["Je bouwt hier aan iets van jezelf, met mensen om je heen die meedenken."],
+      en: ["Here you build something of your own, with people around you who think along."],
+    },
+  },
+  {
+    programme: {
+      id: "DEMO-10", name: "Eetclub zonder afval", type: "Network / community", host: null,
+      one_liner: "Elke maand kook je met andere studenten van eten dat over is, en praat je over wat er beter kan.",
+      description: null, url: null, main_field: "Food & Agriculture", location: "Utrecht", location_details: "Wisselende keukens in de stad",
+      hours_per_week: "2", duration: null, costs: "Free", costs_details: null,
+      languages: ["Dutch", "English"], deadline_status: "Rolling", next_deadline: null,
+    },
+    why: {
+      nl: ["Je doet hier iets samen met anderen. Dat kwam terug in wat je vertelde.", "Een avond per maand past ruim binnen de tijd die je noemde."],
+      en: ["You do something together with others here. That came back in what you told.", "One evening a month fits well within the time you named."],
+    },
+  },
+];
+
+// Pretend alumni for the demo page. They are invented: none of them is a real person, and the
+// LinkedIn links lead nowhere.
+const pretendAlumnus = (number: number, name: string, work: string, study: string, interests: string, fields: string[]): Alumnus => ({
+  id: `demo-alumnus-${number}`,
+  name,
+  current_occupation: work,
+  previous_occupation: number % 2 ? "Trainee bij een voorbeeldgemeente" : null,
+  bachelor: "BSc Global Sustainability Science",
+  master: study,
+  interests,
+  linkedin_url: "https://www.linkedin.com/in/voorbeeld",
+  fields,
+  requested: null,
+});
+
+const PRETEND_ALUMNI: Alumnus[] = [
+  pretendAlumnus(1, "Noor Voorbeeld", "Ecoloog bij een voorbeeldbureau", "MSc Sustainable Development", "Biodiversity, nature restoration", ["Nature & Biodiversity"]),
+  pretendAlumnus(2, "Daan Proef", "Adviseur energietransitie bij een voorbeeldgemeente", "MSc Energy Science", "Energy transition, grid congestion, policy", ["Climate & Energy", "Policy & Governance"]),
+  pretendAlumnus(3, "Iris Test", "Projectleider circulair bouwen", "MSc Innovation Sciences", "Circular economy, LCA, urban planning", ["Circular Economy & Materials", "Cities & Built Environment"]),
+  pretendAlumnus(4, "Sam Verzonnen", "Onderzoeker waterbeheer", "MSc Water Science and Management", "Water management, climate adaptation", ["Water & Oceans", "Climate & Energy"]),
+  pretendAlumnus(5, "Lotte Bedacht", "Beleidsmedewerker voedsel bij een voorbeeldprovincie", "MSc Sustainable Development", "Agriculture, sustainable food environments", ["Food & Agriculture"]),
+  pretendAlumnus(6, "Milan Nep", "Consultant duurzame financiering", "MSc Sustainable Business and Innovation", "Sustainable finance, ESG", ["Sustainable Business & Finance"]),
+  pretendAlumnus(7, "Yara Fictief", "Programmamaker klimaat bij een voorbeeldstichting", "MSc Sustainable Development", "Climate change, climate communication", ["Climate & Energy", "Education, Activism & Engagement"]),
+  pretendAlumnus(8, "Jesse Voorbeeld", "Analist energiemarkten", "MSc Energy Science", "Energy markets, renewables", ["Climate & Energy"]),
+  pretendAlumnus(9, "Fenna Proef", "Adviseur klimaatadaptatie", "MSc Water Science and Management", "Klimaatadaptatie, energietransitie", ["Climate & Energy"]),
+  pretendAlumnus(10, "Ruben Test", "Ontwikkelaar windparken", "MSc Energy Science", "Offshore wind, energy systems", ["Climate & Energy"]),
+  pretendAlumnus(11, "Sara Verzonnen", "Beleidsadviseur warmtetransitie", "MSc Sustainable Development", "Energy transition, public sector", ["Climate & Energy", "Policy & Governance"]),
+];
 
 export function fakeBackend(): Backend {
   const student: Student = { id: "demo-student", email: "demo@example.org", language: "nl", consent_given_at: null };
   let conversation: Conversation | null = null;
   let messages: ChatMessage[] = [];
   let analysis: Analysis | null = null;
+  let batch: Batch | null = null;
+  // The pretend tracker. It starts empty, like a real student's, and follows the likes.
+  let tracked: Tracked[] = [];
+  let alumni = PRETEND_ALUMNI;
   let count = 0;
   const id = (kind: string) => `demo-${kind}-${++count}`;
   const lines = () => SCRIPT[conversation?.language ?? "nl"];
@@ -97,7 +274,7 @@ export function fakeBackend(): Backend {
       version: (analysis?.version ?? 0) + 1,
       route,
       points: [...(analysis?.points.filter((existing) => existing.source === "cv") ?? []), ...points],
-      practical_constraints: second ? { hours_per_week: 8, languages: ["Dutch", "English"], locations: ["Utrecht", "Online"], paid: "unpaid_ok" } : {},
+      practical_constraints: second ? { hours_per_week: 8, languages: ["Dutch", "English"], locations: ["Netherlands"], paid: "unpaid_ok" } : {},
       avoid: [],
       open_questions: [dutch ? "Direct effect zien, of werken aan beleid voor de lange termijn?" : "Seeing a direct effect, or working on long-term policy?"],
       written_by: "guide",
@@ -120,6 +297,7 @@ export function fakeBackend(): Backend {
       };
       messages = [];
       analysis = null;
+      batch = null;
       onProgress?.({ type: "conversation", conversation });
       await write(lines().welcome, onProgress);
       return { ok: true, text: lines().welcome, conversation, analysis };
@@ -144,7 +322,7 @@ export function fakeBackend(): Backend {
       const answers = said().length;
       // Like the real guide, the pretend one writes down what you say from your first answer on,
       // offers the analysis when it has enough, and goes on when you want to tell more.
-      const wantsToSee = /\b(ja|yes|laat|show|zien|see|graag|sure|ok|oke|oké)\b/i.test(text);
+      const wantsToSee = /\b(ja|yes|laat|show|zien|see|sure|ok|oke|oké)\b/i.test(text);
       if (!conversation.presented_at && (answers <= 2 || !wantsToSee)) {
         analysis = buildAnalysis(conversation.route, conversation.language);
         const reply = answers === 1 ? lines().second : answers === 2 ? lines().offer : lines().more;
@@ -157,16 +335,6 @@ export function fakeBackend(): Backend {
       conversation = { ...conversation, step: 3, presented_at: conversation.presented_at ?? now() };
       await write(reply, onProgress, true);
       return { ok: true, text: reply, conversation, analysis };
-    }
-
-    // "Show what you have": the analysis as it is now goes on screen.
-    if (body.action === "show") {
-      if (!analysis || analysis.points.length === 0) return { ok: false, code: "nothing_to_show" };
-      const first = conversation.presented_at === null;
-      conversation = { ...conversation, step: 3, presented_at: conversation.presented_at ?? now() };
-      if (!first) return { ok: true, conversation, analysis };
-      await write(lines().present, onProgress);
-      return { ok: true, text: lines().present, conversation, analysis };
     }
 
     if (body.action === "open") {
@@ -221,5 +389,116 @@ export function fakeBackend(): Backend {
       await pause(500);
       return { ok: true, delivered: false }; // like the test version: saved, not sent
     },
+    recommend,
+    more,
+    // A like or dislike is kept in memory, so the cards come back with the answers on them.
+    // Like the real database, a like puts the programme on the tracker, and taking the like back
+    // takes it off while it is still in "saved".
+    react: async (_conversationId, cardId, reaction) => {
+      await pause(150);
+      const card = batch ? allCards(batch).find((one) => one.id === cardId) : undefined;
+      if (!batch || !card) return { ok: false, code: "not_found" };
+      batch = withReaction(batch, cardId, reaction);
+      const rowId = `demo-tracked-${card.programme.id}`;
+      if (reaction === "like" && !tracked.some((item) => item.id === rowId)) {
+        const item = readTracked({ id: rowId, stage: "saved", programme: card.programme }, now().slice(0, 10));
+        if (item) tracked = [...tracked, item];
+      } else if (reaction !== "like" && card.reaction === "like") {
+        tracked = tracked.filter((item) => item.id !== rowId || item.stage !== "saved");
+      }
+      return { ok: true };
+    },
+    // The pretend alumni of the fields on the cards. A request is "saved, not sent", like on
+    // the test version: nothing goes anywhere from the demo page.
+    alumni: async () => {
+      await pause(300);
+      const shown = new Set((batch ? allCards(batch) : []).flatMap((card) => programmeFields(card.programme)));
+      return {
+        ok: true,
+        alumni: alumni
+          .map((alumnus) => ({ ...alumnus, fields: alumnus.fields.filter((field) => shown.has(field)) }))
+          .filter((alumnus) => alumnus.fields.length > 0),
+      };
+    },
+    requestAlumnus: async (_conversationId, request) => {
+      await pause(600);
+      if (!alumni.some((alumnus) => alumnus.id === request.alumnusId)) return { ok: false, code: "alumnus_not_found" };
+      alumni = withRequest(alumni, request.alumnusId, "not_sent");
+      return { ok: true, delivered: false };
+    },
+    loadTracker: async () => {
+      await pause(200);
+      return tracked.map((item) => ({ ...item }));
+    },
+    moveTracked: async (rowId, stage) => {
+      tracked = moveTo(tracked, rowId, stage);
+    },
+    removeTracked: async (rowId) => {
+      tracked = takeOff(tracked, rowId);
+    },
   };
+
+  // Pretend cards. Like the real ones they rest on the analysis: every reason points at a point,
+  // and shows the words the visitor typed. The numbers are made up, and the pretend database is
+  // small on purpose: after "show more" once, everything that fits has been shown, so the honest
+  // "that was all of them" can be seen here too.
+  async function recommend(): Promise<CardsResult> {
+    if (!conversation || !analysis || analysis.points.length === 0) return { ok: false, code: "not_presented" };
+    if (analysis.confirmed_at === null) return { ok: false, code: "not_confirmed" };
+    if (batch) return { ok: true, batch };
+    // About as long as the real search, which took 25 to 35 seconds on the test project on
+    // 12 December 2026. So the waiting screen with the bridge can be judged here.
+    await pause(31_000);
+    batch = nextBatch(1, []);
+    return { ok: true, batch };
+  }
+
+  // Pretend "show more". Like the real one it wants a like or a dislike on every card first,
+  // never shows a programme twice, and says so when nothing is left.
+  async function more(): Promise<CardsResult> {
+    if (!batch) return recommend();
+    const shown = allCards(batch);
+    if (shown.some((card) => card.reaction === null)) return { ok: false, code: "not_answered" };
+    if (shown.length >= PRETEND_PROGRAMMES.length) return { ok: false, code: "nothing_left" };
+    await pause(31_000);
+    batch = nextBatch(batch.batch_number + 1, shown);
+    return { ok: true, batch };
+  }
+
+  // The next five pretend programmes, after the ones in `earlier`.
+  function nextBatch(number: number, earlier: Card[]): Batch {
+    const practical = analysis?.practical_constraints ?? {};
+    const filtered = Object.keys(practical).length > 0;
+    const points = analysis?.points ?? [];
+    const language = conversation?.language ?? "nl";
+    const candidates = PRETEND_PROGRAMMES.length;
+    const chosen = PRETEND_PROGRAMMES.slice(earlier.length, earlier.length + 5);
+    return {
+      id: id("batch"),
+      batch_number: number,
+      created_at: now(),
+      filters: {
+        languages: practical.languages ?? [],
+        locations: practical.locations ?? [],
+        hours_per_week: practical.hours_per_week ?? null,
+        paid_only: practical.paid === "paid_only",
+        exclusions: [],
+        removed: { language: 0, location: filtered ? 3 : 0, hours: filtered ? 1 : 0, paid: 0, avoid: 0 },
+        ...(earlier.length > 0 ? { seen: earlier.length } : {}),
+      },
+      total: candidates + (filtered ? 4 : 0),
+      candidates,
+      cards: chosen.map(({ programme, why }, index) => ({
+        id: id("card"),
+        position: index + 1,
+        reaction: null,
+        closed: programme.deadline_status === "Closed",
+        programme,
+        why: why[language].slice(0, points.length).map((text, at) => ({ text, point_id: points[at].id, quote: points[at].quote })),
+      })),
+      earlier,
+      left: candidates - earlier.length - chosen.length,
+      analysis_changed: false,
+    };
+  }
 }

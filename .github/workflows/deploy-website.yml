@@ -1,12 +1,20 @@
 name: Deploy website
 
-# Builds the website against the LIVE Supabase project and publishes it to GitHub Pages.
-# The two values come from repository variables (Settings → Secrets and variables → Actions →
+# Publishes two versions of the website to GitHub Pages, together:
+# - the live website, built from the branch `main` against the LIVE Supabase project, at the
+#   website's own address
+# - the test website, built from the branch `test-site` against the TEST Supabase project, at
+#   the same address with /test/ behind it
+# GitHub Pages replaces everything it holds with each publication, so both are built every time,
+# whichever of the two changed. `npm run deploy:test-site` moves the branch `test-site` to the
+# commit you are on, and that starts this workflow.
+#
+# The four values come from repository variables (Settings → Secrets and variables → Actions →
 # Variables). They are public values. Secret keys never go here.
 
 on:
   push:
-    branches: [main]
+    branches: [main, test-site]
   workflow_dispatch:
 
 permissions:
@@ -22,30 +30,88 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - name: Get the live website (branch main)
+        uses: actions/checkout@v5
+        with:
+          ref: main
+          path: live
+      - name: Look whether there is a test website (branch test-site)
+        id: test
+        run: |
+          if git -C live ls-remote --exit-code --heads origin test-site > /dev/null; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Get the test website
+        if: steps.test.outputs.exists == 'true'
+        uses: actions/checkout@v5
+        with:
+          ref: test-site
+          path: test
       - uses: actions/setup-node@v5
         with:
           node-version: 24
           cache: npm
+          cache-dependency-path: "*/package-lock.json"
       - name: Check repository variables
         env:
-          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+          LIVE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          LIVE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+          TEST_URL: ${{ vars.TEST_VITE_SUPABASE_URL }}
+          TEST_KEY: ${{ vars.TEST_VITE_SUPABASE_PUBLISHABLE_KEY }}
+          HAS_TEST: ${{ steps.test.outputs.exists }}
         run: |
-          if [ -z "$VITE_SUPABASE_URL" ] || [ -z "$VITE_SUPABASE_PUBLISHABLE_KEY" ]; then
+          if [ -z "$LIVE_URL" ] || [ -z "$LIVE_KEY" ]; then
             echo "Set the VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY repository variables first (see SETUP.md)."
             exit 1
           fi
-      - run: npm ci
-      - run: npm run typecheck
-      - run: npm test
-      - run: npm run build
+          if [ "$HAS_TEST" = "true" ] && { [ -z "$TEST_URL" ] || [ -z "$TEST_KEY" ]; }; then
+            echo "Set the TEST_VITE_SUPABASE_URL and TEST_VITE_SUPABASE_PUBLISHABLE_KEY repository variables first (see SETUP.md)."
+            exit 1
+          fi
+          if [ "$HAS_TEST" = "true" ] && [ "$TEST_URL" = "$LIVE_URL" ]; then
+            echo "The test website would talk to the live project: TEST_VITE_SUPABASE_URL is the same as VITE_SUPABASE_URL."
+            exit 1
+          fi
+
+      - name: Build the live website
+        working-directory: live
+        run: |
+          npm ci
+          npm run typecheck
+          npm test
+          npm run build
         env:
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
           VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+
+      - name: Build the test website
+        if: steps.test.outputs.exists == 'true'
+        working-directory: test
+        run: |
+          npm ci
+          npm run typecheck
+          npm test
+          npm run build
+        env:
+          VITE_SUPABASE_URL: ${{ vars.TEST_VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.TEST_VITE_SUPABASE_PUBLISHABLE_KEY }}
+
+      - name: Put the two together
+        run: |
+          mkdir site
+          cp -R live/dist/. site/
+          if [ -d test/dist ]; then
+            # The test website asks search engines to stay away.
+            sed -i 's|</head>|<meta name="robots" content="noindex" /></head>|' test/dist/index.html
+            grep -q 'name="robots"' test/dist/index.html
+            mkdir site/test
+            cp -R test/dist/. site/test/
+          fi
       - uses: actions/upload-pages-artifact@v4
         with:
-          path: dist
+          path: site
 
   deploy:
     needs: build

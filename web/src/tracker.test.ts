@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { inStage, moveTo, nextStage, previousStage, STAGES, takeOff, type Tracked } from "./tracker";
+import { inStage, moveTo, nextStage, previousStage, readTracked, STAGES, takeOff, type Tracked, type TrackedRow } from "./tracker";
 
 const items: Tracked[] = [
-  { id: "p1", name: "Climate challenge", organisation: "Example", kind: "Challenge", stage: "saved" },
-  { id: "p2", name: "Circular traineeship", organisation: "Example", kind: "Traineeship", stage: "saved" },
-  { id: "p3", name: "Energy fellowship", organisation: "Example", kind: "Fellowship", stage: "applied" },
+  { id: "p1", name: "Climate challenge", organisation: "Example", type: "Competition / challenge", stage: "saved" },
+  { id: "p2", name: "Circular traineeship", organisation: "Example", type: "Traineeship", stage: "saved" },
+  { id: "p3", name: "Energy fellowship", organisation: null, type: "Fellowship", stage: "applied" },
 ];
 const names = (list: Tracked[]) => list.map((item) => item.id);
 
@@ -57,5 +57,47 @@ describe("the tracker", () => {
     takeOff(items, "p1");
     expect(items[0].stage).toBe("saved");
     expect(items).toHaveLength(3);
+  });
+});
+
+describe("a row of the database", () => {
+  const row: TrackedRow = {
+    id: "row-1",
+    stage: "applied",
+    programme: { name: "Climate challenge", host: "Example", type: "Competition / challenge", url: "https://example.org/challenge", deadline_status: "Open", next_deadline: "2027-02-01" },
+  };
+  const today = "2026-12-13";
+
+  it("becomes what the tracker shows", () => {
+    expect(readTracked(row, today)).toEqual({
+      id: "row-1",
+      name: "Climate challenge",
+      organisation: "Example",
+      type: "Competition / challenge",
+      deadline: "2027-02-01",
+      url: "https://example.org/challenge",
+      stage: "applied",
+    });
+  });
+
+  it("shows a deadline only while it is still ahead", () => {
+    expect(readTracked(row, "2027-02-01")?.deadline).toBe("2027-02-01");
+    expect(readTracked(row, "2027-02-02")?.deadline).toBeUndefined();
+    expect(readTracked({ ...row, programme: { ...row.programme!, next_deadline: null } }, today)?.deadline).toBeUndefined();
+    expect(readTracked({ ...row, programme: { ...row.programme!, deadline_status: "Closed" } }, today)?.deadline).toBeUndefined();
+  });
+
+  it("only makes a link of a real web address", () => {
+    expect(readTracked({ ...row, programme: { ...row.programme!, url: "javascript:alert(1)" } }, today)?.url).toBeUndefined();
+    expect(readTracked({ ...row, programme: { ...row.programme!, url: null } }, today)?.url).toBeUndefined();
+  });
+
+  it("can do without an organisation", () => {
+    expect(readTracked({ ...row, programme: { ...row.programme!, host: null } }, today)?.organisation).toBeNull();
+  });
+
+  it("is left out when its programme is gone or its stage is not one of the three", () => {
+    expect(readTracked({ ...row, programme: null }, today)).toBeNull();
+    expect(readTracked({ ...row, stage: "rejected" }, today)).toBeNull();
   });
 });

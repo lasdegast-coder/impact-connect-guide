@@ -1,3 +1,4 @@
+import { TYPE_TEXTS } from "../cards";
 import { useFocusOnMount } from "../components/focus";
 import { Icon, type IconName } from "../components/Icon";
 import { type Language, t, type TextKey } from "../i18n";
@@ -11,28 +12,57 @@ const STAGE_TEXTS: Record<Stage, { name: TextKey; empty: TextKey; icon: IconName
 
 // The tracker: the programmes a student saved, in three stages next to each other (under each
 // other on a phone). Every programme has a button to the next stage, a way back, and a way off
-// the tracker. The rules are in tracker.ts.
+// the tracker. The rules are in tracker.ts, and useTracker.ts reads and saves the rows.
 export function Tracker({
   language,
   items,
-  building,
+  status,
+  unsaved,
+  onRetry,
   onMove,
   onRemove,
 }: {
   language: Language;
   items: Tracked[];
-  // True while the recommendations are not built yet: the tracker then says why it is empty.
-  building: boolean;
+  status: "loading" | "ready" | "error";
+  unsaved: boolean; // a move or a removal could not be saved
+  onRetry: () => void;
   onMove: (id: string, stage: Stage) => void;
   onRemove: (id: string) => void;
 }) {
   const section = useFocusOnMount<HTMLElement>();
   const day = new Intl.DateTimeFormat(language === "nl" ? "nl-NL" : "en-GB", { day: "numeric", month: "long", year: "numeric" });
   const stageName = (stage: Stage) => t(language, STAGE_TEXTS[stage].name);
+  // The type in the student's language. A type the website has no text for is shown as the sheet has it.
+  const typeName = (type: string) => (TYPE_TEXTS[type] ? t(language, TYPE_TEXTS[type]) : type);
+
+  if (status !== "ready") {
+    return (
+      <section className="tracker" ref={section} tabIndex={-1} aria-label={t(language, "navTracker")}>
+        {status === "loading" && (
+          <p className="muted" role="status">
+            {t(language, "loading")}
+          </p>
+        )}
+        {status === "error" && (
+          <div className="notice notice-error" role="alert">
+            <p>{t(language, "trackerLoadError")}</p>
+            <button type="button" className="secondary" onClick={onRetry}>
+              {t(language, "tryAgain")}
+            </button>
+          </div>
+        )}
+      </section>
+    );
+  }
 
   return (
     <section className="tracker" ref={section} tabIndex={-1} aria-label={t(language, "navTracker")}>
-      {building && <p className="tracker-note">{t(language, "trackerBuilding")}</p>}
+      {unsaved && (
+        <div className="notice notice-error" role="alert">
+          <p>{t(language, "trackerSaveError")}</p>
+        </div>
+      )}
       <div className="tracker-board">
         {STAGES.map((stage) => {
           const list = inStage(items, stage);
@@ -51,9 +81,7 @@ export function Tracker({
                   {list.map((item) => (
                     <li key={item.id} className="tracker-card">
                       <p className="tracker-name">{item.name}</p>
-                      <p className="tracker-meta">
-                        {item.organisation}, {item.kind}
-                      </p>
+                      <p className="tracker-meta">{[item.organisation, typeName(item.type)].filter(Boolean).join(", ")}</p>
                       {item.deadline && (
                         <p className="tracker-deadline">
                           <Icon name="calendar" />

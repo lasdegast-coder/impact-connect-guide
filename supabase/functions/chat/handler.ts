@@ -3,13 +3,12 @@
 //   start       a new conversation: route, language and (optionally) a CV or experience text
 //   message     the student says something, the guide answers
 //   retry       the guide's answer failed, try that turn again
-//   show        the student pressed "Show what you have": the analysis goes on screen as it is
 //   open        go to the analysis screen (step 3) or the check screen (step 4)
 //   correct     the student rewrites one point of the analysis in their own words
 //   confirm     the student confirms the analysis (step 5)
 //   choose      "show my recommendations" (step 6) or "I still don't know where I stand" (step 9)
 //
-// start, message, retry, show and confirm answer as a stream, so the guide's text appears while
+// start, message, retry and confirm answer as a stream, so the guide's text appears while
 // it is written. The others answer with JSON.
 //
 // Rules that are checked here, in code:
@@ -17,9 +16,12 @@
 //   conversations.
 // - Limits: messages a day, conversations a day, messages in one conversation, text lengths.
 //   These are fuses against cost and abuse. An ordinary student never reaches them.
-// - The question round has no limit: the content decides, and the guide offers the analysis when
-//   it has enough. The student can ask for it at any moment with the button, and then the website
-//   shows it, whatever the guide does.
+// - The question round has no maximum: the guide offers the analysis when it has a real picture
+//   of the student. There is no button that skips the conversation. On the island and land routes
+//   the guide can't show the analysis on its own before the student has given ten answers
+//   (MIN_ANSWERS_BEFORE_ANALYSIS in _shared/analysis.ts, checked in conversation.ts).
+// - Nobody is left without their analysis: with the last message a conversation can take, the
+//   website shows the analysis as it is, whatever the guide does.
 // The analysis rules (literal quotes, no contact details) are in _shared/analysis.ts.
 
 import {
@@ -115,8 +117,6 @@ async function handle(request: Request, dependencies: ChatDependencies): Promise
       return message(context);
     case "retry":
       return retry(context);
-    case "show":
-      return show(context);
     case "open":
       return open(context);
     case "correct":
@@ -237,48 +237,36 @@ async function message({ store, callModel, now, student, body }: Context): Promi
       });
     }
 
-    // There is no limit on the number of answers. The guide offers the analysis when it has
-    // enough, and the student can ask for it at any moment (the action "show").
+    // This is the last message the conversation can take, and the analysis was never on screen.
+    // The website shows it now as it is. That is decided here, in code, so it doesn't depend on
+    // what the guide does next (or on Claude being reachable).
+    if (answersGiven === CONVERSATION_MESSAGE_LIMIT && conversation.presented_at === null) {
+      const analysis = await store.latestAnalysis(conversation.id);
+      if (analysis && analysis.points.length > 0) {
+        conversation = await store.updateConversation(conversation.id, { step: 3, presented_at: now().toISOString() });
+      }
+      await store.addMessage({
+        conversation_id: conversation.id,
+        role: "note",
+        text: LAST_MESSAGE_NOTE,
+        blocks: websiteNote(LAST_MESSAGE_NOTE),
+        step: conversation.step,
+      });
+    }
+
+    // There is no maximum on the number of answers below that fuse. The guide offers the analysis
+    // when it has a real picture of the student.
     await guideTurn({ store, callModel, now, send, conversation });
   });
 }
 
-// What the guide is told when the student asks for the analysis with the button.
-export const SHOW_NOTE = 'The student pressed the button "Show what you have". The website now shows the analysis as ' +
-  "it is. Don't ask a new question. Record what you still can from what the student already said, call " +
-  "update_analysis with present set to true and put what is still missing in the open questions. Then write the " +
-  "short message that goes with the analysis. Say in one sentence that the conversation stays open: they can " +
-  "come back and tell more, and the analysis grows with it.";
-
-// "Show what you have": the student asks for the analysis before the guide offered it. The website
-// shows the analysis as it is at that moment. That is decided here, in code, so it doesn't depend
-// on what the guide does next (or on Claude being reachable). The guide then writes the short
-// message that goes with it.
-async function show({ store, callModel, now, student, body }: Context): Promise<Response> {
-  const found = await ownConversation(store, student, body.conversation_id);
-  if (found instanceof Response) return found;
-  const analysis = await store.latestAnalysis(found.id);
-  // Nothing is written down yet. The website only offers the button once there is something.
-  if (!analysis || analysis.points.length === 0) return refuse(409, "nothing_to_show");
-  if (found.presented_at !== null) {
-    // It was shown before (another tab, a page that was open for a while): open the screen again.
-    return answer({ conversation: await store.updateConversation(found.id, { step: 3 }), analysis });
-  }
-  if (await overDailyLimit(store, student, now)) return refuse(429, "daily_limit");
-  await loadHistory(store, found);
-
-  return streamResponse(async (send) => {
-    const conversation = await store.updateConversation(found.id, { step: 3, presented_at: now().toISOString() });
-    await store.addMessage({
-      conversation_id: conversation.id,
-      role: "note",
-      text: SHOW_NOTE,
-      blocks: websiteNote(SHOW_NOTE),
-      step: conversation.step,
-    });
-    await guideTurn({ store, callModel, now, send, conversation });
-  });
-}
+// What the guide is told with the last message a conversation can take.
+export const LAST_MESSAGE_NOTE = "This was the last message this conversation can take: it has reached its limit. The " +
+  "website now shows the analysis as it is. Don't ask a new question. Record what you still can from what the " +
+  "student already said, call update_analysis with present set to true and put what is still missing in the open " +
+  "questions. Then write the short message that goes with the analysis. Say in one sentence that this conversation " +
+  "is full, and that they can start a new one or ask for a conversation with an adviser with the button at the top " +
+  "of the page.";
 
 async function retry({ store, callModel, now, student, body }: Context): Promise<Response> {
   const found = await ownConversation(store, student, body.conversation_id);

@@ -13,7 +13,8 @@ import { fetchHealth, type Health } from "./health";
 import { type Language, pickLanguage, t } from "./i18n";
 import { AnalysisScreen } from "./screens/AnalysisScreen";
 import { Chat } from "./screens/Chat";
-import { Choice, Recommendations, StillUnsure } from "./screens/Choice";
+import { Cards } from "./screens/Cards";
+import { Choice, StillUnsure } from "./screens/Choice";
 import { HowDialog } from "./screens/HowItWorks";
 import { Login } from "./screens/Login";
 import { Profile } from "./screens/Profile";
@@ -22,7 +23,7 @@ import { Start } from "./screens/Start";
 import { TalkDialog } from "./screens/Talk";
 import { Tracker } from "./screens/Tracker";
 import { getConfig, getSupabase } from "./supabase";
-import { moveTo, takeOff, type Tracked } from "./tracker";
+import { useTracker } from "./useTracker";
 import { type Guide, useGuide } from "./useGuide";
 
 const LANGUAGE_KEY = "impact-connect-guide.language";
@@ -39,9 +40,8 @@ type View = "guide" | "tracker" | "profile";
 
 type Auth = { state: "loading" } | { state: "signed-out" } | { state: "signed-in"; userId: string; email: string };
 
-// The demo page (demo.html) shows the same screens with a pretend student and a pretend guide,
-// and a few pretend programmes on the tracker.
-export type Demo = { backend: Backend; userId: string; email: string; tracker: Tracked[] };
+// The demo page (demo.html) shows the same screens with a pretend student and a pretend guide.
+export type Demo = { backend: Backend; userId: string; email: string };
 
 export function App({ demo }: { demo?: Demo }) {
   const [language, setLanguage] = useState<Language>(() =>
@@ -50,7 +50,8 @@ export function App({ demo }: { demo?: Demo }) {
   const [auth, setAuth] = useState<Auth>({ state: "loading" });
   const [connection, setConnection] = useState<Connection>({ state: "loading" });
   const userId = auth.state === "signed-in" ? auth.userId : null;
-  const guide = useGuide(userId, demo?.backend ?? realBackend);
+  const backend = demo?.backend ?? realBackend;
+  const guide = useGuide(userId, backend);
   const { student, conversation, status } = guide.state;
 
   // The student can step from the analysis back into the conversation ("I want to add something").
@@ -63,9 +64,9 @@ export function App({ demo }: { demo?: Demo }) {
   // What the menu at the side shows: the guide (the steps of the conversation), the tracker or
   // the profile.
   const [view, setView] = useState<View>("guide");
-  // The programmes on the tracker. Until the recommendations are built (phase 3) only the demo
-  // has any, and they are kept in memory. After that they come from the database.
-  const [tracked, setTracked] = useState<Tracked[]>(demo?.tracker ?? []);
+  // The programmes on the tracker: what the student gave a like, and the stage each one is in.
+  // They are read again each time the tracker opens.
+  const tracked = useTracker(userId, backend, view === "tracker");
   const [theme, setTheme] = useState<Theme>(() => pickTheme(readSaved(THEME_KEY)));
   // The menu at the side. "auto" shows it on a wide screen and hides it on a phone, until the
   // student opens or closes it themself.
@@ -244,6 +245,10 @@ export function App({ demo }: { demo?: Demo }) {
             Impact <BridgeMark /> Connect
           </span>{" "}
           <span className="brand-kind">{t(language, "appKind")}</span>
+          {/* On the test project the bar says so, so nobody mistakes this website for the real one. */}
+          {connection.state === "connected" && connection.health.environment === "test" && (
+            <span className="brand-test">{t(language, "testBadge")}</span>
+          )}
         </span>
         <span className="top-actions">
           {signedIn && (
@@ -356,10 +361,12 @@ export function App({ demo }: { demo?: Demo }) {
             {tracker && (
               <Tracker
                 language={language}
-                items={tracked}
-                building={!demo}
-                onMove={(id, stage) => setTracked((items) => moveTo(items, id, stage))}
-                onRemove={(id) => setTracked((items) => takeOff(items, id))}
+                items={tracked.items}
+                status={tracked.status}
+                unsaved={tracked.unsaved}
+                onRetry={tracked.retry}
+                onMove={tracked.move}
+                onRemove={tracked.remove}
               />
             )}
             {signedIn && inGuide && starting && (
@@ -383,6 +390,7 @@ export function App({ demo }: { demo?: Demo }) {
                 inChat={inChat}
                 setInChat={setInChat}
                 onTalk={() => setTalkOpen(true)}
+                onTracker={() => show("tracker")}
               />
             )}
             {!hasMenu && connection.state !== "error" && (
@@ -457,12 +465,14 @@ function CurrentScreen({
   inChat,
   setInChat,
   onTalk,
+  onTracker,
 }: {
   language: Language;
   guide: Guide;
   inChat: boolean;
   setInChat: (inChat: boolean) => void;
   onTalk: () => void;
+  onTracker: () => void;
 }) {
   const step = guide.state.conversation?.step ?? 2;
   const screen = inChat ? "chat" : screenForStep(step);
@@ -476,7 +486,7 @@ function CurrentScreen({
     case "choice":
       return <Choice language={language} guide={guide} reaction={guide.state.reaction} onReply={() => setInChat(true)} />;
     case "recommendations":
-      return <Recommendations language={language} guide={guide} onTalk={onTalk} />;
+      return <Cards key={guide.state.conversation?.id} language={language} guide={guide} onTalk={onTalk} onTracker={onTracker} />;
     case "talk":
       return <StillUnsure language={language} guide={guide} />;
   }

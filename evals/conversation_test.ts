@@ -7,12 +7,16 @@ import { fixedAnswers, scenario } from "./test_helpers.ts";
 const energy = { category: "energy", text: "Je krijgt energie van veldwerk.", quote: "veldwerk vond ik het leukst", field: null };
 const time = { category: "time", text: "Je hebt 8 uur per week.", quote: "8 uur per week", field: null };
 
+// The scripted guide shows the analysis as if the student asked for it, so these short test
+// conversations don't need ten answers first.
+const ASKED = { present: true, student_wants_it_now: true };
+
 Deno.test("a whole conversation: questions, analysis, corrections on the check screen, confirmation", async () => {
   const guide = scriptedModel([
     { text: "Welkom! Welk moment gaf je energie?" },
     { tool: { add_points: [energy] } },
     { text: "Veldwerk dus. Hoeveel tijd heb je?" },
-    { tool: { add_points: [time], present: true } },
+    { tool: { add_points: [time], ...ASKED } },
     { text: "Dit is wat ik van je heb begrepen." },
     { text: "Dank je, ik heb het aangepast." },
   ]);
@@ -43,42 +47,23 @@ Deno.test("a whole conversation: questions, analysis, corrections on the check s
   assert(trace.spend.guide.cost_usd > 0);
 });
 
-Deno.test("a student who presses the button sees the analysis at once, and the press is in the transcript", async () => {
+Deno.test("the test conversations run against the real chat function, so its floor of ten answers holds here too", async () => {
+  // The scripted guide tries to show the analysis after one answer, without the student asking.
   const guide = scriptedModel([
     { text: "Welkom! Welk moment gaf je energie?" },
-    { tool: { add_points: [energy] } },
-    { text: "Veldwerk dus. Hoeveel tijd heb je?" },
-    { tool: { present: true } },
-    { text: "Dit is wat ik tot nu toe van je heb begrepen." },
+    { tool: { add_points: [energy], present: true } },
+    { text: "Veldwerk dus. Wat maakte dat goed?" },
+    { text: "En verder?" },
   ]);
-  const student = fixedAnswers([]);
+  const student = fixedAnswers(["samen buiten zijn"]);
   const trace = await runScenario(
-    scenario({ lines: { 1: "veldwerk vond ik het leukst" }, pressesShowAfter: 1, maxMessages: 3 }),
+    scenario({ lines: { 1: "veldwerk vond ik het leukst" }, maxMessages: 2 }),
     { guide: guide.callModel, student: student.callModel },
   );
-
-  assertEquals(trace.problem, null);
-  assertEquals(trace.shownAfter, 1);
-  assertEquals(trace.entries.map((entry) => entry.who), ["guide", "student", "guide", "website", "guide"]);
-  assertEquals(trace.entries[3], { who: "website", text: 'The student pressed the button "Show what you have".' });
-  assertEquals(trace.entries.at(-1), { who: "guide", text: "Dit is wat ik tot nu toe van je heb begrepen.", replyTo: 1, shown: true });
-  // The press is not a message: the student's model was never asked for one.
-  assertEquals(student.requests.length, 0);
-  assertEquals(trace.studentMessages.length, 1);
-});
-
-Deno.test("while nothing is written down the button isn't there, and the student talks on", async () => {
-  const guide = scriptedModel([{ text: "Welkom! Welk moment gaf je energie?" }, { text: "Mag ook iets kleins zijn." }, { text: "Oké." }]);
-  const student = fixedAnswers(["geen idee"]);
-  const trace = await runScenario(
-    scenario({ lines: { 1: "idk" }, pressesShowAfter: 1, maxMessages: 2, expect: { analysis: "not_shown" } }),
-    { guide: guide.callModel, student: student.callModel },
-  );
-
   assertEquals(trace.problem, null);
   assertEquals(trace.shownAfter, null);
-  assertEquals(trace.entries.map((entry) => entry.who), ["guide", "student", "guide", "website", "student", "guide"]);
-  assert((trace.entries[3] as { text: string }).text.includes("was not there yet"));
+  assertEquals(trace.entries.map((entry) => entry.who), ["guide", "student", "guide", "student", "guide"]);
+  assertEquals(trace.entries.at(-1), { who: "guide", text: "En verder?", replyTo: 2, shown: false });
 });
 
 Deno.test("the student model sees the conversation from the student's side", async () => {
@@ -113,7 +98,7 @@ Deno.test("a student who switches the website's language: every message names th
 Deno.test("literal lines are sent word for word, also after the analysis is shown", async () => {
   const guide = scriptedModel([
     { text: "Welkom!" },
-    { tool: { add_points: [energy], present: true } },
+    { tool: { add_points: [energy], ...ASKED } },
     { text: "Dit heb ik begrepen." },
     { text: "Dat kan met de knop op de pagina." },
     { tool: { add_points: [time], present: true } },

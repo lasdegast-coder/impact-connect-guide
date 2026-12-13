@@ -30,7 +30,7 @@ import { type Scenario, SCENARIOS } from "./scenarios.ts";
 
 // What one conversation costs on average, guide, student and grader together. This is an estimate
 // from before the first run. Replace it with the measured average from a report.
-export const ESTIMATED_COST_PER_CONVERSATION = 0.45;
+export const ESTIMATED_COST_PER_CONVERSATION = 0.6;
 // Few enough that a new Anthropic account doesn't run into its speed limit.
 const AT_THE_SAME_TIME = 3;
 

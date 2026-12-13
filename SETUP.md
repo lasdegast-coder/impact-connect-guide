@@ -42,6 +42,10 @@ You'll add these keys to Supabase in step 2.6.
 3. **Settings → Secrets and variables → Actions → Variables** tab (not the Secrets tab) → add two repository variables:
    - `VITE_SUPABASE_URL` = the **live** Project URL
    - `VITE_SUPABASE_PUBLISHABLE_KEY` = the **live** publishable key
+   - `TEST_VITE_SUPABASE_URL` = the **test** Project URL (set on 13 December 2026)
+   - `TEST_VITE_SUPABASE_PUBLISHABLE_KEY` = the **test** publishable key (set on 13 December 2026)
+
+   The last two are for the test website, which is published next to the live one with `/test/` behind the address. For that, the branch `test-site` may publish to GitHub Pages as well: **Settings → Environments → github-pages → Deployment branches** lists `main` and `test-site` (also set on 13 December 2026).
 4. Send me the repository URL.
 
 ---
@@ -51,7 +55,7 @@ You'll add these keys to Supabase in step 2.6.
 In the project folder:
 
 1. `npx supabase login` opens your browser once to connect your Supabase account.
-2. `npm run deploy:test` deploys the database and server functions to the test project. If it asks for a database password, paste the `guide-test` one. Nothing shows while you type or paste.
+2. `npm run deploy:test` deploys the database and server functions to the test project. If it asks for a database password, paste the `guide-test` one. Nothing shows while you type or paste. At the end it publishes the test website: your last commit, a few minutes later online at https://lasdegast-coder.github.io/impact-connect-guide/test/. `npm run deploy:test-site` does only that last part.
 3. `npm run deploy:live` does the same for the live project, after you type `live` to confirm.
 
 ---
@@ -62,10 +66,12 @@ Students sign in with a link (or a code) that Supabase emails them. Three settin
 
 1. **Where the link brings students back.** Authentication → URL Configuration:
    - **Site URL:** `http://localhost:5173` for `guide-test`, and `https://lasdegast-coder.github.io/impact-connect-guide/` for `guide-live`.
-   - **Redirect URLs:** add both addresses to both projects, so a test build of the website can also talk to the live login later.
+   - **Redirect URLs:** add both addresses to both projects, so a test build of the website can also talk to the live login later. For `guide-test`, add the address of the test website as well, exactly like this with the slash at the end: `https://lasdegast-coder.github.io/impact-connect-guide/test/`. Without it, the link in the login email brings a tester to `localhost` instead of to the test website.
 2. **The email itself.** Authentication → Emails → **Magic Link**. Set the subject to `Inloggen bij de Impact Connect gids / Sign in to the Impact Connect guide` and replace the body with the contents of `supabase/templates/magic_link.html` (open the file, copy everything, paste). The email is in Dutch and English and holds both the link and the code.
-3. **The sender.** Supabase's built-in sender is meant for testing: it only sends a few emails per hour and they can land in spam. Fine for the test project. Before real students use the live project, set up your own sender under Project Settings → Authentication → **SMTP Settings**. Two good options:
-   - **Your Google Workspace mail** (for example `gids@impactconnect.nl`): host `smtp-relay.gmail.com`, port 587, and an app password for that account (Google account → Security → App passwords, and 2-step verification must be on). Google's relay allows about 2,000 emails a day.
+
+   Then do exactly the same for the template **Confirm signup**: the same subject and the same body. Supabase sends that one, and not Magic Link, the first time somebody signs in, as long as "Confirm email" is on. Leave "Confirm email" on: with it off, an account could be made for an email address without ever opening its mailbox. On 13 December 2026 the subject on `guide-test` was still Supabase's own ("Your sign-in link"), so this step is still to do there.
+3. **The sender.** Supabase's built-in sender is meant for testing: it sends two emails per hour, they can land in spam, and it only delivers to the email addresses of the members of your Supabase organization (Organization settings → Team). Fine for the test project as long as only you log in there. A colleague who is not in that team gets no login email, on your Mac or on the test website. So set up your own sender on `guide-test` too before colleagues test. Before real students use the live project, set up your own sender under Project Settings → Authentication → **SMTP Settings**. Two good options:
+   - **Your Google Workspace mail:** host `smtp.gmail.com`, port 587, the full email address as the user, and an app password for that account as the password (https://myaccount.google.com/apppasswords, and 2-step verification must be on). Google allows about 2,000 emails a day this way. The login emails also land in that mailbox's Sent folder. This is what `guide-test` uses since 13 December 2026, with the team's own mailbox. A login on the test website worked that day. Do the same on `guide-live` before students use it.
    - **An email service** such as Resend or Postmark: create a free account, verify your domain there, and copy the SMTP host, port, user and password they give you. Free tiers cover a pilot easily.
 
    Either way: the SMTP password goes into the Supabase dashboard only, never into the chat or the code. After saving, raise Authentication → Rate Limits → "emails sent per hour" to about 100.

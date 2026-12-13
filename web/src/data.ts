@@ -1,10 +1,12 @@
 // What the website reads straight from the database. The database's own security rules decide
-// what comes back: a student only ever gets their own rows. The website writes two things here,
-// the consent and the language. Everything else is written by the server functions.
+// what comes back: a student only ever gets their own rows. The website writes three things
+// here: the consent, the language, and what the student does on the tracker (moving a programme
+// to another stage, taking it off). Everything else is written by the server functions.
 
 import type { Analysis, ChatMessage, Conversation, Student } from "./guide";
 import type { Language } from "./i18n";
 import { getSupabase } from "./supabase";
+import { readTracked, type Stage, type Tracked, type TrackedRow } from "./tracker";
 
 export type Loaded = {
   student: Student | null;
@@ -62,4 +64,33 @@ export async function saveConsent(userId: string, language: Language): Promise<s
 // important enough to bother the student when it fails.
 export async function saveLanguage(userId: string, language: Language): Promise<void> {
   await getSupabase().from("students").update({ language }).eq("id", userId);
+}
+
+// The programmes on the student's tracker, in the order they were saved. A like on a
+// recommendation card puts a programme there: the database does that itself.
+export async function loadTracker(userId: string): Promise<Tracked[]> {
+  const { data, error } = await getSupabase()
+    .from("shortlist")
+    .select("id, stage, programme:programmes(name, host, type, url, deadline_status, next_deadline)")
+    // Staff may read every tracker. On this screen everyone sees only their own.
+    .eq("student_id", userId)
+    .order("added_at")
+    .order("id");
+  if (error) throw error;
+  const today = new Date().toISOString().slice(0, 10);
+  return ((data ?? []) as unknown as TrackedRow[]).flatMap((row) => readTracked(row, today) ?? []);
+}
+
+// Puts a programme of the student's own tracker in another stage.
+export async function moveTracked(id: string, stage: Stage): Promise<void> {
+  const { data, error } = await getSupabase().from("shortlist").update({ stage }).eq("id", id).select("id");
+  if (error) throw error;
+  // Nothing changed: the programme is no longer on the tracker.
+  if (!data || data.length === 0) throw new Error("The programme is not on the tracker.");
+}
+
+// Takes a programme off the student's own tracker. The like on its card stays as it is.
+export async function removeTracked(id: string): Promise<void> {
+  const { error } = await getSupabase().from("shortlist").delete().eq("id", id);
+  if (error) throw error;
 }

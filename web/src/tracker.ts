@@ -3,8 +3,11 @@
 // a programme in "saved". The student moves it along by hand, because applying happens on the
 // programme's own website and the guide can't see that.
 //
-// For now the tracker only holds something on the demo page. The real one is filled in phase 3,
-// when the recommendation cards with like and dislike are built.
+// The rows live in the shortlist table. The database puts a programme there when a card gets a
+// like (supabase/migrations/20261213140928_shortlist.sql). The website only moves a programme to
+// another stage and takes it off (data.ts).
+
+import { deadlineText, safeLink } from "./cards";
 
 export const STAGES = ["saved", "applied", "in_process"] as const;
 export type Stage = (typeof STAGES)[number];
@@ -13,14 +16,48 @@ export type Stage = (typeof STAGES)[number];
 export type Tracked = {
   id: string;
   name: string;
-  organisation: string;
-  kind: string;
+  organisation: string | null;
+  // The type as the programmes database has it, for example "Volunteering". The tracker shows it
+  // in the student's language.
+  type: string;
   // The last day to apply, as 2027-02-01. Not every programme has one.
   deadline?: string;
   // The programme's own page.
   url?: string;
   stage: Stage;
 };
+
+// A row of the shortlist table with its programme, as the database gives it.
+export type TrackedRow = {
+  id: string;
+  stage: string;
+  programme: {
+    name: string;
+    host: string | null;
+    type: string;
+    url: string | null;
+    deadline_status: string;
+    next_deadline: string | null;
+  } | null;
+};
+
+// What the tracker shows of a row. A deadline is only shown while it is still ahead, and only a
+// real web address becomes a link. Null when the row can't be shown.
+export function readTracked(row: TrackedRow, today: string): Tracked | null {
+  const { programme } = row;
+  if (!programme || !STAGES.includes(row.stage as Stage)) return null;
+  const deadline = deadlineText(programme, today).date;
+  const url = safeLink(programme.url);
+  return {
+    id: row.id,
+    name: programme.name,
+    organisation: programme.host,
+    type: programme.type,
+    ...(deadline ? { deadline } : {}),
+    ...(url ? { url } : {}),
+    stage: row.stage as Stage,
+  };
+}
 
 // The stage after this one, or null at the last stage.
 export function nextStage(stage: Stage): Stage | null {

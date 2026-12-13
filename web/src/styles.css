@@ -217,6 +217,19 @@ a {
   color: var(--brand-cream);
 }
 
+/* The label "test" after the name, when the website talks to the test project. */
+.brand-test {
+  align-self: center;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  background: var(--brand-yellow);
+  color: var(--brand-green);
+  font-size: 0.7em;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
 .top-bar button.secondary {
   color: var(--brand-cream);
   border-color: rgb(255 247 214 / 0.55);
@@ -2340,11 +2353,6 @@ dialog.dialog-wide {
   outline: none;
 }
 
-.tracker-note {
-  margin: 0 0 1.25rem;
-  color: var(--color-muted);
-}
-
 .tracker-board {
   display: grid;
   gap: 1rem;
@@ -2544,4 +2552,859 @@ dialog.dialog-wide {
     opacity: 0;
     translate: 0 0.35em;
   }
+}
+
+/* ------------------------------------------------------------------------------------------
+   The recommendation cards (steps 6 and 7)
+   ------------------------------------------------------------------------------------------ */
+.rec-head p {
+  margin: 0 0 0.5rem;
+}
+
+/* While the search is under way. First three short lines that say what happens, each with a
+   small arch in front of it. They come in one after the other in the first two seconds, and
+   only then the bridge starts. They do not follow the search: the website can't know how far
+   the guide is, so no line is ever marked as done. */
+.rec-wait-steps {
+  display: grid;
+  gap: 0.625rem;
+  margin: 1.25rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rec-wait-steps li {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  font-size: 1.0625rem;
+  font-weight: 500;
+}
+
+.rec-wait-steps li::before {
+  content: "";
+  flex: none;
+  box-sizing: border-box;
+  width: 1.125rem;
+  height: 0.5625rem;
+  border: 0.1875rem solid var(--color-step-done);
+  border-bottom: 0;
+  border-radius: 999px 999px 0 0;
+}
+
+.rec-head .rec-wait-time {
+  margin: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .rec-wait-steps li {
+    animation: wait-line 0.6s ease-out both;
+  }
+
+  .rec-wait-steps li:nth-child(2) {
+    animation-delay: 0.7s;
+  }
+
+  .rec-wait-steps li:nth-child(3) {
+    animation-delay: 1.4s;
+  }
+}
+
+@keyframes wait-line {
+  from {
+    opacity: 0;
+    transform: translateY(0.25rem);
+  }
+}
+
+/* Under the lines: the bridge from the logo, built piece by piece
+   (components/BridgeBuilding.tsx, the order and the times are in bridge.ts). The whole bridge
+   stands there faintly as a plan. The stone has the green of a step that is done, the deck
+   the yellow of the logo. Without motion the bridge stands there finished. */
+.bridge-building {
+  display: block;
+  width: 100%;
+  max-width: 24rem;
+  height: auto;
+  margin: 1.75rem 0 0.875rem;
+}
+
+.bridge-plan {
+  color: var(--color-accent-soft);
+  opacity: 0.45;
+}
+
+.bridge-stone {
+  color: var(--color-step-done);
+}
+
+.bridge-plan rect,
+.bridge-stone rect {
+  fill: currentColor;
+}
+
+.bridge-plan path,
+.bridge-stone path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 8.5;
+}
+
+.bridge-deck rect {
+  fill: var(--brand-yellow);
+}
+
+/* One dash as long as the whole line, so the arch can be drawn from its foot to the top. */
+.build-arch {
+  stroke-dasharray: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .build-pier,
+  .build-keystone,
+  .build-deck {
+    transform-box: fill-box;
+  }
+
+  .build-pier {
+    transform-origin: 50% 100%;
+    animation: bridge-rise ease-out both;
+  }
+
+  .build-arch {
+    animation: bridge-draw ease-in-out both;
+  }
+
+  .build-keystone {
+    animation: bridge-drop ease-out both;
+  }
+
+  .build-deck {
+    transform-origin: 0 50%;
+    animation: bridge-lay ease-in-out both;
+  }
+
+  /* The bridge is finished and the search is still going: the deck breathes. */
+  .bridge-deck {
+    animation: bridge-wait 1.4s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes bridge-rise {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+@keyframes bridge-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+@keyframes bridge-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-9px);
+  }
+}
+
+@keyframes bridge-lay {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes bridge-wait {
+  to {
+    opacity: 0.45;
+  }
+}
+
+/* What the search filtered on: closed by default, one click away. */
+.rec-filters {
+  margin: 1rem 0 0;
+}
+
+.rec-filters summary {
+  width: fit-content;
+  padding: 0.5rem 0;
+  font-weight: 500;
+  color: var(--color-accent);
+  cursor: pointer;
+}
+
+.rec-filters summary:hover {
+  text-decoration: underline;
+}
+
+.rec-filters dl.filters {
+  margin: 0.25rem 0 0.5rem;
+}
+
+.rec-removed,
+.rec-said,
+.rec-detail {
+  display: block;
+  font-size: 0.9rem;
+  font-weight: 400;
+  color: var(--color-muted);
+}
+
+.rec-exclusions {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rec-exclusions li + li {
+  margin-top: 0.5rem;
+}
+
+.rec-list {
+  display: grid;
+  gap: 1rem;
+  margin: 1.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rec-card {
+  padding: 1.5rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 1.25rem;
+}
+
+@media (max-width: 26rem) {
+  .rec-card {
+    padding: 1.125rem;
+  }
+}
+
+/* What kind of programme it is and its theme: the first thing a student reads on a card, so
+   these are filled and as large as the text. The kind is green, the theme a soft green. */
+.rec-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0 0 1rem;
+}
+
+.rec-tags .tag {
+  margin-left: 0;
+  padding: 0.3rem 0.875rem;
+  border: 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.35;
+  white-space: normal;
+}
+
+.rec-tags .tag-type {
+  background: var(--color-bubble);
+  color: var(--brand-cream);
+}
+
+.rec-tags .tag-field {
+  background: var(--color-accent-soft);
+  color: var(--color-text);
+}
+
+.rec-name {
+  margin: 0;
+  font-size: 1.375rem;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+  overflow-wrap: anywhere;
+}
+
+.rec-host {
+  margin: 0.25rem 0 0;
+  color: var(--color-muted);
+}
+
+.rec-about {
+  margin: 0.75rem 0 0;
+  overflow-wrap: anywhere;
+}
+
+.rec-about button.link {
+  min-height: 0;
+  padding: 0;
+}
+
+/* Why it fits: the guide's sentence, and under it the student's own words in their own letter. */
+.rec-why {
+  margin-top: 1.125rem;
+  padding: 1rem 1.125rem;
+  background: var(--color-background);
+  border-radius: var(--radius);
+}
+
+.rec-why h4 {
+  margin: 0 0 0.625rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+
+.rec-why ul {
+  display: grid;
+  gap: 0.875rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rec-why p {
+  margin: 0 0 0.375rem;
+  font-weight: 500;
+}
+
+.rec-why blockquote {
+  margin: 0;
+  padding-left: 0.875rem;
+  border-left: 2px solid var(--color-accent-soft);
+  font-family: var(--font-quote);
+  font-style: italic;
+  font-size: 1.0625rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.rec-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: 0.75rem 1.25rem;
+  margin: 1.125rem 0 0;
+}
+
+.rec-facts dt {
+  font-size: 0.85rem;
+  color: var(--color-muted);
+}
+
+.rec-facts dd {
+  margin: 0;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.rec-link {
+  display: inline-block;
+  margin-top: 1.125rem;
+  font-weight: 600;
+}
+
+/* Step 8 on a saved programme: its fields that have alumni, as buttons with the number of
+   alumni in a small round. */
+.rec-alumni {
+  margin-top: 1.25rem;
+  padding-top: 1.125rem;
+  border-top: 1px solid var(--color-border);
+}
+
+.rec-alumni h4 {
+  margin: 0 0 0.25rem;
+  font-size: 1rem;
+}
+
+.rec-alumni p {
+  margin: 0 0 0.75rem;
+}
+
+.rec-alumni-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.rec-alumni-fields button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: auto;
+  white-space: normal;
+  text-align: left;
+}
+
+.rec-alumni-count {
+  flex: none;
+  min-width: 1.5rem;
+  padding: 0 0.375rem;
+  border-radius: 999px;
+  background: var(--color-accent-soft);
+  color: var(--color-text);
+  font-size: 0.85rem;
+  font-weight: 600;
+  line-height: 1.5rem;
+  text-align: center;
+}
+
+/* The window with the alumni of one field. */
+.alumni {
+  display: grid;
+  gap: 1rem;
+  margin: 1rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+.alumni > li {
+  padding: 1rem 1.125rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+
+.alumni p {
+  margin: 0.25rem 0 0;
+  overflow-wrap: anywhere;
+}
+
+.alumnus-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+}
+
+.alumnus-head h3 {
+  margin: 0;
+  font-size: 1.0625rem;
+  overflow-wrap: anywhere;
+}
+
+.alumnus-head a {
+  font-size: 0.95rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.alumni p.alumnus-work {
+  font-weight: 500;
+}
+
+.alumni > li > button,
+.alumni p.notice,
+.alumni p.alumnus-requested {
+  margin-top: 0.875rem;
+}
+
+.alumni > li > button {
+  width: auto;
+}
+
+.alumni p.alumnus-requested {
+  font-weight: 600;
+  color: var(--color-accent);
+}
+
+.alumnus-form {
+  margin-top: 0.875rem;
+  padding-top: 0.875rem;
+  border-top: 1px solid var(--color-border);
+}
+
+.alumnus-form .actions {
+  align-items: center;
+  margin-top: 0.25rem;
+}
+
+.alumnus-form .actions button.primary {
+  flex: 0 1 auto;
+}
+
+/* Under the shortlist, after the last card: more programmes, or done. A soft green box, so it
+   reads as the next choice and not as one more programme. */
+.rec-more {
+  margin: 1.5rem 0 0;
+  padding: 1.25rem 1.5rem 1.5rem;
+  border-radius: 1.25rem;
+  /* A tint of the soft green, light enough for the small grey line in it to stay readable. */
+  background: color-mix(in srgb, var(--color-accent-soft) 45%, var(--color-surface));
+}
+
+.rec-more h3 {
+  margin: 0 0 0.375rem;
+  font-size: 1.1875rem;
+}
+
+.rec-more p {
+  margin: 0 0 0.75rem;
+}
+
+.rec-more > :last-child {
+  margin-bottom: 0;
+}
+
+.rec-more .actions {
+  margin-top: 1rem;
+}
+
+@media (max-width: 26rem) {
+  .rec-more {
+    padding: 1.125rem 1.125rem 1.25rem;
+  }
+}
+
+/* The deck: one card at a time with a thumb down and a thumb up. On a narrow screen the thumbs
+   sit under the card, on a wide one at its sides. Either way they stay in view while a long
+   card is read. */
+.deck {
+  margin: 1.25rem -0.5rem 0;
+  padding: 0 0.5rem;
+  /* A card that is dragged or leaves to the side never makes the page scroll sideways. */
+  overflow-x: clip;
+}
+
+.deck-progress {
+  display: grid;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+  scroll-margin-top: 5rem;
+}
+
+.deck-count {
+  margin: 0;
+  font-weight: 600;
+}
+
+/* One small bar per card: green for a like, soft for a dislike, yellow for the card in view. */
+.deck-steps {
+  display: flex;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.deck-steps li {
+  flex: 1;
+  height: 0.375rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-muted) 28%, transparent);
+}
+
+.deck-steps li.like {
+  background: var(--color-step-done);
+}
+
+.deck-steps li.dislike {
+  background: var(--color-accent-soft);
+}
+
+.deck-steps li.current {
+  background: var(--color-step-current);
+}
+
+.deck-stage {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+}
+
+/* The card can be dragged sideways. Up and down stays ordinary scrolling. The time it takes to
+   leave is also in Cards.tsx (LEAVE_TIME). */
+.deck-card {
+  position: relative;
+  grid-column: 1 / -1;
+  touch-action: pan-y;
+  -webkit-user-select: none;
+  user-select: none;
+  cursor: grab;
+  transition: transform 0.22s ease-out, opacity 0.22s ease-out;
+}
+
+.deck-card.dragging {
+  cursor: grabbing;
+  transition: none;
+}
+
+.deck-card.leaving-like {
+  transform: translateX(45%) rotate(7deg);
+  opacity: 0;
+}
+
+.deck-card.leaving-dislike {
+  transform: translateX(-45%) rotate(-7deg);
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .deck-card {
+    animation: deck-in 0.25s ease-out;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .deck-card {
+    transition: none;
+  }
+}
+
+@keyframes deck-in {
+  from {
+    opacity: 0;
+    scale: 0.97;
+  }
+}
+
+/* The word that shows on the card while it is dragged towards an answer. */
+.deck-stamp {
+  position: absolute;
+  top: 1rem;
+  z-index: 1;
+  padding: 0.25rem 0.75rem;
+  border: 2px solid currentColor;
+  border-radius: 0.5rem;
+  background: var(--color-surface);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.deck-stamp-like {
+  left: 1rem;
+  color: var(--color-step-done);
+  rotate: -6deg;
+}
+
+.deck-stamp-dislike {
+  right: 1rem;
+  color: var(--color-error);
+  rotate: 6deg;
+}
+
+/* The two thumbs. Under the card they are two wide buttons that stay at the bottom of the
+   screen while the card is read. */
+.thumb {
+  position: sticky;
+  bottom: 0.75rem;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 3.5rem;
+  padding: 0.5rem 0.75rem;
+  border: 2px solid var(--thumb-colour);
+  background: var(--color-surface);
+  color: var(--thumb-colour);
+  box-shadow: 0 8px 20px -8px rgb(0 0 0 / 0.45);
+}
+
+.thumb-down {
+  --thumb-colour: var(--color-error);
+}
+
+.thumb-up {
+  --thumb-colour: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-accent-text);
+}
+
+.thumb .icon {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.thumb-circle {
+  display: contents;
+}
+
+.thumb-down:hover {
+  background: color-mix(in srgb, var(--color-error) 10%, var(--color-surface));
+}
+
+.thumb-up:hover {
+  background: color-mix(in srgb, var(--color-accent) 86%, black);
+}
+
+/* The answer a card already has, when the student goes back to it. */
+.thumb[aria-pressed="true"] {
+  outline: 3px solid var(--color-highlight);
+  outline-offset: 2px;
+}
+
+.deck-hint {
+  margin: 1rem 0 0;
+}
+
+.deck-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin-top: 0.25rem;
+}
+
+.deck-links button.link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding-left: 0;
+}
+
+.deck-links .icon {
+  margin: 0;
+}
+
+.deck-to-list {
+  margin-left: auto;
+}
+
+/* Wide enough for the thumbs to stand next to the card, in the empty space beside the column.
+   They stay in the middle of the screen while a long card scrolls. */
+@container (min-width: 58rem) {
+  .deck {
+    margin-inline: -7rem;
+  }
+
+  .deck > :not(.deck-stage) {
+    margin-inline: 6.5rem;
+  }
+
+  .deck-stage {
+    grid-template-columns: 5.5rem minmax(0, 1fr) 5.5rem;
+    gap: 1rem;
+  }
+
+  .deck-card {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .thumb {
+    grid-row: 1;
+    align-self: center;
+    top: 30vh;
+    bottom: 30vh;
+    flex-direction: column;
+    min-height: 0;
+    padding: 0.25rem 0;
+    border: 0;
+    border-radius: 0.75rem;
+    background: none;
+    box-shadow: none;
+    color: var(--color-text);
+    font-size: 0.9rem;
+    line-height: 1.2;
+  }
+
+  .thumb-down {
+    grid-column: 1;
+  }
+
+  .thumb-up {
+    grid-column: 3;
+  }
+
+  .thumb-down:hover,
+  .thumb-up:hover {
+    background: none;
+  }
+
+  .thumb-circle {
+    display: grid;
+    place-items: center;
+    width: 4.25rem;
+    height: 4.25rem;
+    border: 2px solid var(--thumb-colour);
+    border-radius: 50%;
+    background: var(--color-surface);
+    color: var(--thumb-colour);
+    box-shadow: 0 8px 20px -10px rgb(0 0 0 / 0.45);
+    transition: scale 0.15s;
+  }
+
+  .thumb-up .thumb-circle {
+    background: var(--color-accent);
+    color: var(--color-accent-text);
+  }
+
+  .thumb .icon {
+    width: 1.75rem;
+    height: 1.75rem;
+  }
+
+  .thumb:hover .thumb-circle {
+    scale: 1.07;
+  }
+
+  .thumb[aria-pressed="true"] {
+    outline: none;
+  }
+
+  .thumb[aria-pressed="true"] .thumb-circle {
+    outline: 3px solid var(--color-highlight);
+    outline-offset: 2px;
+  }
+}
+
+/* The shortlist after the last card: the liked programmes in full, the others in a short list. */
+.rec-open {
+  margin: 1.25rem 0 0;
+}
+
+.rec-none {
+  margin-top: 1.25rem;
+}
+
+.rec-card-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 1rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--color-border);
+}
+
+.rec-passed {
+  margin: 1.5rem 0 0;
+}
+
+.rec-passed summary {
+  width: fit-content;
+  padding: 0.5rem 0;
+  font-weight: 500;
+  color: var(--color-accent);
+  cursor: pointer;
+}
+
+.rec-passed summary:hover {
+  text-decoration: underline;
+}
+
+.rec-passed ul {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rec-passed li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding: 0.75rem 1rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+
+.rec-passed p {
+  display: grid;
+  margin: 0;
+}
+
+.rec-passed-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }

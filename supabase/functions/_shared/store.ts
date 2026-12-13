@@ -1,6 +1,6 @@
-// Everything the chat and talk-request functions read from and write to the database, as one
-// list of operations (`Store`). `databaseStore` does them through the Supabase Data API with the
-// project's secret key. `memoryStore` (memory_store.ts) does them in memory for tests and for
+// Everything the chat, talk-request and recommend functions read from and write to the database,
+// as one list of operations (`Store`). `databaseStore` does them through the Supabase Data API
+// with the project's secret key. `memoryStore` (memory_store.ts) does them in memory for tests and for
 // the conversation test set.
 //
 // The secret key skips row level security, so the functions themselves make sure a student only
@@ -9,6 +9,7 @@
 
 import type { Analysis, AnalysisDraft, Route } from "./analysis.ts";
 import type { ModelBlock, ModelUsage } from "./claude.ts";
+import { type ChosenCard, type FilterName, type Filters, type Programme, PROGRAMME_COLUMNS, type Why } from "./recommendations.ts";
 import { readSecretKey } from "../sync/store.ts";
 
 export type Language = "nl" | "en";
@@ -97,6 +98,73 @@ export type NewTalkRequest = Pick<
   "student_id" | "conversation_id" | "analysis_id" | "analysis_shared" | "message"
 >;
 
+// An alumnus who gave permission to be in the guide. The app holds no phone number or email
+// address of them: those never leave the team's own sheet.
+export type Alumnus = {
+  id: string;
+  full_name: string;
+  bachelor: string | null;
+  master: string | null;
+  current_occupation: string | null;
+  previous_occupation: string | null;
+  fields_of_interest: string | null; // free text, as the alumnus wrote it
+  linkedin_url: string | null;
+};
+
+// A student's request for a conversation with an alumnus (step 8).
+export type AlumniRequest = {
+  id: string;
+  student_id: string;
+  alumnus_id: string;
+  conversation_id: string | null;
+  programme_id: string | null; // the card it came from
+  field: string; // the field the student found the alumnus under
+  question: string;
+  created_at: string;
+  delivered_at: string | null;
+  error: string | null;
+};
+
+export type NewAlumniRequest = Pick<
+  AlumniRequest,
+  "student_id" | "alumnus_id" | "conversation_id" | "programme_id" | "field" | "question"
+>;
+
+// The hard filters of one batch, with how many programmes each filter took out.
+// `seen` is only there from the second batch of cards on: how many of the programmes that passed
+// the filters the student had already been shown.
+export type BatchFilters = Filters & { removed: Record<FilterName, number>; seen?: number };
+
+// What a student can say about a card.
+export type Reaction = "like" | "dislike";
+
+export type SavedCard = {
+  id: string;
+  programme_id: string;
+  position: number; // the order on the screen, best fit first
+  why: Why[];
+  reaction: Reaction | null; // empty until the student answers
+};
+
+// One time the student asked for cards. A batch without cards means: nothing passed the filters.
+export type SavedBatch = {
+  id: string;
+  conversation_id: string;
+  analysis_id: string | null; // the confirmed analysis it was made from
+  batch_number: number;
+  filters: BatchFilters;
+  total: number; // programmes in the database at that moment
+  candidates: number; // programmes that passed the hard filters
+  created_at: string;
+  cards: SavedCard[];
+};
+
+export type NewBatch = Pick<SavedBatch, "conversation_id" | "batch_number" | "filters" | "total" | "candidates"> & {
+  analysis_id: string;
+  model: string | null;
+  usage: ModelUsage | null;
+};
+
 export interface Store {
   getStudent(id: string): Promise<Student | null>;
 
@@ -115,12 +183,32 @@ export interface Store {
   countMessagesSince(studentId: string, role: MessageRole, since: string): Promise<number>;
 
   latestAnalysis(conversationId: string): Promise<Analysis | null>;
+  getAnalysis(id: string): Promise<Analysis | null>; // one version, for the cards that were made from it
   addAnalysis(row: NewAnalysis): Promise<Analysis>;
   confirmAnalysis(id: string, at: string): Promise<Analysis>;
 
   addTalkRequest(row: NewTalkRequest): Promise<TalkRequest>;
   updateTalkRequest(id: string, changes: Partial<Pick<TalkRequest, "delivered_at" | "error">>): Promise<void>;
   countTalkRequestsSince(studentId: string, since: string): Promise<number>;
+
+  listAlumni(): Promise<Alumnus[]>; // everyone who gave permission
+  listAlumniRequests(studentId: string): Promise<AlumniRequest[]>;
+  // One request per student and alumnus: the database refuses a second one.
+  addAlumniRequest(row: NewAlumniRequest): Promise<AlumniRequest>;
+  updateAlumniRequest(
+    id: string,
+    changes: Partial<Pick<AlumniRequest, "conversation_id" | "programme_id" | "field" | "question" | "delivered_at" | "error">>,
+  ): Promise<void>;
+  countAlumniRequestsSince(studentId: string, since: string): Promise<number>;
+
+  listProgrammes(ids?: string[]): Promise<Programme[]>; // all of them, or only the ones with these ids
+  listBatches(conversationId: string): Promise<SavedBatch[]>; // with their cards, in order
+  // Saves a batch and its cards together or not at all. The database checks the why-lines again.
+  saveBatch(batch: NewBatch, cards: ChosenCard[]): Promise<SavedBatch>;
+  // A like or dislike on a card of this conversation, or null to take it back. Gives null when
+  // the conversation has no such card.
+  setReaction(conversationId: string, cardId: string, reaction: Reaction | null, at: string): Promise<SavedCard | null>;
+  countBatchesSince(studentId: string, since: string): Promise<number>;
 }
 
 const CONVERSATION_COLUMNS = "id,student_id,route,language,step,guide_turns,presented_at,created_at,ended_at";
@@ -129,6 +217,11 @@ const ANALYSIS_COLUMNS =
   "id,conversation_id,version,route,points,practical_constraints,avoid,open_questions,written_by,confirmed_at,created_at";
 const TALK_REQUEST_COLUMNS =
   "id,student_id,conversation_id,analysis_id,analysis_shared,message,created_at,delivered_at,error";
+const ALUMNUS_COLUMNS = "id,full_name,bachelor,master,current_occupation,previous_occupation,fields_of_interest,linkedin_url";
+const ALUMNI_REQUEST_COLUMNS =
+  "id,student_id,alumnus_id,conversation_id,programme_id,field,question,created_at,delivered_at,error";
+const BATCH_COLUMNS = "id,conversation_id,analysis_id,batch_number,filters,total,candidates,created_at";
+const CARD_COLUMNS = "id,batch_id,programme_id,position,why,reaction";
 
 // Supabase gives every server function SUPABASE_URL and SUPABASE_SECRET_KEYS automatically.
 export function databaseStore(
@@ -244,6 +337,10 @@ export function databaseStore(
       });
       return rows[0] ?? null;
     },
+    async getAnalysis(id) {
+      const { rows } = await call<Analysis>("GET", "analyses", { select: ANALYSIS_COLUMNS, id: `eq.${id}`, limit: "1" });
+      return rows[0] ?? null;
+    },
     addAnalysis(row) {
       return one(call<Analysis>("POST", "analyses", { select: ANALYSIS_COLUMNS }, analysisColumns(row)), "analysis");
     },
@@ -263,5 +360,86 @@ export function databaseStore(
     countTalkRequestsSince(studentId, since) {
       return count("talk_requests", { student_id: `eq.${studentId}`, created_at: `gt.${since}` });
     },
+
+    async listAlumni() {
+      const { rows } = await call<Alumnus>("GET", "alumni", { select: ALUMNUS_COLUMNS, order: "id.asc" });
+      return rows;
+    },
+    async listAlumniRequests(studentId) {
+      const { rows } = await call<AlumniRequest>("GET", "alumni_requests", {
+        select: ALUMNI_REQUEST_COLUMNS,
+        student_id: `eq.${studentId}`,
+        order: "created_at.asc",
+      });
+      return rows;
+    },
+    addAlumniRequest(row) {
+      return one(
+        call<AlumniRequest>("POST", "alumni_requests", { select: ALUMNI_REQUEST_COLUMNS }, row),
+        "alumni request",
+      );
+    },
+    async updateAlumniRequest(id, changes) {
+      await call("PATCH", "alumni_requests", { id: `eq.${id}` }, changes, { "Prefer": "return=minimal" });
+    },
+    countAlumniRequestsSince(studentId, since) {
+      return count("alumni_requests", { student_id: `eq.${studentId}`, created_at: `gt.${since}` });
+    },
+
+    async listProgrammes(ids) {
+      if (ids && ids.length === 0) return [];
+      const { rows } = await call<Programme>("GET", "programmes", {
+        select: PROGRAMME_COLUMNS,
+        order: "id.asc",
+        ...(ids ? { id: `in.(${ids.map((id) => `"${id.replace(/["\\]/g, "")}"`).join(",")})` } : {}),
+      });
+      return rows;
+    },
+    listBatches,
+    async saveBatch(batch, cards) {
+      const { usage, ...rest } = batch;
+      // public.save_recommendations() saves the batch and its cards in one transaction.
+      await call("POST", "rpc/save_recommendations", {}, {
+        batch: { ...rest, ...usage },
+        cards: cards.map((card, index) => ({ programme_id: card.programme_id, position: index + 1, why: card.why })),
+      });
+      const saved = (await listBatches(batch.conversation_id)).find((row) => row.batch_number === batch.batch_number);
+      if (!saved) throw new Error("The batch was saved but could not be read back.");
+      return saved;
+    },
+    async setReaction(conversationId, cardId, reaction, at) {
+      // The database keeps the moment next to the answer, and both are empty when it is taken back.
+      const { rows } = await call<SavedCard & { batch_id: string }>(
+        "PATCH",
+        "recommendations",
+        { select: CARD_COLUMNS, id: `eq.${cardId}`, conversation_id: `eq.${conversationId}` },
+        { reaction, reacted_at: reaction === null ? null : at },
+      );
+      if (!rows[0]) return null;
+      const { batch_id: _batch, ...card } = rows[0];
+      return card;
+    },
+    countBatchesSince(studentId, since) {
+      return count("recommendation_batches", { student_id: `eq.${studentId}`, created_at: `gt.${since}` });
+    },
   };
+
+  async function listBatches(conversationId: string): Promise<SavedBatch[]> {
+    const [batches, cards] = await Promise.all([
+      call<Omit<SavedBatch, "cards">>("GET", "recommendation_batches", {
+        select: BATCH_COLUMNS,
+        conversation_id: `eq.${conversationId}`,
+        order: "batch_number.asc",
+      }),
+      call<SavedCard & { batch_id: string }>("GET", "recommendations", {
+        select: CARD_COLUMNS,
+        conversation_id: `eq.${conversationId}`,
+        order: "position.asc",
+      }),
+    ]);
+    return batches.rows.map((batch) => ({
+      ...batch,
+      cards: cards.rows.filter((card) => card.batch_id === batch.id).map(({ batch_id: _batch, ...card }) => card),
+    }));
+  }
 }

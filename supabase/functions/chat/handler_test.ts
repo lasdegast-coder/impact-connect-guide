@@ -1,6 +1,7 @@
 import { assert, assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
+import { MIN_ANSWERS_BEFORE_ANALYSIS } from "../_shared/analysis.ts";
 import { ModelError } from "../_shared/claude.ts";
-import { DAILY_MESSAGE_LIMIT, handleChat, SHOW_NOTE } from "./handler.ts";
+import { CONVERSATION_MESSAGE_LIMIT, DAILY_MESSAGE_LIMIT, handleChat, LAST_MESSAGE_NOTE } from "./handler.ts";
 import { notesIn, OTHER_STUDENT_ID, readAnswer, type Scripted, STUDENT_ID, world, type World } from "./test_helpers.ts";
 
 const OPENING: Scripted = { text: "Welkom! Wat maakte dat je dit gesprek nu wilde voeren?" };
@@ -13,6 +14,15 @@ async function started(w: World, route = "island"): Promise<string> {
 
 const energyPoint = { category: "energy", text: "Je krijgt energie van veldwerk.", quote: "ik vergat de tijd tijdens veldwerk", field: null };
 const timePoint = { category: "time", text: "Je hebt ongeveer 8 uur per week.", quote: "8 uur per week", field: null };
+
+// The guide shows the analysis because the student asked for it. That way the tests that are
+// about something else don't need ten answers first (see the tests of the floor below).
+const ASKED = { present: true, student_wants_it_now: true };
+
+// What the guide was told after its latest update_analysis call.
+function lastToolResult(w: World): Record<string, unknown> {
+  return JSON.parse(String(w.store.messages.filter((row) => row.role === "tool_result").at(-1)!.blocks[0].content));
+}
 
 // Who gets in -----------------------------------------------------------------------------------------
 
@@ -46,6 +56,8 @@ Deno.test("an unknown action, route or language is refused", async () => {
   assertEquals((await w.send({ action: "start", route: "mountain", language: "nl" })).status, 400);
   assertEquals((await w.send({ action: "start", route: "island", language: "fr" })).status, 400);
   assertEquals((await w.send({ action: "message", conversation_id: "not-an-id", text: "hoi" })).status, 400);
+  // The button that showed the analysis at any moment is gone, and so is its action.
+  assertEquals((await w.send({ action: "show", conversation_id: "not-an-id" })).body, { ok: false, code: "invalid_request" });
 });
 
 Deno.test("when the student switches the website to another language, the guide is told once and follows", async () => {
@@ -79,7 +91,6 @@ Deno.test("a student can't reach another student's conversation", async () => {
   for (const body of [
     { action: "message", conversation_id: id, text: "hoi" },
     { action: "retry", conversation_id: id },
-    { action: "show", conversation_id: id },
     { action: "open", conversation_id: id, screen: "analysis" },
     { action: "correct", conversation_id: id, point_id: "v1p1", text: "anders" },
     { action: "confirm", conversation_id: id },
@@ -259,7 +270,7 @@ Deno.test("a broken tool call is not carried out, the guide is told and can try 
 Deno.test("presenting the analysis moves the student to step 3", async () => {
   const w = world([
     OPENING,
-    { tool: { add_points: [energyPoint], present: true } },
+    { tool: { add_points: [energyPoint], ...ASKED } },
     { text: "Dit is wat ik van je heb begrepen." },
   ]);
   const id = await started(w);
@@ -297,116 +308,143 @@ Deno.test("the question round has no limit on the number of answers: the guide i
   assertEquals(w.store.messages.filter((row) => row.role === "student").length, answers);
 });
 
-Deno.test("the button shows the analysis as it is, and the guide is told and writes the message that goes with it", async () => {
-  const summary = "Dit is wat ik tot nu toe van je heb begrepen. Je kunt altijd terugkomen om meer te vertellen.";
-  const w = world([
-    OPENING,
-    { tool: { add_points: [energyPoint] } },
-    { text: "En hoeveel tijd heb je?" },
-    { tool: { present: true } },
-    { text: summary },
-  ]);
-  const id = await started(w);
-  await w.send({ action: "message", conversation_id: id, text: "Ik vergat de tijd tijdens veldwerk." });
-  assertEquals(w.store.conversations[0].presented_at, null);
+// The floor: no analysis on the guide's own initiative after only a few answers -----------------------
 
-  const shown = await w.send({ action: "show", conversation_id: id });
-  const conversation = shown.done!.conversation as { step: number; presented_at: string | null };
-  assertEquals(conversation.step, 3);
-  assert(conversation.presented_at !== null);
-  assertEquals(shown.done!.text, summary);
-  assertEquals((shown.done!.analysis as { points: unknown[] }).points.length, 1);
-  // The guide heard it from the website. Nothing was put in the student's mouth.
-  assert(notesIn(w.requests.at(-1)!).some((note) => note.includes(SHOW_NOTE)));
-  assertEquals(w.store.messages.filter((row) => row.role === "student").length, 1);
-  assertEquals(w.store.messages.filter((row) => row.role === "note" && row.text === SHOW_NOTE).length, 1);
+Deno.test("on the island and land routes the guide can't show the analysis on its own before ten answers", async () => {
+  for (const route of ["island", "land"]) {
+    const w = world([
+      OPENING,
+      { tool: { add_points: [energyPoint], present: true } }, // after the first answer: too early
+      { text: "Wat maakte dat moment goed?" },
+      ...Array.from({ length: MIN_ANSWERS_BEFORE_ANALYSIS - 2 }, (_, number) => ({ text: `Vraag ${number + 3}?` })),
+      { tool: { present: true } }, // after the tenth answer
+      { text: "Dit is wat ik van je heb begrepen." },
+    ]);
+    const id = await started(w, route);
+    const early = await w.send({ action: "message", conversation_id: id, text: "Ik vergat de tijd tijdens veldwerk." });
+    const before = early.done!.conversation as { step: number; presented_at: string | null };
+    assertEquals([route, before.step, before.presented_at], [route, 2, null]);
+    // The point is saved, the analysis is not shown, and the guide is told why.
+    const told = lastToolResult(w);
+    assertEquals([told.points_in_analysis, told.presented, told.too_early_to_offer, told.answers_given], [1, false, true, 1]);
+    assertStringIncludes(String(told.remark), `from ${MIN_ANSWERS_BEFORE_ANALYSIS} answers on`);
+
+    for (let count = 2; count < MIN_ANSWERS_BEFORE_ANALYSIS; count++) {
+      await w.send({ action: "message", conversation_id: id, text: `Antwoord ${count}.` });
+    }
+    assertEquals(w.store.conversations[0].presented_at, null);
+
+    const tenth = await w.send({ action: "message", conversation_id: id, text: `Antwoord ${MIN_ANSWERS_BEFORE_ANALYSIS}.` });
+    const after = tenth.done!.conversation as { step: number; presented_at: string | null };
+    assertEquals(after.step, 3);
+    assert(after.presented_at !== null);
+    const toldLater = lastToolResult(w);
+    assertEquals([toldLater.presented, toldLater.too_early_to_offer, toldLater.answers_given], [true, false, MIN_ANSWERS_BEFORE_ANALYSIS]);
+  }
 });
 
-Deno.test("the button works whatever the guide does: also when it asks on, and when Claude can't answer", async () => {
-  // The guide ignores the note and asks another question. The analysis is on screen anyway.
-  const ignoring = world([
+Deno.test("a student who asks for the analysis gets it sooner, and the on-track route has no floor", async () => {
+  const asked = world([OPENING, { tool: { add_points: [energyPoint], ...ASKED } }, { text: "Dit is wat ik tot nu toe heb." }]);
+  let id = await started(asked);
+  let answer = await asked.send({ action: "message", conversation_id: id, text: "Ik vergat de tijd tijdens veldwerk. Mag ik het al zien?" });
+  assertEquals((answer.done!.conversation as { step: number }).step, 3);
+  assertEquals(lastToolResult(asked).presented, true);
+
+  const onTrack = world([OPENING, { tool: { add_points: [energyPoint], present: true } }, { text: "Dit is wat ik van je heb." }]);
+  id = await started(onTrack, "on_track");
+  answer = await onTrack.send({ action: "message", conversation_id: id, text: "Ik vergat de tijd tijdens veldwerk." });
+  assertEquals((answer.done!.conversation as { step: number }).step, 3);
+  assertEquals([lastToolResult(onTrack).presented, lastToolResult(onTrack).too_early_to_offer], [true, false]);
+});
+
+Deno.test("an analysis that was on screen before can be shown again after any number of answers", async () => {
+  const w = world([
     OPENING,
+    { tool: { add_points: [energyPoint], ...ASKED } },
+    { text: "Dit is wat ik tot nu toe heb." },
+    { tool: { add_points: [timePoint], present: true } }, // the student adds something: no floor any more
+    { text: "Ik heb het erbij gezet." },
+  ]);
+  const id = await started(w);
+  await w.send({ action: "message", conversation_id: id, text: "Ik vergat de tijd tijdens veldwerk. Mag ik het al zien?" });
+  const more = await w.send({ action: "message", conversation_id: id, text: "Ik heb 8 uur per week." });
+  assertEquals((more.done!.conversation as { step: number }).step, 3);
+  assertEquals([lastToolResult(w).presented, lastToolResult(w).too_early_to_offer], [true, false]);
+});
+
+// The last message a conversation can take ----------------------------------------------------------
+
+// A conversation in which the student already sent all messages but one. They are two days old,
+// so the daily limit is not in the way.
+async function almostFull(script: Scripted[], firstAnswer = "Ik vergat de tijd tijdens veldwerk."): Promise<{ w: World; id: string }> {
+  const w = world([OPENING, ...script]);
+  const today = w.clock.now;
+  w.clock.now = new Date(today.getTime() - 48 * 60 * 60 * 1000);
+  const id = await started(w);
+  await w.send({ action: "message", conversation_id: id, text: firstAnswer });
+  for (let count = 2; count < CONVERSATION_MESSAGE_LIMIT; count++) {
+    await w.store.addMessage({ conversation_id: id, role: "student", text: "hoi", blocks: [{ type: "text", text: "hoi" }], step: 2 });
+    await w.store.addMessage({ conversation_id: id, role: "guide", text: "hoi", blocks: [{ type: "text", text: "hoi" }], step: 2 });
+  }
+  w.clock.now = today;
+  return { w, id };
+}
+
+Deno.test("with the last message a conversation can take, the analysis goes on screen whatever the guide does", async () => {
+  // The guide ignores the note and asks another question. The analysis is on screen anyway.
+  const { w, id } = await almostFull([
     { tool: { add_points: [energyPoint] } },
     { text: "En hoeveel tijd heb je?" },
     { text: "Nog één vraag: waar woon je?" },
   ]);
-  let id = await started(ignoring);
-  await ignoring.send({ action: "message", conversation_id: id, text: "Ik vergat de tijd tijdens veldwerk." });
-  const shown = await ignoring.send({ action: "show", conversation_id: id });
-  assertEquals((shown.done!.conversation as { step: number }).step, 3);
-  assert(ignoring.store.conversations[0].presented_at !== null);
+  assertEquals(w.store.conversations[0].presented_at, null);
+  const last = await w.send({ action: "message", conversation_id: id, text: "Dat was het." });
+  const conversation = last.done!.conversation as { step: number; presented_at: string | null };
+  assertEquals(conversation.step, 3);
+  assert(conversation.presented_at !== null);
+  assertEquals((last.done!.analysis as { points: unknown[] }).points.length, 1);
+  // The guide heard it from the website, once.
+  assert(notesIn(w.requests.at(-1)!).some((note) => note.includes(LAST_MESSAGE_NOTE)));
+  assertEquals(w.store.messages.filter((row) => row.role === "note" && row.text === LAST_MESSAGE_NOTE).length, 1);
 
+  // The conversation is full now. The analysis stays within reach.
+  const calls = w.requests.length;
+  const more = await w.send({ action: "message", conversation_id: id, text: "Nog iets." });
+  assertEquals([more.status, more.body], [429, { ok: false, code: "conversation_limit" }]);
+  assertEquals(w.requests.length, calls);
+  assertEquals((await w.send({ action: "open", conversation_id: id, screen: "analysis" })).status, 200);
+});
+
+Deno.test("the last message shows the analysis also when Claude can't answer, and not when nothing was written down", async () => {
   // Claude is busy. The analysis is on screen anyway, and the guide's message can be tried again.
-  const busy = world([
-    OPENING,
+  const busy = await almostFull([
     { tool: { add_points: [energyPoint] } },
     { text: "En hoeveel tijd heb je?" },
     { error: new ModelError("busy", "busy") },
     { text: "Dit is wat ik van je heb begrepen." },
   ]);
-  id = await started(busy);
-  await busy.send({ action: "message", conversation_id: id, text: "Ik vergat de tijd tijdens veldwerk." });
-  const failed = await busy.send({ action: "show", conversation_id: id });
+  const failed = await busy.w.send({ action: "message", conversation_id: busy.id, text: "Dat was het." });
   const last = failed.events.at(-1)!;
   assertEquals([last.type, last.code], ["error", "busy"]);
   assertEquals((last.conversation as { step: number }).step, 3);
-  assert(busy.store.conversations[0].presented_at !== null);
-
-  const retried = await busy.send({ action: "retry", conversation_id: id });
+  assert(busy.w.store.conversations[0].presented_at !== null);
+  const retried = await busy.w.send({ action: "retry", conversation_id: busy.id });
   assertEquals(retried.text, "Dit is wat ik van je heb begrepen.");
   assertEquals((retried.done!.conversation as { step: number }).step, 3);
-  assertEquals(busy.store.messages.filter((row) => row.text === SHOW_NOTE).length, 1);
-});
+  assertEquals(busy.w.store.messages.filter((row) => row.text === LAST_MESSAGE_NOTE).length, 1);
 
-Deno.test("the button needs something to show, and opens the screen again without Claude when the analysis was shown before", async () => {
-  const w = world([
-    OPENING,
-    { text: "Vertel eens iets meer?" },
-    { tool: { add_points: [energyPoint], present: true } },
-    { text: "Dit is wat ik van je heb begrepen." },
-    { text: "Goed dat je het aanvult." },
-  ]);
-  const id = await started(w);
-  // Nothing is written down yet: there is nothing to show, and nothing changes.
-  const empty = await w.send({ action: "show", conversation_id: id });
-  assertEquals([empty.status, empty.body], [409, { ok: false, code: "nothing_to_show" }]);
-  assertEquals([w.store.conversations[0].step, w.store.conversations[0].presented_at], [2, null]);
-  assertEquals(w.requests.length, 1);
-
-  await w.send({ action: "message", conversation_id: id, text: "idk" });
-  await w.send({ action: "message", conversation_id: id, text: "Ik vergat de tijd tijdens veldwerk." });
-  // The analysis was presented, and the student went back to the conversation.
-  const back = await w.send({ action: "message", conversation_id: id, text: "Nog iets: ik werk graag buiten." });
-  assertEquals((back.done!.conversation as { step: number }).step, 2);
-
-  const calls = w.requests.length;
-  const again = await w.send({ action: "show", conversation_id: id });
-  assertEquals(again.status, 200);
-  assertEquals((again.body!.conversation as { step: number }).step, 3);
-  assertEquals((again.body!.analysis as { points: unknown[] }).points.length, 1);
-  assertEquals(w.requests.length, calls);
-  assertEquals(w.store.messages.filter((row) => row.text === SHOW_NOTE).length, 0);
-});
-
-Deno.test("the button asks the guide for a message, so it stops at the daily limit like every other answer", async () => {
-  const w = world([OPENING, { tool: { add_points: [energyPoint] } }, { text: "En hoeveel tijd heb je?" }]);
-  const id = await started(w);
-  await w.send({ action: "message", conversation_id: id, text: "Ik vergat de tijd tijdens veldwerk." });
-  for (let count = 0; count < DAILY_MESSAGE_LIMIT; count++) {
-    await w.store.addMessage({ conversation_id: id, role: "student", text: "hoi", blocks: [{ type: "text", text: "hoi" }], step: 2 });
-    await w.store.addMessage({ conversation_id: id, role: "guide", text: "hoi", blocks: [{ type: "text", text: "hoi" }], step: 2 });
-  }
-  const calls = w.requests.length;
-  const refused = await w.send({ action: "show", conversation_id: id });
-  assertEquals([refused.status, refused.body], [429, { ok: false, code: "daily_limit" }]);
-  assertEquals(w.store.conversations[0].presented_at, null);
-  assertEquals(w.requests.length, calls);
+  // Nothing was ever written down: there is nothing to show. The guide is still told.
+  const empty = await almostFull([{ text: "Vertel eens iets meer?" }, { text: "Dit gesprek is vol." }], "idk");
+  const answer = await empty.w.send({ action: "message", conversation_id: empty.id, text: "Dat was het." });
+  const conversation = answer.done!.conversation as { step: number; presented_at: string | null };
+  assertEquals([conversation.step, conversation.presented_at], [2, null]);
+  assert(notesIn(empty.w.requests.at(-1)!).some((note) => note.includes(LAST_MESSAGE_NOTE)));
 });
 
 Deno.test("a student who keeps talking after the analysis returns to the conversation", async () => {
   const w = world([
     OPENING,
-    { tool: { add_points: [energyPoint], present: true } },
+    { tool: { add_points: [energyPoint], ...ASKED } },
     { text: "Dit is wat ik van je heb begrepen." },
     { text: "Goed dat je het zegt. Wat bedoel je precies?" },
   ]);
@@ -519,7 +557,7 @@ Deno.test("when Claude writes nothing after saving, the student still gets a mes
 async function presented(extra: Scripted[] = []): Promise<{ w: World; id: string }> {
   const w = world([
     OPENING,
-    { tool: { add_points: [energyPoint, timePoint], present: true } },
+    { tool: { add_points: [energyPoint, timePoint], ...ASKED } },
     { text: "Dit is wat ik van je heb begrepen." },
     ...extra,
   ]);

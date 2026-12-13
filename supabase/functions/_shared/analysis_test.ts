@@ -28,6 +28,7 @@ function update(changes: Partial<UpdateInput>): UpdateInput {
     practical: null,
     open_questions: null,
     present: false,
+    student_wants_it_now: false,
     ...changes,
   };
 }
@@ -202,6 +203,15 @@ Deno.test("filter values are only saved when a quoted point backs them", () => {
   assertEquals(withPoints.report.dropped, []);
 });
 
+Deno.test("Utrecht next to the Netherlands is left out, so Utrecht on its own always means tied to Utrecht", () => {
+  const place = point("practical", "Unpaid is fine for you.", "unpaid is fine");
+  const practical = { hours_per_week: null, period: null, languages: [], paid: null, study_level: null };
+  const wide = apply(emptyDraft(), { add_points: [place], practical: { ...practical, locations: ["Utrecht", "Netherlands", "Online"] } }).draft;
+  assertEquals(wide.practical_constraints.locations, ["Netherlands", "Online"]);
+  const tied = apply(emptyDraft(), { add_points: [place], practical: { ...practical, locations: ["Utrecht", "Online"] } }).draft;
+  assertEquals(tied.practical_constraints.locations, ["Utrecht", "Online"]);
+});
+
 Deno.test("filter values outside the allowed ones are refused, and null leaves a value as it was", () => {
   const base = apply(emptyDraft(), {
     add_points: [
@@ -247,6 +257,7 @@ Deno.test("a tool call in the wrong shape is refused with a sentence that says w
   assertEquals(typeof readUpdateInput({ add_points: [] }), "string");
   assertEquals(typeof readUpdateInput(update({ add_points: [{ category: "energy", text: "x" } as PointInput] })), "string");
   assertEquals(typeof readUpdateInput({ ...update({}), present: "yes" }), "string");
+  assertEquals(typeof readUpdateInput({ ...update({}), student_wants_it_now: undefined }), "string");
   assertEquals(typeof readUpdateInput(update({ add_points: [point("energy", "a", "b")] })), "object");
 });
 

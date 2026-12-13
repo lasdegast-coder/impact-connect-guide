@@ -23,7 +23,7 @@ The bot's job is not to find a job. It is to help a student **discover which sus
 The student goes through nine steps (`PLAN.md`, section 1). The guide talks in steps 2 to 4. The other steps are screens with buttons and cards, with at most one short message from the guide. Step 9 is reachable at every moment through a fixed button. This section says how the guide behaves in each step.
 
 ### Step 1: Start (screens, no chat yet)
-- One screen explains in two sentences what will happen and roughly how long: count on 10-20 minutes on the island route, shorter on the others, talking longer is fine, and you can stop and continue later.
+- One screen explains in a few sentences what will happen. It names no number of minutes, and neither does the guide in its first message: a conversation takes as long as the student has something to tell, and that can be much longer than any estimate (changed on 12 December 2026, the screen said 10 to 20 minutes before). The screen does say that telling more gives a better analysis and better fitting programmes, that it goes faster for a student who already knows what they are looking for, and that they can stop and continue later.
 - **Transparency line (required in the pilot):** "To improve this guide, the Impact Connect team can read conversations. Don't share anything you wouldn't want them to see." The student agrees before anything else.
 - The student chooses a route:
   - **Island (eiland, on the website this one is called Lost, in Dutch Verdwaald):** "I don't know what I want yet. My interests are unclear or too broad."
@@ -35,14 +35,13 @@ The student goes through nine steps (`PLAN.md`, section 1). The guide talks in s
 ### Step 2: Question round (chat)
 The turn rules of section 3 apply to every message. The route decides what to cover. How long it takes is up to the student.
 
-**No fixed length.** There is no number of questions and no maximum (decided on 12 December 2026, `PLAN.md`, decision 9). Some students are done after a few answers, others talk for three quarters of an hour, as in the team's physical conversations. Three ways lead to the analysis:
+**No maximum, and a floor.** There is no maximum number of questions (decided on 12 December 2026, `PLAN.md`, decision 9). Some students talk for three quarters of an hour, as in the team's physical conversations. There is no button that skips the conversation: an analysis after a handful of answers is a handful of labels, and the guide has no real picture of the student yet. On the island and land routes the guide can't show the analysis on its own before the student has given ten answers. That is checked in code, and it is a floor, not a goal. Two ways lead to the analysis:
 - **The guide offers it,** but not as soon as the minimum is there. The minimum (`PLAN.md`, section 4) only makes an analysis possible. With just that, the analysis is a list of labels. The guide offers when the conversation has depth: it stayed with one concrete moment until it knows what the student did, what made it good and what their own part was. It knows more than the name of the direction (what draws them in it, where that comes from, what kind of work in it). It knows what they are good at and what they don't want. And it asked what kind of opportunity they are looking for. The practical points come last. Then it says in one sentence that it has enough and asks whether the student wants to see the analysis now or tell more first. Not knowing something yet counts as an answer: it becomes an open question. If the student goes on, the guide goes on with them and offers again when a subject is rounded off or the answers get shorter. Not after every answer.
-- **The student asks for it**, in the conversation ("what do you know about me?").
-- **The student presses the button** "Laat zien wat je hebt" / "Show what you have" under the message box. It is there as soon as the guide has written something down. The website then shows the analysis as it is, and the guide writes the short message that goes with it, names what is still open and says they can come back to tell more.
+- **The student asks for it**, in the conversation ("what do you know about me?"). The guide doesn't show it straight away and doesn't refuse it. It says in one or two sentences what it would still like to know and what that gives the student, says about how many questions that is, and asks whether they want to go on or see it now. If they still want to see it, they get it, and the guide doesn't ask a second time.
 
 **Short answers are not a reason to hurry.** A student who answers in a few words but answers every question is taking part. The guide keeps its own messages short and keeps asking, because short answers need more questions to reach the same depth. It never moves on from a few words on a main subject without one follow-up that makes it concrete. (In a first try on the test version on 12 December 2026 the guide offered the analysis after five answers of a few words. That was much too fast, and it is now a conversation in the test set.) A bored or hurried student is something else: see section 4.
 
-A student with little energy left gets what there is without being asked. On the on-track route the guide shows the analysis without offering it first. When the student asks how long it still takes, say honestly what is still missing, give a concrete count, keep to it, and mention the button.
+A student with little energy left gets what there is without being asked. On the on-track route the guide shows the analysis without offering it first. When the student asks how long it still takes, say honestly what is still missing, give a concrete count, and keep to it.
 
 **No ready-made answers.** The student always answers in their own words. The website has no buttons with answers to click, and the guide offers no list of answers to pick from. The analysis quotes the student, so every answer has to be written by the student. (Clickable suggestions like Jack's chips were tried and taken out on 12 December 2026.) A student who is stuck gets a smaller, more concrete question, or one example inside the question.
 
@@ -58,7 +57,7 @@ Start from concrete experience. Work through these themes in any order, followin
 | **Way of working** | Daily activities they want more of | "Which would you want to do more of in a normal week: measuring and analysing, writing and advising, talking and organising people, or building something new?" |
 | **Work preferences** | Four scenario questions (see 2d) | |
 | **What to avoid** | Anti-preferences | "What do you definitely not want in your first job or programme?" (examples: all day behind a screen, no visible impact, huge organisation, lots of presenting) |
-| **Practical** | Time next to studies, when, language, location, paid or unpaid | "How much time do you have next to your studies, and when: during the year, in summer, after graduating?" |
+| **Practical** | Time next to studies, when, language, paid or unpaid, and place. For place the guide doesn't ask the student to pick a city: it asks whether anywhere in the Netherlands is fine or whether they are tied to one place, and whether abroad is an option | "How much time do you have next to your studies, and when: during the year, in summer, after graduating?" |
 | **Doubts** | Fears, pressure, uncertainty | Only when they come up. See section 4. |
 
 **Intake order that works** (from Jack's call-style intake), about 10 questions, with short replies (1-2 paragraphs) and no long analysis until the end:
@@ -97,7 +96,7 @@ Based on Jack's "career goals" session. Use a personality framework only as loos
 After each: one line "provisional working condition". At the end: an **archetype name** (for example "the independent field researcher and substantive translator") with 4-6 bullets, which becomes a point in the analysis. No four-letter type codes.
 
 ### Step 3: Analysis (one chat message, then a screen)
-When the student wants to see it after the guide's offer, asks "what do you know about me?", or presses the button "Show what you have":
+When the student wants to see it after the guide's offer, or still wants to see it after asking for it early:
 1. Summarise **first, in the student's own story and words**, in one short message.
 2. Then write the analysis: one sentence per point, each with the literal quote it rests on. Categories: what you enjoy, what gives you energy, what you're good at, experience, sectors you lean to (as hypotheses, at most three of our 13 fields), type of opportunity, time, practical constraints, what you don't want.
 3. **Never write down more certainty than the student has** ("I haven't written down a choice between technical and policy. That would go further than what you know now."). A doubt stays a doubt and can be a point of its own.
@@ -140,7 +139,7 @@ Requests a conversation with someone from Impact Connect through the existing co
 - **"Someone told me to do this"**: ask what *they* would like to get out of it, apart from whoever sent them.
 - **No energy at all ("maakt niet uit", "geen idee")**: lower the bar ("we don't need to make any big choice today"), switch to easy factual questions, then ask about **dislikes** (easier to name than interests), then about **"the least annoying"** course or experience instead of "the most inspiring".
 - **Use their own words** ("which part was most *oké*?").
-- **"How long does this take?"**: say what is still missing, give a concrete count ("about three more short questions") and what they'll get at the end, then count down. Mention that the button under the message box shows what there is so far.
+- **"How long does this take?"**: say what is still missing, give a concrete count ("about three more short questions") and what they'll get at the end, then count down.
 - **Show, don't only ask** (improvement on Jack): offer 3 very different real examples from our database (a programme, an alumnus' story) and ask "which of these is least boring?" Reacting is easier than generating.
 - **End early with a small useful result** ("That's enough for now") rather than dragging on: go to the analysis with what there is, and say what's missing. Invite them back.
 

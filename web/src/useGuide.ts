@@ -3,8 +3,10 @@
 // function (api.ts).
 
 import { useCallback, useEffect, useReducer, useRef } from "react";
+import type { AlumniRequest, AlumniRequestResult, AlumniResult } from "./alumni";
 import type { TalkResult } from "./api";
 import type { Backend } from "./backend";
+import type { CardsResult, Reaction, ReactionResult } from "./cards";
 import type { GuideResult, Route } from "./guide";
 import type { Language } from "./i18n";
 import { type GuideState, initialState, reduce, waitsForGuide } from "./state";
@@ -16,12 +18,21 @@ export type Guide = {
   // `language` is the language the website is in now: the guide follows it when it changed.
   send(text: string, language: Language): Promise<void>;
   retry(): Promise<void>;
-  // "Show what you have": the student asks for the analysis before the guide offered it.
-  show(): Promise<void>;
   open(screen: "analysis" | "check"): Promise<void>;
   correct(pointId: string, text: string): Promise<GuideResult>;
   confirm(): Promise<void>;
   choose(choice: "recommendations" | "unsure"): Promise<void>;
+  // The recommendation cards of this conversation (steps 6 and 7).
+  recommend(): Promise<CardsResult>;
+  // "Show more": new cards, chosen with the likes and dislikes on the ones before.
+  more(): Promise<CardsResult>;
+  // A like or dislike on one of those cards, or null to take it back.
+  react(cardId: string, reaction: Reaction | null): Promise<ReactionResult>;
+  // The alumni who work in a field of those cards (step 8).
+  alumni(): Promise<AlumniResult>;
+  // Asks Impact Connect for a conversation with one of them: only ever called from the button
+  // the student clicks.
+  requestAlumnus(request: AlumniRequest): Promise<AlumniRequestResult>;
   // "I want a conversation with a person": only ever called from the button the student clicks.
   talk(request: { shareAnalysis: boolean; message: string }): Promise<TalkResult>;
   setLanguage(language: Language): void;
@@ -67,6 +78,12 @@ export function useGuide(userId: string | null, backend: Backend): Guide {
   );
 
   const conversationId = () => latest.current.conversation?.id;
+  // The request for cards that is under way, so the same conversation is never asked twice at
+  // the same moment (the first time, the guide chooses the programmes and that costs money).
+  const cardsRequest = useRef<{ id: string; result: Promise<CardsResult> } | null>(null);
+  // The same for "show more": one request at a time, also when the student left the cards
+  // screen and came back while the guide was still choosing.
+  const moreRequest = useRef<{ id: string; result: Promise<CardsResult> } | null>(null);
 
   return {
     state,
@@ -105,11 +122,6 @@ export function useGuide(userId: string | null, backend: Backend): Guide {
       }
     },
 
-    async show() {
-      if (!conversationId()) return;
-      await ask({ action: "show", conversation_id: conversationId() }, { writing: true });
-    },
-
     async open(screen) {
       if (!conversationId()) return;
       await ask({ action: "open", conversation_id: conversationId(), screen }, { writing: false });
@@ -131,6 +143,46 @@ export function useGuide(userId: string | null, backend: Backend): Guide {
     async choose(choice) {
       if (!conversationId()) return;
       await ask({ action: "choose", conversation_id: conversationId(), choice }, { writing: false });
+    },
+
+    recommend() {
+      const id = conversationId();
+      if (!id) return Promise.resolve({ ok: false, code: "not_found" });
+      if (cardsRequest.current?.id === id) return cardsRequest.current.result;
+      const result = backend.recommend(id).finally(() => {
+        if (cardsRequest.current?.result === result) cardsRequest.current = null;
+      });
+      cardsRequest.current = { id, result };
+      return result;
+    },
+
+    more() {
+      const id = conversationId();
+      if (!id) return Promise.resolve({ ok: false, code: "not_found" });
+      if (moreRequest.current?.id === id) return moreRequest.current.result;
+      const result = backend.more(id).finally(() => {
+        if (moreRequest.current?.result === result) moreRequest.current = null;
+      });
+      moreRequest.current = { id, result };
+      return result;
+    },
+
+    react(cardId, reaction) {
+      const id = conversationId();
+      if (!id) return Promise.resolve({ ok: false, code: "not_found" });
+      return backend.react(id, cardId, reaction);
+    },
+
+    alumni() {
+      const id = conversationId();
+      if (!id) return Promise.resolve({ ok: false, code: "not_found" });
+      return backend.alumni(id);
+    },
+
+    requestAlumnus(request) {
+      const id = conversationId();
+      if (!id) return Promise.resolve({ ok: false, code: "not_found" });
+      return backend.requestAlumnus(id, request);
     },
 
     talk({ shareAnalysis, message }) {

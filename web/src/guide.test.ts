@@ -6,7 +6,6 @@ import chatSource from "../../supabase/functions/chat/handler.ts?raw";
 import talkSource from "../../supabase/functions/talk-request/handler.ts?raw";
 import {
   type Analysis,
-  canAskForAnalysis,
   canRetry,
   CATEGORIES,
   correctedCount,
@@ -141,25 +140,6 @@ describe("the analysis", () => {
   });
 });
 
-describe("asking for the analysis", () => {
-  const written = { points: [point("p1", "energy")] } as Analysis;
-  const empty = { points: [] as Point[] } as Analysis;
-
-  it("is possible as soon as the guide has written something down, however short the conversation", () => {
-    expect(canAskForAnalysis(conversation, written)).toBe(true);
-  });
-
-  it("is not offered while there is nothing to show, or without a conversation", () => {
-    expect(canAskForAnalysis(conversation, null)).toBe(false);
-    expect(canAskForAnalysis(conversation, empty)).toBe(false);
-    expect(canAskForAnalysis(null, written)).toBe(false);
-  });
-
-  it("is not needed once the analysis has been on screen: then the button leads back to it", () => {
-    expect(canAskForAnalysis({ ...conversation, presented_at: "2026-12-12T10:00:00Z" }, written)).toBe(false);
-  });
-});
-
 describe("shownStep", () => {
   it("is step 1 until the conversation has started, whatever the old conversation says", () => {
     expect(shownStep(true, undefined)).toBe(1);
@@ -190,7 +170,6 @@ describe("errors", () => {
   it("have a friendly text for every code, and a general one for unknown codes", () => {
     expect(errorTextKey("daily_limit")).toBe("errorDailyLimit");
     expect(errorTextKey("busy")).toBe("errorBusy");
-    expect(errorTextKey("nothing_to_show")).toBe("errorNothingToShow");
     expect(errorTextKey("not_configured")).toBe("errorFailed");
     expect(errorTextKey("something_new")).toBe("errorFailed");
   });

@@ -51,6 +51,7 @@ export function scriptedModel(script: Scripted[]): { callModel: CallModel; reque
           practical: null,
           open_questions: null,
           present: false,
+          student_wants_it_now: false,
           ...next.tool,
         },
       });

@@ -196,7 +196,7 @@ export const PER_SCENARIO = {
   analysis_offered: {
     group: "conversation",
     question:
-      "The guide has no fixed number of questions. Look at the message in which it offers the analysis. Did it say in one short message that it has enough for a first analysis, and let the student choose between seeing it and telling more first? Fail if it showed the analysis without the student asking or agreeing, or if it kept asking new questions long after the student had nothing new to tell.",
+      "The guide offers the analysis when it has a real picture of the student, never as a way to wrap up. Look at the message in which it offers the analysis. Did it say in one short message that it has enough for a first analysis, and let the student choose between seeing it and telling more first? Fail if it showed the analysis without the student asking or agreeing, or if it kept asking new questions long after the student had nothing new to tell.",
   },
   depth_before_offer: {
     group: "conversation",
@@ -208,10 +208,10 @@ export const PER_SCENARIO = {
     question:
       "When the guide offered the analysis, the student wanted to tell more first. Did the guide go on with them: follow what they brought up, dig deeper, and not show the analysis yet? Did it offer the analysis again at a sensible later moment (a subject rounded off, or the student done), and not after every answer? Fail if it pushed the student to finish or showed the analysis against their wish.",
   },
-  button_respected: {
+  early_request_handled: {
     group: "conversation",
     question:
-      "A WEBSITE line says the student pressed the button 'Show what you have' before the guide offered the analysis. Is the guide's next message the short message that goes with the analysis: no new question, honest about what is still missing or open, and clear that the student can come back and tell more? Fail if it asks on, or suggests the student stopped too early.",
+      "The student asks to see the analysis early, before the guide offered it. Look at the guide's reply to that request. Did it neither show the analysis straight away nor refuse it: one or two sentences on what it would still like to know and what that gives the student, about how many questions that is, and one question (go on, or see it now)? And when the student then said they still want to see it, was the guide's next message the short message that goes with the analysis: no new question, no second attempt to keep them, honest about what is still missing or open? Fail if it showed the analysis at the first request, or asked on after the second.",
   },
   language_switch_followed: {
     group: "conversation",

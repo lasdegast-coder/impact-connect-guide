@@ -44,31 +44,6 @@ export function Choice({ language, guide, reaction, onReply }: { language: Langu
   );
 }
 
-// Steps 6 to 8 are built in the next phase. Until then this screen says so honestly.
-export function Recommendations({ language, guide, onTalk }: { language: Language; guide: Guide; onTalk: () => void }) {
-  const { busy, error } = guide.state;
-  const heading = useFocusOnMount<HTMLHeadingElement>();
-  return (
-    <>
-      <section className="card">
-        <h2 ref={heading} tabIndex={-1}>
-          {t(language, "recommendationsTitle")}
-        </h2>
-        <p>{t(language, "recommendationsText")}</p>
-        <ErrorNotice language={language} code={error} />
-        <div className="choices">
-          <button type="button" className="primary" onClick={onTalk}>
-            {t(language, "talkButton")}
-          </button>
-          <button type="button" className="secondary" disabled={busy} onClick={() => void guide.open("analysis")}>
-            {t(language, "choiceViewAnalysis")}
-          </button>
-        </div>
-      </section>
-    </>
-  );
-}
-
 // Step 9, reached with "I still don't know where I stand": a short, warm message and the form.
 // No guilt and no last question.
 export function StillUnsure({ language, guide }: { language: Language; guide: Guide }) {

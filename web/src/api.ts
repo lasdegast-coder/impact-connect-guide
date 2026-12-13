@@ -1,11 +1,13 @@
-// Calls to the server functions (chat and talk-request). The student's login token goes along,
+// Calls to the server functions (chat, talk-request, recommend and alumni). The student's login token goes along,
 // so the function knows who is asking. No secret keys here: only the public project URL and the
 // publishable key.
 
+import { type AlumniRequest, type AlumniRequestResult, type AlumniResult, readAlumniAnswer, readAlumniRequestAnswer } from "./alumni";
+import { type CardsResult, type Reaction, type ReactionResult, readCardsAnswer, readReactionAnswer } from "./cards";
 import { type GuideResult, type Progress, readGuideResponse } from "./guide";
 import { getConfig, getSupabase } from "./supabase";
 
-async function callFunction(name: "chat" | "talk-request", body: Record<string, unknown>): Promise<Response> {
+async function callFunction(name: "chat" | "talk-request" | "recommend" | "alumni", body: Record<string, unknown>): Promise<Response> {
   const config = getConfig();
   const { data } = await getSupabase().auth.getSession();
   return fetch(`${config.supabaseUrl}/functions/v1/${name}`, {
@@ -49,6 +51,68 @@ export async function sendTalkRequest(request: TalkRequest): Promise<TalkResult>
     const body = (await response.json().catch(() => null)) as Record<string, unknown> | null;
     if (body?.ok === true) return { ok: true, delivered: body.delivered === true };
     return { ok: false, code: typeof body?.code === "string" ? body.code : "failed" };
+  } catch {
+    return { ok: false, code: "connection" };
+  }
+}
+
+// The recommendation cards of a conversation. The first time this takes a while: the guide
+// chooses the programmes then. After that the saved cards come back at once.
+export async function askForCards(conversationId: string): Promise<CardsResult> {
+  try {
+    const response = await callFunction("recommend", { conversation_id: conversationId });
+    return readCardsAnswer(await response.json().catch(() => null));
+  } catch {
+    return { ok: false, code: "connection" };
+  }
+}
+
+// "Show more": new cards for this conversation, chosen with the likes and dislikes. What was
+// shown before does not come back. This takes as long as the first cards.
+export async function askForMore(conversationId: string): Promise<CardsResult> {
+  try {
+    const response = await callFunction("recommend", { action: "more", conversation_id: conversationId });
+    return readCardsAnswer(await response.json().catch(() => null));
+  } catch {
+    return { ok: false, code: "connection" };
+  }
+}
+
+// A like or dislike on a card, or null to take it back. Sent only when the student chooses.
+export async function sendReaction(conversationId: string, cardId: string, reaction: Reaction | null): Promise<ReactionResult> {
+  try {
+    const response = await callFunction("recommend", { action: "react", conversation_id: conversationId, card_id: cardId, reaction });
+    return readReactionAnswer(await response.json().catch(() => null));
+  } catch {
+    return { ok: false, code: "connection" };
+  }
+}
+
+// The alumni who work in a field of this conversation's cards. Only alumni who gave permission
+// are in the guide, without a phone number or an email address.
+export async function askForAlumni(conversationId: string): Promise<AlumniResult> {
+  try {
+    const response = await callFunction("alumni", { conversation_id: conversationId });
+    return readAlumniAnswer(await response.json().catch(() => null));
+  } catch {
+    return { ok: false, code: "connection" };
+  }
+}
+
+// Asks Impact Connect for a conversation with an alumnus. Sent only when the student clicks.
+export async function sendAlumniRequest(conversationId: string, request: AlumniRequest): Promise<AlumniRequestResult> {
+  try {
+    const response = await callFunction("alumni", {
+      action: "request",
+      conversation_id: conversationId,
+      card_id: request.cardId,
+      alumnus_id: request.alumnusId,
+      field: request.field,
+      name: request.name.trim(),
+      study: request.study.trim(),
+      question: request.question.trim(),
+    });
+    return readAlumniRequestAnswer(await response.json().catch(() => null));
   } catch {
     return { ok: false, code: "connection" };
   }
