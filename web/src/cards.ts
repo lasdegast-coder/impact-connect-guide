@@ -135,6 +135,11 @@ export const MAX_REASON_LENGTH = 300;
 // The quick answers to "what didn't fit?". The student can also write their own.
 export const REASON_CHOICES: TextKey[] = ["reasonTopic", "reasonKind", "reasonTime", "reasonPlace"];
 
+// The cards the student put aside without saying why. "Show more" asks about these first.
+export function withoutReason(cards: Card[]): Card[] {
+  return cards.filter((card) => card.reaction === "dislike" && !card.dislike_reason?.trim());
+}
+
 // The same batch with the reason on one disliked card changed. Null takes it away.
 export function withReason(batch: Batch, cardId: string, reason: string | null): Batch {
   const change = (cards: Card[]) =>

@@ -3212,6 +3212,13 @@ dialog.dialog-wide {
   color: var(--color-text);
 }
 
+/* The programme's other fields, only where alumni work in them: lighter than the main field. */
+.rec-tags .tag-other-field {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--color-accent-soft);
+  color: var(--color-text);
+}
+
 .rec-name a {
   color: inherit;
   text-decoration-color: var(--color-accent-soft);
@@ -3394,6 +3401,59 @@ dialog.dialog-wide {
 .rec-reason-own input,
 .rec-reason-own button {
   margin: 0;
+}
+
+.rec-reason-more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+}
+
+/* In the "Not for me" list: the two buttons of a programme, and the box for the reason under them
+   over the whole width. */
+.rec-passed-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+
+.rec-passed li > .rec-reason {
+  flex-basis: 100%;
+  margin: 0.25rem 0 0;
+}
+
+/* Before the guide searches further: the programmes put aside, each with its question. */
+.rec-before-more {
+  margin-top: 1.5rem;
+}
+
+.rec-before-more h3 {
+  margin-top: 0;
+}
+
+.rec-before-more-list {
+  display: grid;
+  gap: 0.75rem;
+  margin: 1rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rec-before-more-list .rec-reason {
+  margin: 0;
+}
+
+.rec-reason-done {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  margin: 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
 }
 
 /* "More about this programme" under the facts of a card: folded away, a thin line above it. */

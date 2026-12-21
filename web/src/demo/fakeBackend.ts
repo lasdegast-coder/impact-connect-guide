@@ -74,7 +74,8 @@ const PRETEND_PROGRAMMES: { programme: CardProgramme; why: Record<Language, stri
       one_liner: null,
       description:
         "In tien weken werk je met een team van studenten aan een vraag van een gemeente over klimaatadaptatie. Je krijgt begeleiding van mensen uit de praktijk, presenteert je voorstel aan een jury en het beste team voert zijn plan uit met een startbudget. Je leert onderzoeken, samenwerken met een opdrachtgever en je idee helder uitleggen aan mensen die er elke dag mee werken.",
-      url: "https://example.org", main_field: "Climate & Energy", location: "Online", location_details: "Slotdag in Utrecht",
+      url: "https://example.org", main_field: "Climate & Energy", other_fields: ["Policy & Governance", "Education, Activism & Engagement"],
+      location: "Online", location_details: "Slotdag in Utrecht",
       hours_per_week: "8", duration: "10 weken", costs: "Free (prize money)", costs_details: null,
       languages: ["English", "Dutch"], deadline_status: "Open", next_deadline: "2027-02-01",
     },

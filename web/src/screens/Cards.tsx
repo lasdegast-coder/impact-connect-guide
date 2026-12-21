@@ -27,6 +27,7 @@ import {
   swipeReaction,
   swipeThreshold,
   TYPE_TEXTS,
+  withoutReason,
   withReaction,
   withReason,
 } from "../cards";
@@ -76,8 +77,12 @@ export function Cards({
   const [index, setIndex] = useState(0); // the card the deck shows
   const [unsaved, setUnsaved] = useState<string | null>(null); // the programme whose answer could not be saved
   const [said, setSaid] = useState(""); // what a screen reader hears after an answer
-  // After "not for me": the card whose reason is asked, and why the last try to save it failed.
-  const [asking, setAsking] = useState<{ card: Card; error: string | null } | null>(null);
+  // Why a disliked card was not for the student. `reasonOpen` is the card whose reason is being
+  // written or changed, `reasonError` why the last try to save one failed, and `beforeMore` the
+  // cards asked about before the next search (null when that question isn't on the screen).
+  const [reasonOpen, setReasonOpen] = useState<string | null>(null);
+  const [reasonError, setReasonError] = useState<{ id: string; code: string } | null>(null);
+  const [beforeMore, setBeforeMore] = useState<string[] | null>(null);
   // The alumni who work in a field of these cards. Empty until they are read, and when reading
   // fails: the cards then simply show no alumni.
   const [alumni, setAlumni] = useState<Alumnus[]>([]);
@@ -169,8 +174,6 @@ export function Cards({
   // came from the deck: the deck then goes back to that card.
   const answer = (card: Card, reaction: Reaction | null, deckIndex?: number) => {
     setUnsaved(null);
-    // A dislike asks what didn't fit. Any other answer means the student went on without one.
-    setAsking(reaction === "dislike" ? { card, error: null } : null);
     change(card.id, reaction);
     sending.current = sending.current.then(async () => {
       const result = await guide.react(card.id, reaction).catch(() => ({ ok: false as const }));
@@ -178,7 +181,6 @@ export function Cards({
       const saved = await guide.recommend().catch(() => ({ ok: false as const }));
       if (saved.ok) setState({ status: "ready", batch: saved.batch });
       else change(card.id, card.reaction);
-      setAsking((now) => (now?.card.id === card.id ? null : now));
       setUnsaved(card.programme.name);
       if (deckIndex !== undefined) {
         setIndex(deckIndex);
@@ -187,24 +189,40 @@ export function Cards({
     });
   };
 
-  // Why a disliked card was not for the student. It shows at once and is saved behind the scenes,
-  // after the dislike itself. When saving fails the question comes back with what went wrong.
-  const giveReason = (card: Card, reason: string) => {
-    setAsking(null);
-    setSaid(t(language, "reasonSaved"));
+  // Why a disliked card was not for the student, or null to take the reason away. It shows at
+  // once and is saved behind the scenes, after the dislike itself. When saving fails the reason
+  // goes back to what it was and the box opens again with what went wrong. The focus goes to the
+  // button that changes the reason, which stands where the box stood.
+  const giveReason = (card: Card, reason: string | null) => {
+    const before = card.dislike_reason ?? null;
+    setReasonOpen(null);
+    setReasonError(null);
+    setSaid(t(language, reason === null ? "reasonRemoved" : "reasonSaved"));
     setState((now) => (now.status === "ready" ? { ...now, batch: withReason(now.batch, card.id, reason) } : now));
-    heading.current?.focus({ preventScroll: true });
+    // The button can be in the question before the next search and in the "Not for me" list. While
+    // the question is on the screen, its button gets the focus.
+    window.setTimeout(() => {
+      const button =
+        document.querySelector<HTMLElement>(`.rec-before-more [data-reason-edit="${card.id}"]`) ??
+        document.querySelector<HTMLElement>(`.rec-passed [data-reason-edit="${card.id}"]`);
+      button?.focus();
+    });
     sending.current = sending.current.then(async () => {
       const result = await guide.reason(card.id, reason).catch(() => ({ ok: false as const, code: "connection" }));
       if (result.ok) return;
-      setState((now) => (now.status === "ready" ? { ...now, batch: withReason(now.batch, card.id, null) } : now));
-      setAsking({ card, error: result.code });
+      setState((now) => (now.status === "ready" ? { ...now, batch: withReason(now.batch, card.id, before) } : now));
+      setReasonError({ id: card.id, code: result.code });
+      setReasonOpen(card.id);
     });
   };
 
-  const skipReason = () => {
-    setAsking(null);
-    heading.current?.focus({ preventScroll: true });
+  // "Show more" first asks why the programmes the student put aside in this batch didn't fit,
+  // when they haven't said so yet. That is the moment a reason counts: the next search uses it.
+  // It is asked once. "Search further" then goes on, with the reasons given or without them.
+  const startMore = () => {
+    const unexplained = withoutReason(batch?.cards ?? []);
+    if (beforeMore === null && unexplained.length > 0) return setBeforeMore(unexplained.map((card) => card.id));
+    askMore();
   };
 
   const answerInDeck = (card: Card, reaction: Reaction) => {
@@ -236,7 +254,8 @@ export function Cards({
     if (more.status === "loading") return;
     setMore({ status: "loading" });
     setUnsaved(null);
-    setAsking(null);
+    setBeforeMore(null);
+    setReasonOpen(null);
     setSaid(""); // what was said about the last card is over
     toTop();
     void sending.current
@@ -322,17 +341,6 @@ export function Cards({
         )}
       </section>
 
-      {asking && !searching && (
-        <ReasonBox
-          key={asking.card.id}
-          language={language}
-          card={asking.card}
-          error={asking.error}
-          onSave={(reason) => giveReason(asking.card, reason)}
-          onSkip={skipReason}
-        />
-      )}
-
       {inDeck && (
         <Deck
           language={language}
@@ -359,16 +367,31 @@ export function Cards({
             heading.current?.focus({ preventScroll: true });
           }}
           onDeck={() => show("deck")}
+          reasonOpen={beforeMore === null ? reasonOpen : null}
+          reasonError={reasonError}
+          onReasonOpen={setReasonOpen}
+          onReason={giveReason}
         />
       )}
-      {listed && offer !== "answer_first" && (
+      {listed && batch && beforeMore !== null && !searching && (
+        <ReasonsBeforeMore
+          language={language}
+          cards={batch.cards.filter((card) => beforeMore.includes(card.id) && card.reaction === "dislike")}
+          open={reasonOpen}
+          error={reasonError}
+          onOpen={setReasonOpen}
+          onReason={giveReason}
+          onGo={askMore}
+        />
+      )}
+      {listed && offer !== "answer_first" && beforeMore === null && (
         <MoreOrDone
           language={language}
           offer={offer}
           hasLikes={liked > 0}
           left={numbers.left}
           error={more.status === "error" && more.code !== "nothing_left" ? more.code : null}
-          onMore={askMore}
+          onMore={startMore}
           onSatisfied={toTracker}
         />
       )}
@@ -569,11 +592,14 @@ function Deck({
           <span className="deck-stamp deck-stamp-dislike" aria-hidden="true" style={{ opacity: Math.max(-pull, 0) }}>
             {t(language, "deckDislike")}
           </span>
+          {/* In the deck every field with alumni opens them from the label row. On the shortlist
+              the other fields stand in their own block under the card. */}
           <CardBody
             language={language}
             card={card}
             fieldAlumni={alumniIn(alumni, card.programme.main_field).length}
-            onField={() => onAlumni(card, card.programme.main_field)}
+            otherFields={fieldsWithAlumni(card.programme, alumni).filter((entry) => entry.field !== card.programme.main_field)}
+            onField={(field) => onAlumni(card, field)}
           />
         </div>
         <button
@@ -629,6 +655,10 @@ function Shortlist({
   onAlumni,
   onAnswer,
   onDeck,
+  reasonOpen,
+  reasonError,
+  onReasonOpen,
+  onReason,
 }: {
   language: Language;
   cards: Card[];
@@ -636,6 +666,10 @@ function Shortlist({
   onAlumni: (card: Card, field: string) => void; // open the alumni of one field of a card
   onAnswer: (card: Card, reaction: Reaction) => void;
   onDeck: () => void;
+  reasonOpen: string | null; // the put-aside card whose reason is being written
+  reasonError: { id: string; code: string } | null;
+  onReasonOpen: (cardId: string | null) => void;
+  onReason: (card: Card, reason: string | null) => void;
 }) {
   const liked = cards.filter((card) => card.reaction === "like");
   const passed = cards.filter((card) => card.reaction === "dislike");
@@ -660,7 +694,7 @@ function Shortlist({
                 language={language}
                 card={card}
                 fieldAlumni={alumniIn(alumni, card.programme.main_field).length}
-                onField={() => onAlumni(card, card.programme.main_field)}
+                onField={(field) => onAlumni(card, field)}
                 actions={
                   <button
                     type="button"
@@ -691,14 +725,37 @@ function Shortlist({
                     <span className="muted small">{t(language, "listPassedReason", { reason: card.dislike_reason })}</span>
                   )}
                 </p>
-                <button
-                  type="button"
-                  className="secondary small-button"
-                  aria-label={`${t(language, "listUndoDislike")}: ${card.programme.name}`}
-                  onClick={() => onAnswer(card, "like")}
-                >
-                  {t(language, "listUndoDislike")}
-                </button>
+                <div className="rec-passed-actions">
+                  {/* Why it didn't fit can be said or changed at any time. The next search uses it. */}
+                  <button
+                    type="button"
+                    data-reason-edit={card.id}
+                    className="link"
+                    aria-expanded={reasonOpen === card.id}
+                    aria-label={`${t(language, card.dislike_reason ? "reasonChange" : "reasonAdd")}: ${card.programme.name}`}
+                    onClick={() => onReasonOpen(reasonOpen === card.id ? null : card.id)}
+                  >
+                    {t(language, card.dislike_reason ? "reasonChange" : "reasonAdd")}
+                  </button>
+                  <button
+                    type="button"
+                    className="secondary small-button"
+                    aria-label={`${t(language, "listUndoDislike")}: ${card.programme.name}`}
+                    onClick={() => onAnswer(card, "like")}
+                  >
+                    {t(language, "listUndoDislike")}
+                  </button>
+                </div>
+                {reasonOpen === card.id && (
+                  <ReasonBox
+                    language={language}
+                    card={card}
+                    error={reasonError?.id === card.id ? reasonError.code : null}
+                    onSave={(reason) => onReason(card, reason)}
+                    onCancel={() => onReasonOpen(null)}
+                    onRemove={card.dislike_reason ? () => onReason(card, null) : undefined}
+                  />
+                )}
               </li>
             ))}
           </ul>
@@ -708,23 +765,27 @@ function Shortlist({
   );
 }
 
-// After "not for me": what didn't fit, in a few words. A quick answer is saved at once, own words
-// with the button, and skipping sends nothing. The next batch of cards takes the reason into
-// account. It is never shown to anyone else.
+// Why a programme the student put aside didn't fit, in a few words. A quick answer is saved at
+// once, own words with the button. The next batch of cards takes the reason into account. It is
+// never shown to anyone else. A reason that is there can be changed or taken away.
 function ReasonBox({
   language,
   card,
   error,
+  help = true,
   onSave,
-  onSkip,
+  onCancel,
+  onRemove,
 }: {
   language: Language;
   card: Card;
   error: string | null; // why the last try to save failed
+  help?: boolean; // the line on what a reason is for, left out where the screen already says it
   onSave: (reason: string) => void;
-  onSkip: () => void;
+  onCancel?: () => void;
+  onRemove?: () => void;
 }) {
-  const [text, setText] = useState("");
+  const [text, setText] = useState(card.dislike_reason ?? "");
   const own = text.replace(/\s+/g, " ").trim();
   const titleId = `reason-title-${card.id}`;
   const fieldId = `reason-text-${card.id}`;
@@ -732,7 +793,7 @@ function ReasonBox({
   return (
     <section className="notice rec-reason" aria-labelledby={titleId}>
       <h3 id={titleId}>{t(language, "reasonTitle", { name: card.programme.name })}</h3>
-      <p className="muted small">{t(language, "reasonHelp")}</p>
+      {help && <p className="muted small">{t(language, "reasonHelp")}</p>}
       {error && (
         <p className="error" role="alert">
           {t(language, error === "contact_details" ? cardsErrorKey(error) : "reasonError")}
@@ -760,9 +821,91 @@ function ReasonBox({
           </button>
         </div>
       </form>
-      <button type="button" className="link" onClick={onSkip}>
-        {t(language, "reasonSkip")}
-      </button>
+      {(onCancel || onRemove) && (
+        <div className="rec-reason-more">
+          {onCancel && (
+            <button type="button" className="link" onClick={onCancel}>
+              {t(language, "cancel")}
+            </button>
+          )}
+          {onRemove && (
+            <button type="button" className="link" onClick={onRemove}>
+              {t(language, "reasonRemove")}
+            </button>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
+// Before the next search: why the programmes the student put aside in this batch didn't fit.
+// Shown once, when "Show more" is pressed and a reason is missing. Every reason is saved on its
+// own. "Search further" goes on with what was given: what is left empty simply doesn't count.
+function ReasonsBeforeMore({
+  language,
+  cards,
+  open,
+  error,
+  onOpen,
+  onReason,
+  onGo,
+}: {
+  language: Language;
+  cards: Card[];
+  open: string | null; // the card whose saved reason is being changed
+  error: { id: string; code: string } | null;
+  onOpen: (cardId: string | null) => void;
+  onReason: (card: Card, reason: string | null) => void;
+  onGo: () => void;
+}) {
+  // The question comes in place of the button that was pressed, so the focus goes to its title.
+  const title = useRef<HTMLHeadingElement>(null);
+  useEffect(() => title.current?.focus(), []);
+
+  return (
+    <section className="card rec-before-more" aria-labelledby="before-more-title">
+      <h3 id="before-more-title" ref={title} tabIndex={-1}>
+        {t(language, "beforeMoreTitle")}
+      </h3>
+      <p>{t(language, "beforeMoreText")}</p>
+      <ul className="rec-before-more-list">
+        {cards.map((card) => (
+          <li key={card.id}>
+            {card.dislike_reason && open !== card.id ? (
+              <p className="rec-reason-done">
+                <span>
+                  <span className="rec-passed-name">{card.programme.name}</span>{" "}
+                  <span className="muted">{t(language, "listPassedReason", { reason: card.dislike_reason })}</span>
+                </span>
+                <button
+                  type="button"
+                  data-reason-edit={card.id}
+                  className="link"
+                  aria-label={`${t(language, "reasonChange")}: ${card.programme.name}`}
+                  onClick={() => onOpen(card.id)}
+                >
+                  {t(language, "reasonChange")}
+                </button>
+              </p>
+            ) : (
+              <ReasonBox
+                language={language}
+                card={card}
+                help={false}
+                error={error?.id === card.id ? error.code : null}
+                onSave={(reason) => onReason(card, reason)}
+                onCancel={card.dislike_reason ? () => onOpen(null) : undefined}
+              />
+            )}
+          </li>
+        ))}
+      </ul>
+      <div className="actions">
+        <button type="button" className="primary" onClick={onGo}>
+          {t(language, "beforeMoreGo")}
+        </button>
+      </div>
     </section>
   );
 }
@@ -910,14 +1053,16 @@ function CardBody({
   children,
   actions,
   fieldAlumni = 0,
+  otherFields = [],
   onField,
 }: {
   language: Language;
   card: Card;
   children?: ReactNode;
   actions?: ReactNode;
-  fieldAlumni?: number;
-  onField?: () => void;
+  fieldAlumni?: number; // how many alumni work in the main field
+  otherFields?: { field: string; count: number }[]; // the programme's other fields that have alumni
+  onField?: (field: string) => void; // opens the alumni of one field
 }) {
   const { programme } = card;
   const fieldName = label(language, FIELD_TEXTS, programme.main_field);
@@ -959,7 +1104,7 @@ function CardBody({
             className="tag tag-field tag-button"
             aria-label={t(language, "alumniChipLabel", { field: fieldName, count: String(fieldAlumni) })}
             title={t(language, "cardsFieldAlumni")}
-            onClick={onField}
+            onClick={() => onField(programme.main_field)}
           >
             {fieldName}
             <span className="tag-alumni" aria-hidden="true">
@@ -970,6 +1115,26 @@ function CardBody({
         ) : (
           <span className="tag tag-field">{fieldName}</span>
         )}
+        {onField &&
+          otherFields.map(({ field, count }) => {
+            const name = label(language, FIELD_TEXTS, field);
+            return (
+              <button
+                key={field}
+                type="button"
+                className="tag tag-other-field tag-button"
+                aria-label={t(language, "alumniChipLabel", { field: name, count: String(count) })}
+                title={t(language, "cardsFieldAlumni")}
+                onClick={() => onField(field)}
+              >
+                {name}
+                <span className="tag-alumni" aria-hidden="true">
+                  <Icon name="user" />
+                  {count}
+                </span>
+              </button>
+            );
+          })}
         {card.closed && <span className="tag tag-corrected">{t(language, "cardsNextYear")}</span>}
       </p>
       <h3 id={`rec-${card.id}`} className="rec-name">

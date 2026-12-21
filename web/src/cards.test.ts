@@ -29,6 +29,7 @@ import {
   swipeThreshold,
   REASON_CHOICES,
   TYPE_TEXTS,
+  withoutReason,
   withReaction,
   withReason,
 } from "./cards";
@@ -334,5 +335,11 @@ describe("why a programme was not for the student", () => {
     // Changing the dislike into a like takes the reason away, as on the server.
     expect(withReaction(given, "A", "like").cards[0].dislike_reason).toBeNull();
     expect(withReaction(given, "A", "dislike").cards[0].dislike_reason).toBe("Te ver weg.");
+
+    // "Show more" asks only about the cards put aside without a reason.
+    expect(withoutReason(batch.cards).map((one) => one.id)).toEqual(["A"]);
+    expect(withoutReason(given.cards)).toEqual([]);
+    expect(withoutReason(withReaction(batch, "A", "like").cards)).toEqual([]);
+    expect(withoutReason(withReason(batch, "A", "  ").cards).map((one) => one.id)).toEqual(["A"]);
   });
 });
