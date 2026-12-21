@@ -223,7 +223,7 @@ const PRETEND_ALUMNI: Alumnus[] = [
 ];
 
 export function fakeBackend(): Backend {
-  const student: Student = { id: "demo-student", email: "demo@example.org", language: "nl", consent_given_at: null };
+  const student: Student = { id: "demo-student", email: "demo@example.org", language: "nl", consent_given_at: null, team_may_read: false, study_end_year: null };
   let conversation: Conversation | null = null;
   let messages: ChatMessage[] = [];
   let analysis: Analysis | null = null;
@@ -405,10 +405,14 @@ export function fakeBackend(): Backend {
 
   return {
     load: async () => ({ student: { ...student }, conversation, messages: [...messages], analysis }),
-    saveConsent: async (_userId, language) => {
+    saveConsent: async (_userId, language, choices) => {
       student.consent_given_at = now();
       student.language = language;
+      Object.assign(student, choices);
       return student.consent_given_at;
+    },
+    savePrivacy: async (_userId, changes) => {
+      Object.assign(student, changes);
     },
     saveLanguage: async (_userId, language) => {
       student.language = language;

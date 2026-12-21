@@ -106,11 +106,16 @@ select is(
 );
 
 -- A staff member ----------------------------------------------------------------------------------
+-- Since 21 December 2026 the team reads what a student wrote only after the student's yes
+-- (privacy_choices.test.sql). Here every student said yes.
+reset role;
+update public.students set team_may_read = true;
+set local role authenticated;
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-00000000000c", "email": "staff@example.org", "role": "authenticated"}';
 select is(
   (select count(*) from public.recommendations where dislike_reason is not null),
   1::bigint,
-  'staff can read reasons, to improve the recommendations'
+  'staff can read reasons of students who said yes, to improve the recommendations'
 );
 
 -- Deleting a login removes the reasons with the cards ----------------------------------------------

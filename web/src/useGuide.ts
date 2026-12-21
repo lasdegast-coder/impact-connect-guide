@@ -9,11 +9,14 @@ import type { Backend } from "./backend";
 import type { CardsResult, Reaction, ReactionResult } from "./cards";
 import type { GuideResult, Preferences, Route } from "./guide";
 import type { Language } from "./i18n";
+import type { PrivacyChoices } from "./privacy";
 import { type GuideState, initialState, reduce, waitsForGuide } from "./state";
 
 export type Guide = {
   state: GuideState;
-  agree(language: Language): Promise<void>;
+  agree(language: Language, choices: PrivacyChoices): Promise<void>;
+  // A privacy choice changed in the settings. False when it could not be saved.
+  setPrivacy(changes: Partial<PrivacyChoices>): Promise<boolean>;
   start(route: Route, language: Language): Promise<GuideResult>;
   // `language` is the language the website is in now: the guide follows it when it changed.
   send(text: string, language: Language): Promise<void>;
@@ -92,12 +95,23 @@ export function useGuide(userId: string | null, backend: Backend): Guide {
   return {
     state,
 
-    async agree(language) {
+    async agree(language, choices) {
       if (!userId) return;
       try {
-        dispatch({ type: "consented", at: await backend.saveConsent(userId, language) });
+        dispatch({ type: "consented", at: await backend.saveConsent(userId, language, choices), choices });
       } catch {
         dispatch({ type: "failed", code: "failed" });
+      }
+    },
+
+    async setPrivacy(changes) {
+      if (!userId) return false;
+      try {
+        await backend.savePrivacy(userId, changes);
+        dispatch({ type: "privacy", changes });
+        return true;
+      } catch {
+        return false;
       }
     },
 

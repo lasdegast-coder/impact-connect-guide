@@ -491,6 +491,11 @@ export function App({ demo }: { demo?: Demo }) {
             onTheme={setTheme}
             email={auth.email}
             note={connectionText}
+            privacy={
+              student
+                ? { choices: { team_may_read: student.team_may_read, study_end_year: student.study_end_year }, onChange: guide.setPrivacy }
+                : undefined
+            }
             onStartOver={
               signedIn && !starting && !guide.state.busy
                 ? () => {

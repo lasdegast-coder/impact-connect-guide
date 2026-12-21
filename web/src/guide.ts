@@ -130,7 +130,15 @@ export type Conversation = {
 
 export type ChatMessage = { id: string; role: "student" | "guide"; text: string };
 
-export type Student = { id: string; email: string; language: Language; consent_given_at: string | null };
+// A student's row. `team_may_read` and `study_end_year` are the two privacy choices (privacy.ts).
+export type Student = {
+  id: string;
+  email: string;
+  language: Language;
+  consent_given_at: string | null;
+  team_may_read: boolean;
+  study_end_year: number | null;
+};
 
 // Reading the guide's answers -------------------------------------------------------------------------
 

@@ -508,6 +508,46 @@ input[type="radio"] {
   accent-color: var(--color-accent);
 }
 
+/* The two privacy choices on the start screen: the year the studies end, and whether the team
+   may read along. The help under a tick box starts where its text starts. */
+.consent-choice {
+  margin: 1.25rem 0;
+}
+
+.consent-choice label.check {
+  margin: 0 0 0.375rem;
+}
+
+.consent-choice p {
+  margin: 0.375rem 0 0;
+}
+
+.check-help {
+  padding-left: 2.125rem;
+}
+
+.year-select {
+  min-height: 3rem;
+  max-width: 100%;
+  padding: 0.75rem 2.5rem 0.75rem 0.75rem;
+  border: 1.5px solid var(--color-field-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+}
+
+/* In the settings rows the tick box sits on the right, like the buttons there. A field there
+   never gets wider than the row, also on a phone. */
+.row label.check {
+  margin: 0;
+}
+
+.row-field {
+  min-width: 0;
+  max-width: 100%;
+}
+
 /* The route choice: one landscape with the three places in it, and under it what each place
    means. The screen is wider than the other screens, so the landscape gets room. */
 .page:has(.route-screen) {

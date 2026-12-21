@@ -2,7 +2,14 @@ import { describe, expect, it } from "vitest";
 import type { Analysis, Conversation, Student } from "./guide";
 import { type GuideAction, type GuideState, initialState, lastGuideText, reduce, waitsForGuide } from "./state";
 
-const student: Student = { id: "s1", email: "anna@example.org", language: "nl", consent_given_at: "2026-12-10T10:00:00Z" };
+const student: Student = {
+  id: "s1",
+  email: "anna@example.org",
+  language: "nl",
+  consent_given_at: "2026-12-10T10:00:00Z",
+  team_may_read: false,
+  study_end_year: null,
+};
 const conversation: Conversation = { id: "c1", route: "island", language: "nl", step: 2, presented_at: null, created_at: "", ended_at: null };
 const analysis = { id: "a1", version: 1, points: [] } as unknown as Analysis;
 
@@ -24,7 +31,14 @@ describe("opening the page", () => {
 
   it("records the consent", () => {
     const before = walk([{ type: "loaded", student: { ...student, consent_given_at: null }, conversation: null, messages: [], analysis: null, resumed: false }]);
-    expect(reduce(before, { type: "consented", at: "2026-12-10T11:00:00Z" }).student?.consent_given_at).toBe("2026-12-10T11:00:00Z");
+    const after = reduce(before, { type: "consented", at: "2026-12-10T11:00:00Z", choices: { team_may_read: true, study_end_year: 2028 } });
+    expect(after.student).toMatchObject({ consent_given_at: "2026-12-10T11:00:00Z", team_may_read: true, study_end_year: 2028 });
+  });
+
+  it("records a privacy choice changed later, and leaves the other one", () => {
+    const before = walk([{ type: "loaded", student: { ...student, team_may_read: true, study_end_year: 2028 }, conversation: null, messages: [], analysis: null, resumed: false }]);
+    const after = reduce(before, { type: "privacy", changes: { team_may_read: false } });
+    expect(after.student).toMatchObject({ team_may_read: false, study_end_year: 2028 });
   });
 
   it("forgets everything when the student signs out", () => {

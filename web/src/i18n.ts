@@ -67,9 +67,18 @@ const texts = {
     themeLight: "Licht",
     themeDark: "Donker",
     settingsPrivacy: "Privacy",
-    settingsPrivacyIntro: "Wat Impact Connect bewaart en wie het kan zien.",
+    settingsPrivacyIntro: "Wat Impact Connect bewaart, hoe lang, en wie het kan zien.",
     privacyStoredTitle: "Je gesprek en je samenvatting",
     privacyTeamTitle: "Wie kan meelezen",
+    privacyTeamText:
+      "Alleen als je dit aanzet, leest het team van Impact Connect je gesprekken en je samenvatting, om de AI te verbeteren. Een verzoek dat je zelf verstuurt, lezen ze altijd.",
+    privacyTeamToggle: "Het team mag meelezen",
+    privacyKeepTitle: "Hoe lang we het bewaren",
+    privacyKeepYear: "Tot na je studie. Met {year} als eindjaar verwijderen we alles op {date}.",
+    privacyKeepNoYear: "Zonder eindjaar verwijderen we alles {months} maanden na je laatste bezoek.",
+    privacyYearLabel: "Eindjaar van je studie",
+    privacySaved: "Opgeslagen.",
+    privacyFailed: "Dat lukte niet. Probeer het opnieuw.",
     privacySendTitle: "Niets namens jou",
     privacySendText: "Impact Connect verstuurt nooit iets namens jou. Een verzoek gaat pas weg als jij op de knop klikt.",
     settingsAccount: "Account",
@@ -212,9 +221,15 @@ const texts = {
     startAi:
       "Je praat hier met een AI van Impact Connect, niet met een mens. Wil je fysiek een gesprek hebben met een van onze adviseurs, omdat je er met de site niet uitkomt of extra vragen hebt? Dan kun je volledig gratis een gesprek inplannen door op elk moment op de knop bovenin te klikken.",
     consentTitle: "Voordat je begint",
-    consentTransparency:
-      "Om de AI te verbeteren kan het team van Impact Connect gesprekken lezen. Deel niets waarvan je niet wilt dat zij het zien.",
-    consentStored: "We bewaren je gesprek en je samenvatting, zodat je later verder kunt.",
+    consentStored: "We bewaren je gesprek en je samenvatting, zodat je later verder kunt. Na je studie verwijderen we alles.",
+    // The two privacy choices (privacy.ts). Text to be checked by the team's privacy person.
+    studyEndLabel: "In welk jaar denk je klaar te zijn met je studie?",
+    studyEndHelp:
+      "Op 1 september van het jaar daarna verwijderen we alles wat je hier hebt gedaan. Studeer je niet of weet je het nog niet, dan verwijderen we het {months} maanden na je laatste bezoek. Je kunt het jaar later aanpassen bij Instellingen.",
+    studyEndNone: "Weet ik nog niet, of ik studeer niet",
+    teamReadLabel: "Het team van Impact Connect mag mijn gesprekken lezen om de AI te verbeteren.",
+    teamReadHelp:
+      "Alleen als je dit aanvinkt. Zonder vinkje leest het team je gesprekken en je samenvatting niet. Een verzoek dat je zelf verstuurt, zoals voor een gesprek met een adviseur, lezen ze wel. Je kunt dit altijd veranderen bij Instellingen.",
     consentCheckbox: "Ik begrijp dit en ga akkoord.",
     consentContinue: "Verder",
     consentNeeded: "Vink eerst aan dat je akkoord gaat.",
@@ -610,9 +625,18 @@ const texts = {
     themeLight: "Light",
     themeDark: "Dark",
     settingsPrivacy: "Privacy",
-    settingsPrivacyIntro: "What Impact Connect keeps and who can see it.",
+    settingsPrivacyIntro: "What Impact Connect keeps, for how long, and who can see it.",
     privacyStoredTitle: "Your conversation and your summary",
     privacyTeamTitle: "Who can read along",
+    privacyTeamText:
+      "Only if you turn this on does the Impact Connect team read your conversations and your summary, to improve the AI. A request you send yourself, they always read.",
+    privacyTeamToggle: "The team may read along",
+    privacyKeepTitle: "How long we keep it",
+    privacyKeepYear: "Until after your studies. With {year} as your final year, we delete everything on {date}.",
+    privacyKeepNoYear: "Without a final year, we delete everything {months} months after your last visit.",
+    privacyYearLabel: "Final year of your studies",
+    privacySaved: "Saved.",
+    privacyFailed: "That didn't work. Please try again.",
     privacySendTitle: "Nothing on your behalf",
     privacySendText: "Impact Connect never sends anything on your behalf. A request only goes out when you click the button.",
     settingsAccount: "Account",
@@ -754,9 +778,14 @@ const texts = {
     startAi:
       "Here you talk with an AI from Impact Connect, not with a person. Would you like to talk in person with one of our advisers, because the website doesn't get you there or you have more questions? You can book a conversation completely free of charge, at any time, with the button at the top.",
     consentTitle: "Before you start",
-    consentTransparency:
-      "To improve the AI, the Impact Connect team can read conversations. Don't share anything you wouldn't want them to see.",
-    consentStored: "We keep your conversation and your summary, so you can continue later.",
+    consentStored: "We keep your conversation and your summary, so you can continue later. After your studies we delete all of it.",
+    studyEndLabel: "In which year do you expect to finish your studies?",
+    studyEndHelp:
+      "On 1 September of the year after, we delete everything you did here. If you are not studying or don't know yet, we delete it {months} months after your last visit. You can change the year later in Settings.",
+    studyEndNone: "Not sure yet, or not studying",
+    teamReadLabel: "The Impact Connect team may read my conversations to improve the AI.",
+    teamReadHelp:
+      "Only if you tick this. Without the tick, the team does not read your conversations or your summary. A request you send yourself, such as for a conversation with an adviser, they do read. You can change this at any time in Settings.",
     consentCheckbox: "I understand this and agree.",
     consentContinue: "Continue",
     consentNeeded: "Tick the box first to agree.",

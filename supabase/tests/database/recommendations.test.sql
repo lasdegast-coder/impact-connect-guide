@@ -239,9 +239,14 @@ select is((select count(*) from public.recommendation_batches), 1::bigint, 'anot
 select is((select count(*) from public.recommendations), 1::bigint, 'another student sees only their own card');
 
 -- A staff member ----------------------------------------------------------------------------------
+-- Since 21 December 2026 the team reads what a student wrote only after the student's yes
+-- (privacy_choices.test.sql). Here every student said yes.
+reset role;
+update public.students set team_may_read = true;
+set local role authenticated;
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-00000000000c", "email": "staff@example.org", "role": "authenticated"}';
-select is((select count(*) from public.recommendation_batches), 3::bigint, 'staff see all batches');
-select is((select count(*) from public.recommendations), 3::bigint, 'staff see all cards');
+select is((select count(*) from public.recommendation_batches), 3::bigint, 'staff see all batches of students who said yes');
+select is((select count(*) from public.recommendations), 3::bigint, 'staff see all cards of students who said yes');
 
 -- A programme that leaves the sheet, and a login that is deleted ---------------------------------
 reset role;

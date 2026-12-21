@@ -1,10 +1,12 @@
 // What the website reads straight from the database. The database's own security rules decide
-// what comes back: a student only ever gets their own rows. The website writes three things
-// here: the consent, the language, and what the student does on the tracker (moving a programme
-// to another stage, taking it off). Everything else is written by the server functions.
+// what comes back: a student only ever gets their own rows. The website writes four things
+// here: the consent, the language, the two privacy choices, and what the student does on the
+// tracker (moving a programme to another stage, taking it off). Everything else is written by
+// the server functions.
 
 import type { Analysis, ChatMessage, Conversation, Student } from "./guide";
 import type { Language } from "./i18n";
+import type { PrivacyChoices } from "./privacy";
 import { getSupabase } from "./supabase";
 import { readTracked, type Stage, type Tracked, type TrackedRow } from "./tracker";
 
@@ -21,7 +23,12 @@ const CONVERSATION_COLUMNS = "id, route, language, step, presented_at, created_a
 // and analysis. This is what lets a student come back later and continue.
 export async function loadEverything(userId: string): Promise<Loaded> {
   const supabase = getSupabase();
-  const student = await supabase.from("students").select("id, email, language, consent_given_at").eq("id", userId).maybeSingle();
+  const [student] = await Promise.all([
+    supabase.from("students").select("id, email, language, consent_given_at, team_may_read, study_end_year").eq("id", userId).maybeSingle(),
+    // The last visit: without a study end year, everything goes 12 months after it. Not
+    // important enough to stop the page when it fails.
+    supabase.rpc("note_visit").then(() => undefined),
+  ]);
   if (student.error) throw student.error;
 
   const conversation = await supabase
@@ -52,12 +59,22 @@ export async function loadEverything(userId: string): Promise<Loaded> {
   };
 }
 
-// Records that the student agreed on the start screen, and in which language they use the site.
-export async function saveConsent(userId: string, language: Language): Promise<string> {
+// Records that the student agreed on the start screen, their two privacy choices, and in which
+// language they use the site.
+export async function saveConsent(userId: string, language: Language, choices: PrivacyChoices): Promise<string> {
   const at = new Date().toISOString();
-  const { error } = await getSupabase().from("students").update({ consent_given_at: at, language }).eq("id", userId);
+  const { error } = await getSupabase()
+    .from("students")
+    .update({ consent_given_at: at, language, team_may_read: choices.team_may_read, study_end_year: choices.study_end_year })
+    .eq("id", userId);
   if (error) throw error;
   return at;
+}
+
+// A changed privacy choice, from the settings.
+export async function savePrivacy(userId: string, changes: Partial<PrivacyChoices>): Promise<void> {
+  const { error } = await getSupabase().from("students").update(changes).eq("id", userId);
+  if (error) throw error;
 }
 
 // Remembers the language with the student, so the team writes back in the right one. Not

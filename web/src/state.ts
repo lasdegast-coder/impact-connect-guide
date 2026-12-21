@@ -2,6 +2,7 @@
 // named action, so the tests can walk through a conversation without a browser or a server.
 
 import { type Analysis, type ChatMessage, type Conversation, type GuideResult, messageKept, type Progress, type Student } from "./guide";
+import type { PrivacyChoices } from "./privacy";
 
 export type ShownMessage = ChatMessage & { pending?: boolean }; // pending: sent, not yet confirmed by the server
 
@@ -37,7 +38,8 @@ export type GuideAction =
   // What the database holds for this student, read when the page opens (and before a retry).
   | { type: "loaded"; student: Student | null; conversation: Conversation | null; messages: ChatMessage[]; analysis: Analysis | null; resumed: boolean }
   | { type: "unavailable" } // the database or the functions can't be reached
-  | { type: "consented"; at: string }
+  | { type: "consented"; at: string; choices: PrivacyChoices }
+  | { type: "privacy"; changes: Partial<PrivacyChoices> } // a choice changed in the settings
   // A request to the guide starts. `studentText` is the message the student just sent. `writing`
   // says whether an answer in text is expected.
   | { type: "asking"; studentText?: string; writing: boolean }
@@ -74,7 +76,10 @@ export function reduce(state: GuideState, action: GuideAction): GuideState {
       return initialState;
 
     case "consented":
-      return state.student ? { ...state, student: { ...state.student, consent_given_at: action.at }, error: null } : state;
+      return state.student ? { ...state, student: { ...state.student, ...action.choices, consent_given_at: action.at }, error: null } : state;
+
+    case "privacy":
+      return state.student ? { ...state, student: { ...state.student, ...action.changes } } : state;
 
     case "asking":
       return {

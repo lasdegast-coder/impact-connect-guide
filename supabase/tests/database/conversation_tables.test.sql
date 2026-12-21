@@ -312,12 +312,17 @@ select is_empty('select * from public.analyses', 'another student''s analyses ar
 select is((select count(*) from public.talk_requests), 1::bigint, 'a student sees only their own talk request');
 
 -- A staff member ----------------------------------------------------------------------------------
+-- Since 21 December 2026 the team reads what a student wrote only after the student's yes
+-- (privacy_choices.test.sql). Here every student said yes.
+reset role;
+update public.students set team_may_read = true;
+set local role authenticated;
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-00000000000c", "email": "staff@example.org", "role": "authenticated"}';
 
 select is((select count(*) from public.students), 3::bigint, 'staff see all students');
 select is((select count(*) from public.conversations), 1::bigint, 'staff see all conversations');
-select is((select count(*) from public.messages), 3::bigint, 'staff see all messages (transcripts)');
-select is((select count(*) from public.analyses), 2::bigint, 'staff see all analyses');
+select is((select count(*) from public.messages), 3::bigint, 'staff see all messages (transcripts) of students who said yes');
+select is((select count(*) from public.analyses), 2::bigint, 'staff see all analyses of students who said yes');
 select throws_ok(
   $$ update public.conversations set step = 9 $$,
   '42501', null,

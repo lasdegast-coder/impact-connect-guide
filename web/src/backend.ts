@@ -5,14 +5,17 @@
 import type { AlumniRequest, AlumniRequestResult, AlumniResult } from "./alumni";
 import { askForAlumni, askForCards, askForMore, askGuide, sendAlumniRequest, sendReaction, sendReason, sendTalkRequest, type TalkRequest, type TalkResult } from "./api";
 import type { CardsResult, Reaction, ReactionResult } from "./cards";
-import { loadEverything, type Loaded, loadTracker, moveTracked, removeTracked, saveConsent, saveLanguage } from "./data";
+import { loadEverything, type Loaded, loadTracker, moveTracked, removeTracked, saveConsent, saveLanguage, savePrivacy } from "./data";
 import type { GuideResult, Progress } from "./guide";
 import type { Language } from "./i18n";
+import type { PrivacyChoices } from "./privacy";
 import type { Stage, Tracked } from "./tracker";
 
 export type Backend = {
   load(userId: string): Promise<Loaded>;
-  saveConsent(userId: string, language: Language): Promise<string>; // returns the moment of consent
+  saveConsent(userId: string, language: Language, choices: PrivacyChoices): Promise<string>; // returns the moment of consent
+  // A changed privacy choice: may the team read along, the year the studies end.
+  savePrivacy(userId: string, changes: Partial<PrivacyChoices>): Promise<void>;
   saveLanguage(userId: string, language: Language): Promise<void>;
   ask(body: Record<string, unknown>, onProgress?: (progress: Progress) => void): Promise<GuideResult>;
   sendTalkRequest(request: TalkRequest): Promise<TalkResult>;
@@ -36,6 +39,7 @@ export type Backend = {
 export const realBackend: Backend = {
   load: loadEverything,
   saveConsent,
+  savePrivacy,
   saveLanguage,
   ask: askGuide,
   sendTalkRequest,
