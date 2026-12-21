@@ -101,6 +101,15 @@ describe("when something goes wrong", () => {
     expect(reduce(state, { type: "draft", text: "" }).draft).toBe("");
   });
 
+  it("keeps the message in the conversation when the budget for the AI is used up (the server saved it)", () => {
+    const state = walk([
+      { type: "asking", studentText: "Nog een vraag.", writing: true },
+      { type: "answered", result: { ok: false, code: "out_of_budget" } },
+    ], ready);
+    expect(texts(state)).toEqual(["guide: Welkom!", "student: Nog een vraag."]);
+    expect([state.error, state.draft]).toEqual(["out_of_budget", ""]);
+  });
+
   it("clears the error when the student tries something else", () => {
     const failed = walk([{ type: "asking", writing: false }, { type: "answered", result: { ok: false, code: "failed" } }], ready);
     expect(reduce(failed, { type: "errorCleared" }).error).toBe(null);

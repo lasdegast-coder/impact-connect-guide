@@ -55,7 +55,8 @@ export async function runAll(
       // A conversation that could not be finished is not judged: it says nothing about the guide.
       const grades = trace.problem ? [] : [...codeChecks(trace), ...await gradeWithModel(grader.callModel, trace)];
       results[index] = { trace, grades, graderSpend: grader.spend };
-      if (trace.problem?.kind === "not_signed_in") stopped = true;
+      // Without a sign-in or without money every next conversation would stop the same way.
+      if (trace.problem?.kind === "not_signed_in" || trace.problem?.kind === "out_of_budget") stopped = true;
       const failed = grades.filter((grade) => grade.pass === false).length;
       log(
         trace.problem
@@ -78,6 +79,10 @@ export async function instructionsVersion(): Promise<string> {
 const SIGN_IN_HELP = `
 No sign-in for the Claude API was found on this computer, so nothing was run and nothing was spent.
 See "Before the first run" in evals/README.md.`;
+
+const BUDGET_HELP = `
+The money for Claude is used up: the monthly spending limit in the Anthropic account is reached,
+or the credit is gone. The run stopped. Raise the limit or top up in the Anthropic console, then run it again.`;
 
 async function main(): Promise<void> {
   const args = Deno.args;
@@ -112,6 +117,10 @@ async function main(): Promise<void> {
   const results = await runAll(scenarios, models, { log: (line) => console.log(line) });
   if (results.some((result) => result.trace.problem?.kind === "not_signed_in")) {
     console.error(SIGN_IN_HELP);
+    Deno.exit(1);
+  }
+  if (results.some((result) => result.trace.problem?.kind === "out_of_budget")) {
+    console.error(BUDGET_HELP);
     Deno.exit(1);
   }
 

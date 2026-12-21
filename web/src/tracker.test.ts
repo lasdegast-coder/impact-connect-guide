@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import migration from "../../supabase/migrations/20261221163741_tracker_finished.sql?raw";
 import { inStage, moveTo, nextStage, previousStage, readTracked, STAGES, takeOff, type Tracked, type TrackedRow } from "./tracker";
 
 const items: Tracked[] = [
@@ -9,19 +10,26 @@ const items: Tracked[] = [
 const names = (list: Tracked[]) => list.map((item) => item.id);
 
 describe("the stages", () => {
-  it("are saved, applied and in process, and no others", () => {
-    expect(STAGES).toEqual(["saved", "applied", "in_process"]);
+  it("are saved, applied, in process and finished, and no others", () => {
+    expect(STAGES).toEqual(["saved", "applied", "in_process", "finished"]);
+  });
+
+  it("are the same as the ones the database allows", () => {
+    const allowed = migration.match(/check \(stage in \(([^)]*)\)\)/)?.[1] ?? "";
+    expect([...allowed.matchAll(/'([a-z_]+)'/g)].map((match) => match[1])).toEqual([...STAGES]);
   });
 
   it("follow each other in that order", () => {
     expect(nextStage("saved")).toBe("applied");
     expect(nextStage("applied")).toBe("in_process");
+    expect(nextStage("in_process")).toBe("finished");
+    expect(previousStage("finished")).toBe("in_process");
     expect(previousStage("in_process")).toBe("applied");
     expect(previousStage("applied")).toBe("saved");
   });
 
   it("stop at both ends", () => {
-    expect(nextStage("in_process")).toBeNull();
+    expect(nextStage("finished")).toBeNull();
     expect(previousStage("saved")).toBeNull();
   });
 });
@@ -96,7 +104,7 @@ describe("a row of the database", () => {
     expect(readTracked({ ...row, programme: { ...row.programme!, host: null } }, today)?.organisation).toBeNull();
   });
 
-  it("is left out when its programme is gone or its stage is not one of the three", () => {
+  it("is left out when its programme is gone or its stage is not one of the four", () => {
     expect(readTracked({ ...row, programme: null }, today)).toBeNull();
     expect(readTracked({ ...row, stage: "rejected" }, today)).toBeNull();
   });

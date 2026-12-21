@@ -303,6 +303,7 @@ const ERROR_TEXTS: Record<string, TextKey> = {
   not_signed_in: "errorSignedOut",
   connection: "errorConnection",
   busy: "cardsErrorBusy",
+  out_of_budget: "cardsErrorOutOfBudget",
   daily_limit: "cardsErrorDailyLimit",
   not_confirmed: "cardsErrorNotConfirmed",
   not_presented: "cardsErrorNotConfirmed",

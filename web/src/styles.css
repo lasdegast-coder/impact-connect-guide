@@ -223,13 +223,6 @@ a {
   vertical-align: -0.06em;
 }
 
-.brand-kind {
-  font-size: 0.8em;
-  font-weight: 500;
-  letter-spacing: 0;
-  color: var(--brand-cream);
-}
-
 /* The label "test" after the name, when the website talks to the test project. */
 .brand-test {
   align-self: center;
@@ -917,6 +910,41 @@ label.route.selected .route-mark svg {
   border-bottom-left-radius: 0.25rem;
 }
 
+/* A message of Impact Connect with its face: the bridge of the logo in a green circle, at the
+   bottom left of the message, where the message's corner points to it. */
+.message-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5rem;
+  max-width: 92%;
+}
+
+.message-row.guide {
+  align-self: flex-start;
+}
+
+.message-row > .message {
+  max-width: none;
+  min-width: 0;
+}
+
+.guide-face {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+  background: var(--brand-green);
+  color: var(--brand-yellow);
+}
+
+.guide-face .bridge-mark {
+  width: 1.35rem;
+  height: auto;
+  margin: 0.1rem 0 0;
+}
+
 .message.student {
   align-self: flex-end;
   background: var(--color-bubble);
@@ -924,31 +952,25 @@ label.route.selected .route-mark svg {
   border-bottom-right-radius: 0.25rem;
 }
 
-.message.writing {
-  margin-top: 0.75rem;
-}
-
-/* A guide message outside the conversation (above the analysis, on the choice screen). */
-.message + .analysis,
-.message + p,
-.message + .card {
+.message-row.writing,
+.messages + .message-row {
   margin-top: 1rem;
 }
 
-/* "Let me think": the bridge of the logo moves up and down while the guide thinks. */
+/* A guide message outside the conversation (above the analysis, on the choice screen). */
+.message-row + .analysis,
+.message-row + p,
+.message-row + .card {
+  margin-top: 1rem;
+}
+
+/* "Let me think": the bridge in the face moves up and down while the guide thinks. */
 .dots {
-  display: inline-flex;
-  align-items: center;
   color: var(--color-muted);
 }
 
-.dots .bridge-mark {
-  margin-right: 0.55em;
-  color: var(--color-accent);
-}
-
 @media (prefers-reduced-motion: no-preference) {
-  .dots .bridge-mark {
+  .message-row.writing .guide-face .bridge-mark {
     animation: guide-thinking 1.6s ease-in-out infinite;
   }
 }
@@ -1149,7 +1171,7 @@ label.route.selected .route-mark svg {
   max-width: 56rem;
 }
 
-.page:has(.analysis) > .message,
+.page:has(.analysis) > .message-row,
 .analysis > p {
   max-width: 40rem;
 }
@@ -2729,7 +2751,7 @@ dialog.dialog-wide {
    dashed box (.empty-box) that says what belongs there.
    ------------------------------------------------------------------------------------------ */
 .page:has(.tracker) {
-  max-width: 62rem;
+  max-width: 72rem;
 }
 
 .tracker:focus {
@@ -2741,11 +2763,41 @@ dialog.dialog-wide {
   gap: 1rem;
 }
 
-@container (min-width: 50rem) {
+/* Four stages: two by two when there is room, all four next to each other on a wide screen. */
+@container (min-width: 36rem) {
   .tracker-board {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: start;
   }
+}
+
+@container (min-width: 60rem) {
+  .tracker-board {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* A bridge per finished programme. The row gets about 3.75rem per bridge, and never more than
+   the width there is. */
+.tracker-bridges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.tracker-bridges .bridge-row {
+  flex: 0 1 auto;
+  width: calc(var(--bridges) * 3.75rem);
+  max-width: 100%;
+  margin: 0;
+}
+
+.tracker-bridges p {
+  flex: 1 1 14rem;
+  margin: 0;
+  font-weight: 600;
 }
 
 .tracker-column {
@@ -3022,15 +3074,18 @@ dialog.dialog-wide {
 }
 
 .bridge-plan rect,
-.bridge-stone rect {
+.bridge-stone rect,
+.bridge-plan polygon,
+.bridge-stone polygon {
   fill: currentColor;
 }
 
+/* As thick as the arch of the logo at its top (LOGO.arch.thickness in bridge.ts). */
 .bridge-plan path,
 .bridge-stone path {
   fill: none;
   stroke: currentColor;
-  stroke-width: 8.5;
+  stroke-width: 9.43;
 }
 
 .bridge-deck rect {

@@ -270,8 +270,8 @@ export function App({ demo }: { demo?: Demo }) {
         <span className="brand">
           <span className="lockup">
             Impact <BridgeMark /> Connect
-          </span>{" "}
-          <span className="brand-kind">{t(language, "appKind")}</span>
+          </span>
+          {/* No separate name: students talk with Impact Connect (decided on 21 December 2026). */}
           {/* On the test project the bar says so, so nobody mistakes this website for the real one. */}
           {connection.state === "connected" && connection.health.environment === "test" && (
             <span className="brand-test">{t(language, "testBadge")}</span>

@@ -1,3 +1,4 @@
+import { GuideMessage } from "../components/GuideMessage";
 import { ErrorNotice } from "../components/Notice";
 import { useFocusOnMount } from "../components/focus";
 import { type Language, t } from "../i18n";
@@ -14,7 +15,7 @@ export function Choice({ language, guide, reaction, onReply }: { language: Langu
     <>
       {reaction && (
         <>
-          <div className="message guide">{reaction}</div>
+          <GuideMessage>{reaction}</GuideMessage>
           <p>
             <button type="button" className="link" disabled={busy} onClick={onReply}>
               {t(language, "choiceReply")}

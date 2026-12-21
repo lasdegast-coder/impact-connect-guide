@@ -179,13 +179,15 @@ describe("errors", () => {
   it("have a friendly text for every code, and a general one for unknown codes", () => {
     expect(errorTextKey("daily_limit")).toBe("errorDailyLimit");
     expect(errorTextKey("busy")).toBe("errorBusy");
+    expect(errorTextKey("out_of_budget")).toBe("errorOutOfBudget");
     expect(errorTextKey("not_configured")).toBe("errorFailed");
     expect(errorTextKey("something_new")).toBe("errorFailed");
   });
 
   it("offer 'try again' only where that can help", () => {
     expect(["busy", "connection", "failed"].every(canRetry)).toBe(true);
-    expect(["daily_limit", "too_long", "conversation_limit", "ended", "contact_details"].some(canRetry)).toBe(false);
+    // Trying again doesn't help when the budget for the AI is used up.
+    expect(["daily_limit", "too_long", "conversation_limit", "ended", "contact_details", "out_of_budget"].some(canRetry)).toBe(false);
   });
 });
 

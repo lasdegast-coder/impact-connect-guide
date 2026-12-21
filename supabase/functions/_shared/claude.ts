@@ -64,10 +64,13 @@ export type ModelReply = {
 export type CallModel = (request: ModelRequest) => Promise<ModelReply>;
 
 // busy: Claude is overloaded or we hit a rate limit. Trying again in a moment helps.
+// out_of_budget: the money for Claude is used up, because the monthly spending limit in the
+// Anthropic account is reached or the credit is gone. Nothing works until someone raises the
+// limit or tops up, so trying again won't help.
 // failed: something is wrong on our side (a bad request, a wrong key). Trying again won't help.
 // not_configured: ANTHROPIC_API_KEY is missing in Supabase.
 export class ModelError extends Error {
-  constructor(readonly code: "busy" | "failed" | "not_configured", message: string) {
+  constructor(readonly code: "busy" | "out_of_budget" | "failed" | "not_configured", message: string) {
     super(message);
     this.name = "ModelError";
   }
@@ -164,10 +167,34 @@ function callerFor(client: Anthropic, model: string): CallModel {
   };
 }
 
-function asModelError(error: InstanceType<typeof Anthropic.APIError>): ModelError {
+// The codes Anthropic gives when the money is used up. A spending limit comes back as a rate
+// limit (429), so it has to be recognised before the rate limits that pass by themselves.
+const BUDGET_CODES = new Set([
+  "enforced_spend_limit_reached",
+  "contract_spend_limit_reached",
+  "linked_organization_spend_limit_reached",
+  "linked_organization_billing_unavailable",
+]);
+
+// The spending limit the team set in the Anthropic console (SETUP.md) has come back without a
+// code, as a bad request whose description speaks of usage limits. Only for that case the
+// description is read: Anthropic says its wording can change, so the codes above come first.
+const BUDGET_WORDS = /\b(usage|spend|spending) limits?\b|credit balance/i;
+
+function isOutOfBudget(error: InstanceType<typeof Anthropic.APIError>): boolean {
+  if (error.type === "billing_error" || error.status === 402) return true;
+  if (error.errorCode !== null && BUDGET_CODES.has(error.errorCode)) return true;
+  return (error.status === 400 || error.status === 403) && BUDGET_WORDS.test(String(error.message));
+}
+
+export function asModelError(error: InstanceType<typeof Anthropic.APIError>): ModelError {
   const status = error.status;
   // The log gets the status and Claude's description of the problem, which holds no student text.
   console.error(`claude: request failed (${status ?? "no connection"}): ${String(error.message).slice(0, 300)}`);
+  if (isOutOfBudget(error)) {
+    console.error("claude: the money for Claude is used up. Raise the spending limit or top up in the Anthropic console.");
+    return new ModelError("out_of_budget", "The spending limit or the credit for Claude is used up.");
+  }
   if (error instanceof Anthropic.RateLimitError || status === undefined || status >= 500) {
     return new ModelError("busy", "Claude is busy.");
   }

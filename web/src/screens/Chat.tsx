@@ -1,5 +1,5 @@
 import { type FormEvent, type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
-import { BridgeMark } from "../components/BridgeMark";
+import { GuideMessage } from "../components/GuideMessage";
 import { Icon } from "../components/Icon";
 import { ErrorNotice } from "../components/Notice";
 import { MAX_MESSAGE_LENGTH, splitQuestion } from "../guide";
@@ -82,27 +82,27 @@ export function Chat({ language, guide, onShowAnalysis }: { language: Language; 
       {resumed && <p className="notice">{t(language, "chatResumed")}</p>}
 
       <div className="messages" role="log" aria-live="polite">
-        {messages.map((message) => (
-          <div key={message.id} className={`message ${message.role}`}>
-            <span className="visually-hidden">{t(language, message.role === "guide" ? "chatGuide" : "chatYou")}: </span>
-            {message.role === "guide" ? <GuideText text={message.text} /> : message.text}
-          </div>
-        ))}
+        {messages.map((message) =>
+          message.role === "guide" ? (
+            <GuideMessage key={message.id}>
+              <span className="visually-hidden">{t(language, "chatGuide")}: </span>
+              <GuideText text={message.text} />
+            </GuideMessage>
+          ) : (
+            <div key={message.id} className="message student">
+              <span className="visually-hidden">{t(language, "chatYou")}: </span>
+              {message.text}
+            </div>
+          ),
+        )}
       </div>
 
       {/* While the guide writes, the text grows here. Screen readers get the finished message from the list above. */}
       {writing !== null && (
-        <div className="message guide writing" aria-hidden="true">
-          {writing === "" ? (
-            // The bridge of the logo moves while the guide thinks.
-            <span className="dots">
-              <BridgeMark />
-              {t(language, "chatWriting")}
-            </span>
-          ) : (
-            writing
-          )}
-        </div>
+        // While the guide thinks, the bridge in its face moves up and down.
+        <GuideMessage writing={writing === ""} hidden>
+          {writing === "" ? <span className="dots">{t(language, "chatWriting")}</span> : writing}
+        </GuideMessage>
       )}
       <p className="visually-hidden" role="status">
         {writing !== null ? t(language, "chatWriting") : ""}

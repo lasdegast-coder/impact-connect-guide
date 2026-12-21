@@ -1,4 +1,6 @@
+import type { CSSProperties } from "react";
 import { TYPE_TEXTS } from "../cards";
+import { BridgeRow } from "../components/BridgeMark";
 import { useFocusOnMount } from "../components/focus";
 import { Icon, type IconName } from "../components/Icon";
 import { type Language, t, type TextKey } from "../i18n";
@@ -8,10 +10,24 @@ const STAGE_TEXTS: Record<Stage, { name: TextKey; empty: TextKey; icon: IconName
   saved: { name: "trackerSaved", empty: "trackerSavedEmpty", icon: "bookmark" },
   applied: { name: "trackerApplied", empty: "trackerAppliedEmpty", icon: "send" },
   in_process: { name: "trackerInProcess", empty: "trackerInProcessEmpty", icon: "clock" },
+  finished: { name: "trackerFinished", empty: "trackerFinishedEmpty", icon: "check" },
 };
 
-// The tracker: the programmes a student saved, in three stages next to each other (under each
-// other on a phone). Every programme has a button to the next stage, a way back, and a way off
+// Every programme the student finished is a bridge of the logo, next to each other on shared
+// piers, so the bridge grows with each one. Before the first, one soft bridge shows what is coming.
+function FinishedBridges({ language, count }: { language: Language; count: number }) {
+  const states = count === 0 ? (["todo"] as const) : Array.from({ length: count }, () => "done" as const);
+  const text = count === 0 ? t(language, "trackerBridgesNone") : count === 1 ? t(language, "trackerBridgesOne") : t(language, "trackerBridgesMany", { count: String(count) });
+  return (
+    <div className="tracker-bridges" style={{ "--bridges": states.length } as CSSProperties}>
+      <BridgeRow states={[...states]} />
+      <p>{text}</p>
+    </div>
+  );
+}
+
+// The tracker: the programmes a student saved, in four stages next to each other (two by two on
+// a narrower screen, under each other on a phone). Every programme has a button to the next stage, a way back, and a way off
 // the tracker. The rules are in tracker.ts, and useTracker.ts reads and saves the rows.
 export function Tracker({
   language,
@@ -63,11 +79,20 @@ export function Tracker({
           <p>{t(language, "trackerSaveError")}</p>
         </div>
       )}
-      {/* A motivating word at the end of the guide: one small step this week, or well done once
-          the student applied. Only when there is something on the tracker. */}
+      {items.length > 0 && <FinishedBridges language={language} count={inStage(items, "finished").length} />}
+      {/* A motivating word at the end of the guide: one small step this week, well done once the
+          student applied, and more so once they finished a programme. Only when there is
+          something on the tracker. */}
       {items.length > 0 && (
         <p className="notice tracker-cheer">
-          {t(language, items.some((item) => item.stage !== "saved") ? "trackerCheerApplied" : "trackerCheer")}
+          {t(
+            language,
+            items.some((item) => item.stage === "finished")
+              ? "trackerCheerFinished"
+              : items.some((item) => item.stage !== "saved")
+              ? "trackerCheerApplied"
+              : "trackerCheer",
+          )}
         </p>
       )}
       <div className="tracker-board">

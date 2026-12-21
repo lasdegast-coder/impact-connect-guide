@@ -540,6 +540,17 @@ Deno.test("when Claude is busy the message is kept and the turn can be tried aga
   assertEquals(w.requests.length, 3);
 });
 
+Deno.test("when the money for Claude is used up the message is kept and the website hears why", async () => {
+  const w = world([OPENING, { error: new ModelError("out_of_budget", "The spending limit is reached.") }, { text: "Daar ben ik weer." }]);
+  const id = await started(w);
+  const failed = await w.send({ action: "message", conversation_id: id, text: "Ik vergat de tijd tijdens veldwerk." });
+  assertEquals([failed.events.at(-1)!.type, failed.events.at(-1)!.code], ["error", "out_of_budget"]);
+  assertEquals(w.store.messages.at(-1)!.text, "Ik vergat de tijd tijdens veldwerk.");
+  // Once the limit is raised, the student picks up where they were.
+  const later = await w.send({ action: "retry", conversation_id: id });
+  assertEquals(later.text, "Daar ben ik weer.");
+});
+
 Deno.test("when Claude declines, the student gets a kind fixed message that names help", async () => {
   const w = world([OPENING, { text: "Ik kan", stopReason: "refusal" }]);
   const id = await started(w);

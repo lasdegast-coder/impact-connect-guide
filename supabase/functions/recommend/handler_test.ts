@@ -221,6 +221,9 @@ Deno.test("when Claude can't answer, nothing is saved and no hard filter is skip
   // Busy while reading what the student doesn't want: the request stops there.
   const busy = await ask(s, [{ error: new ModelError("busy", "Claude is busy.") }]);
   assertEquals([busy.status, busy.body], [503, { ok: false, code: "busy" }]);
+  // When the money for Claude is used up the website says so, instead of "it is busy".
+  const broke = await ask(s, [{ error: new ModelError("out_of_budget", "The spending limit is reached.") }]);
+  assertEquals([broke.status, broke.body], [503, { ok: false, code: "out_of_budget" }]);
   assertEquals(s.requests.length, 1);
 
   const cutOff = await ask(s, [NO_SUMMER_SCHOOL, { ...TWO_CARDS, stopReason: "max_tokens" }]);

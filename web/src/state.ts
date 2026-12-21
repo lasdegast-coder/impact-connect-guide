@@ -1,7 +1,7 @@
 // Everything the screens show about the conversation, and how it changes. Each change is one
 // named action, so the tests can walk through a conversation without a browser or a server.
 
-import { type Analysis, canRetry, type ChatMessage, type Conversation, type GuideResult, type Progress, type Student } from "./guide";
+import { type Analysis, type ChatMessage, type Conversation, type GuideResult, messageKept, type Progress, type Student } from "./guide";
 
 export type ShownMessage = ChatMessage & { pending?: boolean }; // pending: sent, not yet confirmed by the server
 
@@ -110,9 +110,9 @@ export function reduce(state: GuideState, action: GuideAction): GuideState {
       const conversation = result.conversation ?? state.conversation;
       if (!result.ok) {
         // After a refusal (a limit, a message that is too long) the message was not saved: take
-        // it out of the conversation and give it back to the message box. After a failure that
-        // can be tried again it was saved, so it stays.
-        const refused = canRetry(result.code) ? [] : state.messages.filter((message) => message.pending);
+        // it out of the conversation and give it back to the message box. After a failure of
+        // Claude it was saved, so it stays.
+        const refused = messageKept(result.code) ? [] : state.messages.filter((message) => message.pending);
         return {
           ...state,
           conversation,

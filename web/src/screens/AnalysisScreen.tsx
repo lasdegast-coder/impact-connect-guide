@@ -1,4 +1,5 @@
 import { type FormEvent, type ReactNode, useCallback, useEffect, useId, useRef, useState } from "react";
+import { GuideMessage } from "../components/GuideMessage";
 import { Icon } from "../components/Icon";
 import { ErrorNotice } from "../components/Notice";
 import { PreferencesEditor } from "../components/PreferencesEditor";
@@ -76,7 +77,7 @@ export function AnalysisScreen({
 
   return (
     <>
-      {summary && <div className="message guide">{summary}</div>}
+      {summary && <GuideMessage>{summary}</GuideMessage>}
 
       <section className="analysis">
         <h2 ref={heading} tabIndex={-1}>

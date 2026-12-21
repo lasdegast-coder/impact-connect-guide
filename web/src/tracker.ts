@@ -1,15 +1,17 @@
-// The tracker: the programmes a student saved, and how far they are with each. There are three
-// stages and no others, on purpose (PLAN.md, section 1): saved, applied, in process. A like puts
-// a programme in "saved". The student moves it along by hand, because applying happens on the
-// programme's own website and the guide can't see that.
+// The tracker: the programmes a student saved, and how far they are with each. There are four
+// stages and no others (PLAN.md, section 1): saved, applied, in process and finished. The fourth
+// came on 21 December 2026, so that every programme a student finishes becomes a bridge. A like
+// puts a programme in "saved". The student moves it along by hand, because applying happens on
+// the programme's own website and the guide can't see that.
 //
 // The rows live in the shortlist table. The database puts a programme there when a card gets a
-// like (supabase/migrations/20261213140928_shortlist.sql). The website only moves a programme to
-// another stage and takes it off (data.ts).
+// like (supabase/migrations/20261213140928_shortlist.sql), and allows the four stages
+// (20261221163741_tracker_finished.sql). The website only moves a programme to another stage and
+// takes it off (data.ts).
 
 import { deadlineText, safeLink } from "./cards";
 
-export const STAGES = ["saved", "applied", "in_process"] as const;
+export const STAGES = ["saved", "applied", "in_process", "finished"] as const;
 export type Stage = (typeof STAGES)[number];
 
 // A programme on the tracker.

@@ -102,7 +102,9 @@ export async function handleRecommend(request: Request, dependencies: RecommendD
   } catch (error) {
     if (error instanceof ModelError) {
       // Claude couldn't answer. Nothing was saved, so the student can ask again.
-      return refuse(error.code === "busy" ? 503 : 502, error.code === "busy" ? "busy" : "failed");
+      if (error.code === "busy") return refuse(503, "busy");
+      if (error.code === "out_of_budget") return refuse(503, "out_of_budget");
+      return refuse(502, "failed");
     }
     // Only the kind of problem goes to the log, never what the student said.
     console.error(`recommend: ${error instanceof Error ? error.message : String(error)}`);

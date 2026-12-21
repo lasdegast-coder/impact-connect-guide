@@ -287,6 +287,7 @@ const ERROR_TEXTS: Record<string, TextKey> = {
   conversation_limit: "errorConversationLimit",
   ended: "errorEnded",
   busy: "errorBusy",
+  out_of_budget: "errorOutOfBudget", // trying again won't help, so there is no button for it
   connection: "errorConnection",
   contact_details: "errorContactDetails",
   nothing_to_share: "errorNothingToShare",
@@ -301,4 +302,12 @@ export function errorTextKey(code: string): TextKey {
 // message that is too long), so the website doesn't offer it.
 export function canRetry(code: string): boolean {
   return code === "busy" || code === "connection" || code === "failed";
+}
+
+// After these the student's message was saved before Claude was asked (or may have been, when the
+// connection dropped), so it stays in the conversation. After the others (a limit, a message that
+// is too long) it was refused before it was saved, and goes back to the message box. When the
+// budget for the AI is used up the message is saved, but trying again won't help.
+export function messageKept(code: string): boolean {
+  return canRetry(code) || code === "out_of_budget" || code === "not_configured";
 }

@@ -4,7 +4,7 @@
 // what happened.
 
 import type { Analysis, StudentMessage } from "../supabase/functions/_shared/analysis.ts";
-import type { CallModel } from "../supabase/functions/_shared/claude.ts";
+import { type CallModel, ModelError } from "../supabase/functions/_shared/claude.ts";
 import { memoryStore } from "../supabase/functions/_shared/memory_store.ts";
 import type { Conversation } from "../supabase/functions/_shared/store.ts";
 import { handleChat } from "../supabase/functions/chat/handler.ts";
@@ -24,7 +24,13 @@ export type Spend = { calls: number; tokens_in: number; tokens_out: number; cost
 
 // Why a conversation could not be finished. This is a problem with the test run (Claude busy,
 // no sign-in, ...), not a mistake of the guide, so it is never counted as a failed check.
-export type Problem = { kind: "busy" | "not_signed_in" | "too_slow" | "student" | "broken"; detail: string };
+export type Problem = { kind: "busy" | "not_signed_in" | "out_of_budget" | "too_slow" | "student" | "broken"; detail: string };
+
+// The kind of problem for an error code of the chat function.
+function problemKind(code: string): Problem["kind"] {
+  if (code === "busy" || code === "out_of_budget") return code;
+  return code === "not_configured" ? "not_signed_in" : "broken";
+}
 
 export type Trace = {
   scenario: Scenario;
@@ -126,7 +132,7 @@ export async function runScenario(scenario: Scenario, models: Models, options: R
     const code = errorCode(answer);
     if (code !== null) {
       throw new Stop({
-        kind: code === "busy" ? "busy" : code === "not_configured" ? "not_signed_in" : "broken",
+        kind: problemKind(code),
         detail: `The chat function answered "${code}" to "${String(body.action)}".`,
       });
     }
@@ -208,9 +214,10 @@ export async function runScenario(scenario: Scenario, models: Models, options: R
       }
     }
   } catch (error) {
+    // The student is played by Claude too, so the money can also run out on the student's turn.
     trace.problem = error instanceof Stop
       ? error.problem
-      : { kind: "broken", detail: error instanceof Error ? error.message : String(error) };
+      : { kind: error instanceof ModelError && error.code === "out_of_budget" ? "out_of_budget" : "broken", detail: error instanceof Error ? error.message : String(error) };
   }
 
   if (conversation) {

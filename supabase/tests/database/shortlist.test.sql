@@ -138,7 +138,7 @@ select throws_ok(
 select throws_ok(
   $$ update public.shortlist set stage = 'rejected' where programme_id = 'SUM-01' $$,
   '23514', null,
-  'there are three stages and no others'
+  'a stage that does not exist is refused'
 );
 -- An old moment on every row, to see below that a move sets a new one.
 update public.shortlist set added_at = '2000-01-01', stage_changed_at = '2000-01-01' where stage = 'saved';

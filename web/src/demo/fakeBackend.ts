@@ -8,6 +8,7 @@
 // Typing one of these as your message shows how the website handles a problem:
 //   "busy"    the guide can't answer right now (try again works)
 //   "limit"   the daily limit is reached
+//   "budget"  the money for the AI is used up
 //   "offline" the connection drops halfway
 
 import { type Alumnus, programmeFields, withRequest } from "../alumni";
@@ -23,24 +24,24 @@ const now = () => new Date().toISOString();
 const SCRIPT: Record<Language, { welcome: string; second: string; offer: string; more: string; present: string; thanks: string; again: string }> = {
   nl: {
     welcome:
-      "Welkom op de demopagina. Ik ben een nepgids met een paar vaste zinnen: ik lees niet echt wat je typt. Zo kun je de schermen bekijken zonder dat het iets kost. De echte gids vraagt veel langer door, tot hij een goed beeld van je heeft.\n\nWelk moment in je studie of bijbaan gaf je het laatst energie?",
+      "Welkom op de demopagina. Ik ben een nepversie met een paar vaste zinnen: ik lees niet echt wat je typt. Zo kun je de schermen bekijken zonder dat het iets kost. De echte AI van Impact Connect vraagt veel langer door, tot er een goed beeld van je is.\n\nWelk moment in je studie of bijbaan gaf je het laatst energie?",
     second:
       "Dat is een duidelijk beeld: je noemt het zelf al concreet.\n\nNog even praktisch: hoeveel uur per week heb je naast je studie, en moet het betaald zijn?",
     present:
-      "Dit is de samenvatting van de demo: alleen wat je in je eerste antwoorden typte. De echte gids bouwt een veel voller beeld op. Je vertelde over een moment dat je energie gaf, en je gaf aan hoeveel tijd je hebt. Een keuze voor een sector heb ik niet opgeschreven. Dat zou verder gaan dan wat je nu weet.\n\nHieronder staan de punten, elk naast jouw eigen woorden. Op het volgende scherm kun je alles aanpassen.",
-    offer: "In deze demo stop ik hier al. De echte gids gaat nu pas de diepte in, en biedt de samenvatting aan als hij een goed beeld van je heeft.\n\nWil je de samenvatting van de demo nu zien, of wil je eerst nog iets vertellen?",
+      "Dit is de samenvatting van de demo: alleen wat je in je eerste antwoorden typte. Het echte gesprek bouwt een veel voller beeld op. Je vertelde over een moment dat je energie gaf, en je gaf aan hoeveel tijd je hebt. Een keuze voor een sector heb ik niet opgeschreven. Dat zou verder gaan dan wat je nu weet.\n\nHieronder staan de punten, elk naast jouw eigen woorden. Op het volgende scherm kun je alles aanpassen.",
+    offer: "In deze demo stop ik hier al. In het echte gesprek gaat het nu pas de diepte in, en komt de samenvatting pas als er een goed beeld van je is.\n\nWil je de samenvatting van de demo nu zien, of wil je eerst nog iets vertellen?",
     more: "Dat heb ik erbij gezet. Vertel gerust verder, of zeg het als je de samenvatting wilt zien.",
     thanks: "Dank je, dat is helder. Ik heb het aangepast zoals jij het zegt.",
     again: "Goed dat je het aanvult. Ik heb het erbij gezet.",
   },
   en: {
     welcome:
-      "Welcome to the demo page. I'm a pretend guide with a few fixed lines: I don't really read what you type. This way you can look at the screens without it costing anything. The real guide keeps asking much longer, until it has a good picture of you.\n\nWhich moment in your studies or side job last gave you energy?",
+      "Welcome to the demo page. I'm a pretend version with a few fixed lines: I don't really read what you type. This way you can look at the screens without it costing anything. The real AI of Impact Connect keeps asking much longer, until it has a good picture of you.\n\nWhich moment in your studies or side job last gave you energy?",
     second:
       "That's a clear picture: you already put it concretely yourself.\n\nOne practical thing: how many hours a week do you have next to your studies, and does it have to be paid?",
     present:
-      "This is the demo's summary: only what you typed in your first answers. The real guide builds a much fuller picture. You told me about a moment that gave you energy, and how much time you have. I haven't written down a choice of sector. That would go further than what you know now.\n\nThe points are below, each next to your own words. On the next screen you can change anything.",
-    offer: "In this demo I stop here already. The real guide only now starts to go deeper, and offers the summary once it has a good picture of you.\n\nDo you want to see the demo's summary now, or would you like to tell more first?",
+      "This is the demo's summary: only what you typed in your first answers. The real conversation builds a much fuller picture. You told me about a moment that gave you energy, and how much time you have. I haven't written down a choice of sector. That would go further than what you know now.\n\nThe points are below, each next to your own words. On the next screen you can change anything.",
+    offer: "In this demo I stop here already. The real conversation only now starts to go deeper, and the summary comes once there is a good picture of you.\n\nDo you want to see the demo's summary now, or would you like to tell more first?",
     more: "I've added that. Feel free to go on, or tell me when you want to see the summary.",
     thanks: "Thank you, that's clear. I've changed it to the way you put it.",
     again: "Good that you add that. I've put it in.",
@@ -319,6 +320,7 @@ export function fakeBackend(): Backend {
       if (text.toLowerCase() === "limit") return { ok: false, code: "daily_limit" };
       if (body.action === "message") messages.push({ id: id("student"), role: "student", text });
       if (text.toLowerCase() === "busy") return { ok: false, code: "busy", conversation };
+      if (text.toLowerCase() === "budget") return { ok: false, code: "out_of_budget", conversation };
       if (text.toLowerCase() === "offline") {
         onProgress?.({ type: "text", delta: "Ik " });
         await pause(400);

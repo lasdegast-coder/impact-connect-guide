@@ -9,7 +9,9 @@ type Stage =
   | { name: "sent"; email: string; error?: TextKey }
   | { name: "checking"; email: string };
 
-// Step 0 of the flow: signing in with an email link (or the code from that email).
+// Step 0 of the flow: signing in with the code from an email. The email holds no link since
+// 21 December 2026 (supabase/templates/magic_link.html). The website still takes a student who
+// arrives through a link from an older email.
 export function Login({ language }: { language: Language }) {
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
