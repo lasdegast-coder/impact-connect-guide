@@ -1,4 +1,5 @@
 import { type FormEvent, useId, useState } from "react";
+import { Icon } from "../components/Icon";
 import { ErrorNotice } from "../components/Notice";
 import { RoutePanorama } from "../components/RoutePanorama";
 import { STEP_ROWS } from "../components/Steps";
@@ -6,6 +7,15 @@ import { useFocusOnMount } from "../components/focus";
 import { type Route, ROUTES } from "../guide";
 import { type Language, t, type TextKey } from "../i18n";
 import type { Guide } from "../useGuide";
+
+// The five steps as cards on the start screen: an icon and one short line each.
+const STEP_CARDS = [
+  { icon: "compass", text: "startStepStart" },
+  { icon: "chat", text: "startStepQuestions" },
+  { icon: "quote", text: "startStepAnalysis" },
+  { icon: "bookmark", text: "startStepRecommendations" },
+  { icon: "user", text: "startStepTalk" },
+] as const;
 
 // Per starting point: its name, where the student stands (in their words), and what the start
 // button says once it is chosen.
@@ -58,13 +68,16 @@ function Consent({ language, guide }: { language: Language; guide: Guide }) {
       <ol className="start-steps">
         {STEP_ROWS.map((row) => (
           <li key={row.at}>
-            <span className="start-step-number" aria-hidden="true">
-              {row.at}
+            <span className="start-step-top">
+              <span className="start-step-icon">
+                <Icon name={STEP_CARDS[row.at - 1].icon} />
+              </span>
+              <span className="start-step-number" aria-hidden="true">
+                {row.at}
+              </span>
             </span>
-            <span>
-              <strong>{t(language, row.name)}</strong>
-              <span className="start-step-help">{t(language, row.help)}</span>
-            </span>
+            <strong>{t(language, row.name)}</strong>
+            <span className="start-step-help">{t(language, STEP_CARDS[row.at - 1].text)}</span>
           </li>
         ))}
       </ol>

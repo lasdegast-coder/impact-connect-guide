@@ -490,6 +490,79 @@ function avoidList(points: Point[]): string[] {
 
 export type CorrectionProblem = "unknown_point" | "empty" | "too_long" | "contact_details";
 
+// The four values the programme search filters on, as the student sets them by hand on the
+// website. Null or an empty list means: don't filter on this.
+export type PreferencesInput = {
+  hours_per_week: number | null;
+  languages: string[];
+  locations: string[];
+  paid: (typeof PAID_OPTIONS)[number] | null;
+};
+
+// Reads the preferences out of a request. Anything that isn't one of the known values gives null,
+// so nothing the website didn't offer can become a filter.
+export function parsePreferences(value: unknown): PreferencesInput | null {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
+  const given = value as Record<string, unknown>;
+  const hours = given.hours_per_week ?? null;
+  if (hours !== null && !(Number.isInteger(hours) && (hours as number) >= 1 && (hours as number) <= MAX_HOURS_PER_WEEK)) {
+    return null;
+  }
+  const list = (items: unknown, allowed: readonly string[]): string[] | null => {
+    if (!Array.isArray(items) || !items.every((item) => allowed.includes(item as string))) return null;
+    // In the fixed order of the known values, and each value once.
+    return allowed.filter((item) => items.includes(item));
+  };
+  const languages = list(given.languages ?? [], PRACTICAL_LANGUAGES);
+  const locations = list(given.locations ?? [], PRACTICAL_LOCATIONS);
+  if (languages === null || locations === null) return null;
+  const paid = given.paid ?? null;
+  if (paid !== null && !PAID_OPTIONS.some((option) => option === paid)) return null;
+  return {
+    hours_per_week: hours as number | null,
+    languages,
+    // Utrecht is in the Netherlands, so next to "Netherlands" it adds nothing (see mergePractical).
+    locations: locations.includes("Netherlands") ? locations.filter((item) => item !== "Utrecht") : locations,
+    paid: paid as PreferencesInput["paid"],
+  };
+}
+
+// The student sets the search preferences themself. These are their own choices, made on the
+// website, so they need no quote and they replace what the guide took from the conversation. The
+// points, the period and the study level stay as they were. `changed` says whether anything is
+// different, so that saving the same values twice makes no new version.
+export function applyPreferences(
+  current: AnalysisDraft,
+  input: PreferencesInput,
+): { draft: AnalysisDraft; changed: boolean } {
+  const before = current.practical_constraints;
+  const next: Practical = { ...before };
+  if (input.hours_per_week === null) delete next.hours_per_week;
+  else next.hours_per_week = input.hours_per_week;
+  if (input.languages.length === 0) delete next.languages;
+  else next.languages = input.languages;
+  if (input.locations.length === 0) delete next.locations;
+  else next.locations = input.locations;
+  if (input.paid === null) delete next.paid;
+  else next.paid = input.paid;
+  const shown = (practical: Practical) =>
+    JSON.stringify([
+      practical.hours_per_week ?? null,
+      practical.languages ?? [],
+      practical.locations ?? [],
+      practical.paid ?? null,
+    ]);
+  return {
+    draft: {
+      points: current.points.map((point) => ({ ...point })),
+      practical_constraints: next,
+      avoid: [...current.avoid],
+      open_questions: [...current.open_questions],
+    },
+    changed: shown(before) !== shown(next),
+  };
+}
+
 // The student rewrites a point in their own words. The sentence changes. The quote it rested on
 // stays, so the screen can show "you said ... and corrected it to ...".
 export function applyCorrection(
@@ -588,8 +661,19 @@ export function missingElements(draft: AnalysisDraft): Element[] {
 // shown again.
 export const MIN_ANSWERS_BEFORE_ANALYSIS = 10;
 
-export function tooEarlyForAnalysis(route: Route, answersGiven: number, shownBefore: boolean): boolean {
-  return route !== "on_track" && !shownBefore && answersGiven < MIN_ANSWERS_BEFORE_ANALYSIS;
+// A student who writes long answers tells as much in six answers as another in ten, and the team's
+// testers found the question round too long for them. So the floor is six answers once the
+// student's answers together are this long (letters and spaces, about 330 words).
+export const MIN_ANSWERS_WHEN_LONG = 6;
+export const LONG_ANSWERS_LENGTH = 2000;
+
+// How many answers this student has to give before the guide can show the analysis on its own.
+export function answersNeeded(answersLength: number): number {
+  return answersLength >= LONG_ANSWERS_LENGTH ? MIN_ANSWERS_WHEN_LONG : MIN_ANSWERS_BEFORE_ANALYSIS;
+}
+
+export function tooEarlyForAnalysis(route: Route, answersGiven: number, shownBefore: boolean, answersLength = 0): boolean {
+  return route !== "on_track" && !shownBefore && answersGiven < answersNeeded(answersLength);
 }
 
 // The subjects a conversation has to touch before the guide offers the analysis, on top of the

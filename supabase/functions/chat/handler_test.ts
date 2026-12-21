@@ -1,5 +1,5 @@
 import { assert, assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
-import { MIN_ANSWERS_BEFORE_ANALYSIS } from "../_shared/analysis.ts";
+import { MIN_ANSWERS_BEFORE_ANALYSIS, MIN_ANSWERS_WHEN_LONG } from "../_shared/analysis.ts";
 import { ModelError } from "../_shared/claude.ts";
 import { CONVERSATION_MESSAGE_LIMIT, DAILY_MESSAGE_LIMIT, handleChat, LAST_MESSAGE_NOTE } from "./handler.ts";
 import { notesIn, OTHER_STUDENT_ID, readAnswer, type Scripted, STUDENT_ID, world, type World } from "./test_helpers.ts";
@@ -343,6 +343,38 @@ Deno.test("on the island and land routes the guide can't show the analysis on it
   }
 });
 
+Deno.test("a student who writes long answers can get the analysis after six answers, and not sooner", async () => {
+  // Each answer is about 450 letters, so five of them together pass the length that lowers the floor.
+  const long = (start: string) => start + " Dat kwam doordat we samen buiten aan iets echts werkten en ik zag wat het opleverde.".repeat(5);
+  const w = world([
+    OPENING,
+    { tool: { add_points: [energyPoint], present: true } }, // after the first answer: too early
+    { text: "Wat maakte dat moment goed?" },
+    ...Array.from({ length: MIN_ANSWERS_WHEN_LONG - 3 }, (_, number) => ({ text: `Vraag ${number + 3}?` })),
+    { tool: { present: true } }, // after the fifth answer: long enough, but not six answers yet
+    { text: "Nog een vraag?" },
+    { tool: { present: true } }, // after the sixth answer
+    { text: "Dit is wat ik van je heb begrepen." },
+  ]);
+  const id = await started(w, "island");
+  await w.send({ action: "message", conversation_id: id, text: long("Ik vergat de tijd tijdens veldwerk.") });
+  assertStringIncludes(String(lastToolResult(w).remark), `from ${MIN_ANSWERS_BEFORE_ANALYSIS} answers on`);
+  for (let count = 2; count < MIN_ANSWERS_WHEN_LONG; count++) {
+    await w.send({ action: "message", conversation_id: id, text: long(`Antwoord ${count}.`) });
+  }
+  const fifth = lastToolResult(w);
+  assertEquals([fifth.presented, fifth.too_early_to_offer, fifth.answers_given], [false, true, MIN_ANSWERS_WHEN_LONG - 1]);
+  assertStringIncludes(String(fifth.remark), `from ${MIN_ANSWERS_WHEN_LONG} answers on`);
+  assertEquals(w.store.conversations[0].presented_at, null);
+
+  const sixth = await w.send({ action: "message", conversation_id: id, text: long(`Antwoord ${MIN_ANSWERS_WHEN_LONG}.`) });
+  const after = sixth.done!.conversation as { step: number; presented_at: string | null };
+  assertEquals(after.step, 3);
+  assert(after.presented_at !== null);
+  const told = lastToolResult(w);
+  assertEquals([told.presented, told.too_early_to_offer, told.answers_given], [true, false, MIN_ANSWERS_WHEN_LONG]);
+});
+
 Deno.test("a student who asks for the analysis gets it sooner, and the on-track route has no floor", async () => {
   const asked = world([OPENING, { tool: { add_points: [energyPoint], ...ASKED } }, { text: "Dit is wat ik tot nu toe heb." }]);
   let id = await started(asked);
@@ -611,6 +643,102 @@ Deno.test("a correction with contact details, without text or for an unknown poi
   assertEquals(await refused("v9p9", "Anders."), { ok: false, code: "not_found" });
   assertEquals(await refused("v1p2", "x".repeat(501)), { ok: false, code: "too_long" });
   assertEquals(w.store.analyses.length, 1);
+});
+
+Deno.test("search preferences set by hand are a new version with the same points, and the step stays", async () => {
+  const { w, id } = await presented();
+  const before = w.store.analyses.at(-1)!;
+  const answer = await w.send({
+    action: "preferences",
+    conversation_id: id,
+    preferences: { hours_per_week: 12, languages: ["English"], locations: ["Utrecht", "Netherlands"], paid: "paid_only" },
+  });
+  assertEquals(answer.status, 200);
+  const analysis = answer.body!.analysis as typeof w.store.analyses[number];
+  assertEquals([analysis.version, analysis.written_by, analysis.confirmed_at], [before.version + 1, before.written_by, null]);
+  // Utrecht next to the Netherlands adds nothing, so it is left out.
+  assertEquals(analysis.practical_constraints, {
+    ...before.practical_constraints,
+    hours_per_week: 12,
+    languages: ["English"],
+    locations: ["Netherlands"],
+    paid: "paid_only",
+  });
+  assertEquals(analysis.points, before.points);
+  assertEquals((answer.body!.conversation as { step: number }).step, 3);
+  // The guide gets a note, and Claude is not called.
+  assertStringIncludes(
+    w.store.messages.at(-1)!.text!,
+    "at most 12 hours a week, language English, place Netherlands, paid only",
+  );
+  assertEquals(w.requests.length, 3);
+
+  // Saving the same values again makes no new version.
+  const same = await w.send({
+    action: "preferences",
+    conversation_id: id,
+    preferences: { hours_per_week: 12, languages: ["English"], locations: ["Netherlands"], paid: "paid_only" },
+  });
+  assertEquals((same.body!.analysis as { version: number }).version, before.version + 1);
+  assertEquals(w.store.analyses.length, 2);
+
+  // Everything empty means: don't filter on these.
+  const open = await w.send({
+    action: "preferences",
+    conversation_id: id,
+    preferences: { hours_per_week: null, languages: [], locations: [], paid: null },
+  });
+  const cleared = (open.body!.analysis as typeof w.store.analyses[number]).practical_constraints;
+  assertEquals(
+    [cleared.hours_per_week, cleared.languages, cleared.locations, cleared.paid],
+    [undefined, undefined, undefined, undefined],
+  );
+});
+
+Deno.test("search preferences with a value the website doesn't offer are refused", async () => {
+  const { w, id } = await presented();
+  const none = { hours_per_week: null, languages: [], locations: [], paid: null };
+  for (
+    const preferences of [
+      { ...none, hours_per_week: 0 },
+      { ...none, hours_per_week: 2.5 },
+      { ...none, hours_per_week: 200 },
+      { ...none, hours_per_week: "8" },
+      { ...none, languages: ["French"] },
+      { ...none, languages: "English" },
+      { ...none, locations: ["Amsterdam"] },
+      { ...none, paid: "free" },
+      "8 hours a week",
+      null,
+    ]
+  ) {
+    const answer = await w.send({ action: "preferences", conversation_id: id, preferences });
+    assertEquals([answer.status, answer.body!.code], [400, "invalid_request"]);
+  }
+  assertEquals(w.store.analyses.length, 1);
+});
+
+Deno.test("a change of search preferences needs no reaction of the guide, and a confirmed analysis stays confirmed", async () => {
+  const { w, id } = await presented();
+  await w.send({
+    action: "preferences",
+    conversation_id: id,
+    preferences: { hours_per_week: 6, languages: [], locations: [], paid: null },
+  });
+  const confirmed = await w.send({ action: "confirm", conversation_id: id });
+  assertEquals(confirmed.done!.text, null);
+  assertEquals(w.requests.length, 3);
+
+  const answer = await w.send({
+    action: "preferences",
+    conversation_id: id,
+    preferences: { hours_per_week: 4, languages: ["Dutch"], locations: ["Utrecht"], paid: "unpaid_ok" },
+  });
+  const analysis = answer.body!.analysis as typeof w.store.analyses[number];
+  assert(analysis.confirmed_at !== null);
+  assertEquals(analysis.practical_constraints.hours_per_week, 4);
+  assertEquals((answer.body!.conversation as { step: number }).step, 5);
+  assertEquals(w.requests.length, 3);
 });
 
 Deno.test("confirming without corrections needs no answer from Claude", async () => {

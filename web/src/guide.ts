@@ -55,6 +55,39 @@ export type Practical = {
   study_level?: string;
 };
 
+// The four values the programme search filters on, as the student can set them by hand. Null or
+// an empty list means: don't filter on this. The same values as on the server
+// (supabase/functions/_shared/analysis.ts).
+export type Preferences = {
+  hours_per_week: number | null;
+  languages: string[];
+  locations: string[];
+  paid: "paid_only" | "unpaid_ok" | null;
+};
+
+export const PREFERENCE_LANGUAGES = ["Dutch", "English"] as const;
+export const PREFERENCE_LOCATIONS = ["Utrecht", "Netherlands", "Online", "International"] as const;
+export const MAX_HOURS_PER_WEEK = 80;
+
+export function preferencesOf(practical: Practical): Preferences {
+  return {
+    hours_per_week: practical.hours_per_week ?? null,
+    languages: practical.languages ?? [],
+    locations: practical.locations ?? [],
+    paid: practical.paid ?? null,
+  };
+}
+
+// What the student typed for the hours a week. Empty means no maximum (null), a whole number
+// from 1 to 80 is that number, and anything else can't be used (undefined).
+export function readHours(text: string): number | null | undefined {
+  const typed = text.trim();
+  if (typed === "") return null;
+  if (!/^[0-9]+$/.test(typed)) return undefined;
+  const hours = Number(typed);
+  return hours >= 1 && hours <= MAX_HOURS_PER_WEEK ? hours : undefined;
+}
+
 export type Analysis = {
   id: string;
   conversation_id: string;

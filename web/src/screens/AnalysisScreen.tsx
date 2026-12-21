@@ -1,7 +1,18 @@
 import { type FormEvent, useId, useState } from "react";
 import { ErrorNotice } from "../components/Notice";
+import { PreferencesEditor } from "../components/PreferencesEditor";
 import { useFocusOnMount } from "../components/focus";
-import { type Analysis, type Category, groupPoints, MAX_CORRECTION_LENGTH, type Point, type Practical, PRACTICAL_CATEGORIES } from "../guide";
+import {
+  type Analysis,
+  type Category,
+  groupPoints,
+  type GuideResult,
+  MAX_CORRECTION_LENGTH,
+  type Point,
+  type Practical,
+  PRACTICAL_CATEGORIES,
+  type Preferences,
+} from "../guide";
 import { type Language, t, type TextKey } from "../i18n";
 import { lastGuideText } from "../state";
 import type { Guide } from "../useGuide";
@@ -79,6 +90,7 @@ export function AnalysisScreen({
             busy={busy}
             error={error}
             mergePractical
+            onPreferences={guide.setPreferences}
             onEdit={setEditing}
             onCorrect={async (pointId, text) => {
               const result = await guide.correct(pointId, text);
@@ -135,6 +147,7 @@ export function AnalysisPoints({
   showFilters = true,
   headings = true,
   mergePractical = false,
+  onPreferences,
 }: {
   language: Language;
   analysis: Analysis;
@@ -146,6 +159,8 @@ export function AnalysisPoints({
   showFilters?: boolean;
   headings?: boolean;
   mergePractical?: boolean;
+  // Given on the analysis screen: there the student can set the search preferences by hand.
+  onPreferences?: (preferences: Preferences) => Promise<GuideResult>;
 }) {
   const groups = groupPoints(analysis.points);
   const isPractical = (category: Category) => mergePractical && PRACTICAL_CATEGORIES.includes(category);
@@ -186,7 +201,7 @@ export function AnalysisPoints({
         </section>
       )}
 
-      {mergePractical && (practical.length > 0 || filters.length > 0) && (
+      {mergePractical && (practical.length > 0 || filters.length > 0 || onPreferences) && (
         <details className="point-group practical-block">
           <summary>
             <h3>{t(language, "categoryPractical")}</h3>
@@ -194,6 +209,7 @@ export function AnalysisPoints({
           </summary>
           {filters.length > 0 && <Filters language={language} practical={analysis.practical_constraints} bare />}
           {practical.length > 0 && <ul>{practical.map(onePoint)}</ul>}
+          {onPreferences && <PreferencesEditor language={language} practical={analysis.practical_constraints} onSave={onPreferences} />}
         </details>
       )}
       {!mergePractical && showFilters && <Filters language={language} practical={analysis.practical_constraints} />}

@@ -407,6 +407,16 @@ export function App({ demo }: { demo?: Demo }) {
                 onTracker={() => show("tracker")}
               />
             )}
+            {/* Under every screen of the guide, the tracker and the profile: the way to a person.
+                It opens the same window as the button at the top. On the screen that is itself
+                about talking to an adviser it is left out. */}
+            {signedIn && !(onTalkScreen && view === "guide") && (
+              <p className="person-link">
+                <button type="button" className="link" onClick={() => setTalkOpen(true)}>
+                  {t(language, "talkPersonLink")}
+                </button>
+              </p>
+            )}
             {!hasMenu && connection.state !== "error" && (
               <p className="connection-note" role="status">
                 {connectionText}

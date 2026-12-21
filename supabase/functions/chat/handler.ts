@@ -27,6 +27,8 @@
 import {
   type Analysis,
   applyCorrection,
+  applyPreferences,
+  parsePreferences,
   emptyDraft,
   MAX_CORRECTION_LENGTH,
   type Point,
@@ -121,6 +123,8 @@ async function handle(request: Request, dependencies: ChatDependencies): Promise
       return open(context);
     case "correct":
       return correct(context);
+    case "preferences":
+      return preferences(context);
     case "confirm":
       return confirm(context);
     case "choose":
@@ -446,6 +450,42 @@ async function ownConversation(store: Store, student: Student, id: unknown): Pro
 }
 
 // The latest analysis, once the guide has presented it and it holds at least one point.
+// The student changes by hand what the programme search filters on: hours a week, language, place
+// and paid or not. It is a new version of the analysis with the same points. The step stays where
+// it is, and an analysis that was confirmed stays confirmed, because there is nothing new for the
+// student to check: they set these values themself.
+async function preferences({ store, student, body }: Context): Promise<Response> {
+  const input = parsePreferences(body.preferences);
+  if (input === null) return refuse(400, "invalid_request");
+  const found = await ownConversation(store, student, body.conversation_id);
+  if (found instanceof Response) return found;
+  const current = await presentedAnalysis(store, found);
+  if (current instanceof Response) return current;
+
+  const { draft, changed } = applyPreferences(current, input);
+  if (!changed) return answer({ conversation: found, analysis: current });
+  // `written_by` says who last wrote the points. Those are untouched, so it stays as it was. That
+  // the student set the preferences is recorded in the note below.
+  const analysis = await store.addAnalysis({
+    ...draft,
+    conversation_id: found.id,
+    version: current.version + 1,
+    route: found.route,
+    written_by: current.written_by,
+    confirmed_at: current.confirmed_at,
+  });
+  const said = [
+    input.hours_per_week === null ? "no maximum of hours a week" : `at most ${input.hours_per_week} hours a week`,
+    input.languages.length === 0 ? "any language" : `language ${input.languages.join(" or ")}`,
+    input.locations.length === 0 ? "any place" : `place ${input.locations.join(" or ")}`,
+    input.paid === null ? "nothing about pay" : input.paid === "paid_only" ? "paid only" : "unpaid is fine too",
+  ].join(", ");
+  const note = `On the website the student set their search preferences by hand: ${said}. ` +
+    "These are their own choices. Leave them as they are unless the student says something new about them.";
+  await store.addMessage({ conversation_id: found.id, role: "note", text: note, blocks: websiteNote(note), step: found.step });
+  return answer({ conversation: found, analysis });
+}
+
 async function presentedAnalysis(store: Store, conversation: Conversation): Promise<Analysis | Response> {
   const analysis = await store.latestAnalysis(conversation.id);
   if (conversation.presented_at === null || !analysis || analysis.points.length === 0) {

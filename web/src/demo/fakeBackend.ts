@@ -13,7 +13,7 @@
 import { type Alumnus, programmeFields, withRequest } from "../alumni";
 import type { Backend } from "../backend";
 import { allCards, type Batch, type Card, type CardProgramme, type CardsResult, withReaction } from "../cards";
-import type { Analysis, ChatMessage, Conversation, GuideResult, Point, Progress, Route, Student } from "../guide";
+import type { Analysis, ChatMessage, Conversation, GuideResult, Point, Practical, Preferences, Progress, Route, Student } from "../guide";
 import type { Language } from "../i18n";
 import { moveTo, readTracked, takeOff, type Tracked } from "../tracker";
 
@@ -27,9 +27,9 @@ const SCRIPT: Record<Language, { welcome: string; second: string; offer: string;
     second:
       "Dat is een duidelijk beeld: je noemt het zelf al concreet.\n\nNog even praktisch: hoeveel uur per week heb je naast je studie, en moet het betaald zijn?",
     present:
-      "Dit is de analyse van de demo: alleen wat je in je eerste antwoorden typte. De echte gids bouwt een veel voller beeld op. Je vertelde over een moment dat je energie gaf, en je gaf aan hoeveel tijd je hebt. Een keuze voor een sector heb ik niet opgeschreven. Dat zou verder gaan dan wat je nu weet.\n\nHieronder staan de punten, elk naast jouw eigen woorden. Op het volgende scherm kun je alles aanpassen.",
-    offer: "In deze demo stop ik hier al. De echte gids gaat nu pas de diepte in, en biedt de analyse aan als hij een goed beeld van je heeft.\n\nWil je de analyse van de demo nu zien, of wil je eerst nog iets vertellen?",
-    more: "Dat heb ik erbij gezet. Vertel gerust verder, of zeg het als je de analyse wilt zien.",
+      "Dit is de samenvatting van de demo: alleen wat je in je eerste antwoorden typte. De echte gids bouwt een veel voller beeld op. Je vertelde over een moment dat je energie gaf, en je gaf aan hoeveel tijd je hebt. Een keuze voor een sector heb ik niet opgeschreven. Dat zou verder gaan dan wat je nu weet.\n\nHieronder staan de punten, elk naast jouw eigen woorden. Op het volgende scherm kun je alles aanpassen.",
+    offer: "In deze demo stop ik hier al. De echte gids gaat nu pas de diepte in, en biedt de samenvatting aan als hij een goed beeld van je heeft.\n\nWil je de samenvatting van de demo nu zien, of wil je eerst nog iets vertellen?",
+    more: "Dat heb ik erbij gezet. Vertel gerust verder, of zeg het als je de samenvatting wilt zien.",
     thanks: "Dank je, dat is helder. Ik heb het aangepast zoals jij het zegt.",
     again: "Goed dat je het aanvult. Ik heb het erbij gezet.",
   },
@@ -39,9 +39,9 @@ const SCRIPT: Record<Language, { welcome: string; second: string; offer: string;
     second:
       "That's a clear picture: you already put it concretely yourself.\n\nOne practical thing: how many hours a week do you have next to your studies, and does it have to be paid?",
     present:
-      "This is the demo's analysis: only what you typed in your first answers. The real guide builds a much fuller picture. You told me about a moment that gave you energy, and how much time you have. I haven't written down a choice of sector. That would go further than what you know now.\n\nThe points are below, each next to your own words. On the next screen you can change anything.",
-    offer: "In this demo I stop here already. The real guide only now starts to go deeper, and offers the analysis once it has a good picture of you.\n\nDo you want to see the demo's analysis now, or would you like to tell more first?",
-    more: "I've added that. Feel free to go on, or tell me when you want to see the analysis.",
+      "This is the demo's summary: only what you typed in your first answers. The real guide builds a much fuller picture. You told me about a moment that gave you energy, and how much time you have. I haven't written down a choice of sector. That would go further than what you know now.\n\nThe points are below, each next to your own words. On the next screen you can change anything.",
+    offer: "In this demo I stop here already. The real guide only now starts to go deeper, and offers the summary once it has a good picture of you.\n\nDo you want to see the demo's summary now, or would you like to tell more first?",
+    more: "I've added that. Feel free to go on, or tell me when you want to see the summary.",
     thanks: "Thank you, that's clear. I've changed it to the way you put it.",
     again: "Good that you add that. I've put it in.",
   },
@@ -354,6 +354,22 @@ export function fakeBackend(): Backend {
         points: analysis.points.map((existing) => existing.id === body.point_id ? { ...existing, corrected_text: text, corrected_at: now() } : existing),
       };
       conversation = { ...conversation, step: 4 };
+      return { ok: true, conversation, analysis };
+    }
+
+    // The search preferences set by hand: the same points, other filters, and the step stays.
+    if (body.action === "preferences" && analysis) {
+      const given = body.preferences as Preferences;
+      const practical: Practical = { ...analysis.practical_constraints };
+      if (given.hours_per_week === null) delete practical.hours_per_week;
+      else practical.hours_per_week = given.hours_per_week;
+      if (given.languages.length === 0) delete practical.languages;
+      else practical.languages = given.languages;
+      if (given.locations.length === 0) delete practical.locations;
+      else practical.locations = given.locations;
+      if (given.paid === null) delete practical.paid;
+      else practical.paid = given.paid;
+      analysis = { ...analysis, id: id("analysis"), version: analysis.version + 1, practical_constraints: practical };
       return { ok: true, conversation, analysis };
     }
 

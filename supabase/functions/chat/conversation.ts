@@ -8,7 +8,7 @@ import {
   type Analysis,
   applyUpdate,
   emptyDraft,
-  MIN_ANSWERS_BEFORE_ANALYSIS,
+  answersNeeded,
   missingElements,
   readUpdateInput,
   tooEarlyForAnalysis,
@@ -160,6 +160,8 @@ export async function runGuideTurn(turn: Turn): Promise<TurnOutcome> {
     if (text) textBeforeTool = text;
     const answers: ModelBlock[] = [];
     const answersGiven = rows.filter((row) => row.role === "student").length;
+    // How much the student wrote in all answers together. Long answers lower the floor.
+    const answersLength = rows.filter((row) => row.role === "student").reduce((sum, row) => sum + (row.text ?? "").length, 0);
     for (const toolCall of toolCalls) {
       if (toolCall.name !== UPDATE_ANALYSIS_TOOL.name) {
         answers.push({ type: "tool_result", tool_use_id: toolCall.id, is_error: true, content: "This tool does not exist." });
@@ -171,6 +173,7 @@ export async function runGuideTurn(turn: Turn): Promise<TurnOutcome> {
         analysis,
         rows,
         answersGiven,
+        answersLength,
         pointsLocked: turn.pointsLocked === true,
       });
       analysis = outcome.analysis;
@@ -212,6 +215,7 @@ type UpdateContext = {
   analysis: Analysis | null;
   rows: Message[];
   answersGiven: number;
+  answersLength: number;
   pointsLocked: boolean;
 };
 
@@ -259,13 +263,18 @@ async function updateAnalysis(rawInput: unknown, context: UpdateContext): Promis
   let presented = false;
   let remark: string | undefined;
   // The guide can't show the analysis on its own after only a few answers. Checked here, in code.
-  const tooEarly = tooEarlyForAnalysis(conversation.route, context.answersGiven, conversation.presented_at !== null);
+  const tooEarly = tooEarlyForAnalysis(
+    conversation.route,
+    context.answersGiven,
+    conversation.presented_at !== null,
+    context.answersLength,
+  );
   if (input.present) {
     if (context.pointsLocked) remark = "The student already confirmed the analysis. It is not shown again now.";
     else if ((analysis?.points.length ?? 0) === 0) remark = "Not shown: the analysis has no points yet.";
     else if (tooEarly && !input.student_wants_it_now) {
       remark = `Not shown: the student has given ${context.answersGiven} answers, and you can show the analysis on ` +
-        `your own initiative from ${MIN_ANSWERS_BEFORE_ANALYSIS} answers on. Go on with the conversation, and ` +
+        `your own initiative from ${answersNeeded(context.answersLength)} answers on. Go on with the conversation, and ` +
         "don't tell the student that the analysis is coming. Only when the student asked for it themself or " +
         "wants to stop: call update_analysis again with present and student_wants_it_now both set to true.";
     } else presented = true;

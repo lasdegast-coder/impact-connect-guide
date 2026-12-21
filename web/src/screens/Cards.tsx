@@ -265,6 +265,10 @@ export function Cards({
               <p className="muted">
                 {t(language, seen > 0 ? "cardsCountMore" : batch.candidates === batch.total ? "cardsCountAll" : "cardsCount", numbers)}
               </p>
+              {/* Said only when a card in this batch has alumni in its field. */}
+              {batch.cards.some((card) => alumniIn(alumni, card.programme.main_field).length > 0) && (
+                <p className="muted small">{t(language, "cardsFieldHint")}</p>
+              )}
             </>
           )}
           {listed && <p>{t(language, "listIntro", numbers)}</p>}
@@ -293,6 +297,8 @@ export function Cards({
           cards={batch.cards}
           index={Math.min(index, batch.cards.length - 1)}
           said={said}
+          alumni={alumni}
+          onAlumni={(card, field) => setLookingAt({ card, field })}
           hasList={all.some((card) => card.reaction !== null)}
           onAnswer={answerInDeck}
           onBack={() => setIndex(Math.max(index - 1, 0))}
@@ -373,6 +379,8 @@ function Deck({
   cards,
   index,
   said,
+  alumni,
+  onAlumni,
   hasList,
   onAnswer,
   onBack,
@@ -382,6 +390,8 @@ function Deck({
   cards: Card[];
   index: number;
   said: string;
+  alumni: Alumnus[];
+  onAlumni: (card: Card, field: string) => void; // open the alumni of the field on a card
   hasList: boolean; // true when a card has an answer, also a card of an earlier batch
   onAnswer: (card: Card, reaction: Reaction) => void;
   onBack: () => void;
@@ -517,7 +527,12 @@ function Deck({
           <span className="deck-stamp deck-stamp-dislike" aria-hidden="true" style={{ opacity: Math.max(-pull, 0) }}>
             {t(language, "deckDislike")}
           </span>
-          <CardBody language={language} card={card} />
+          <CardBody
+            language={language}
+            card={card}
+            fieldAlumni={alumniIn(alumni, card.programme.main_field).length}
+            onField={() => onAlumni(card, card.programme.main_field)}
+          />
         </div>
         <button
           type="button"
@@ -602,6 +617,8 @@ function Shortlist({
               <CardBody
                 language={language}
                 card={card}
+                fieldAlumni={alumniIn(alumni, card.programme.main_field).length}
+                onField={() => onAlumni(card, card.programme.main_field)}
                 actions={
                   <button
                     type="button"
@@ -778,8 +795,25 @@ function exclusionText(language: Language, exclusion: Exclusion): string {
 // from the programmes database. Free text (the description, hours, details) is shown in the
 // language the team wrote it in.
 // `actions` is what stands next to the link to the programme, at the foot of the card.
-function CardBody({ language, card, children, actions }: { language: Language; card: Card; children?: ReactNode; actions?: ReactNode }) {
+// The label with the programme's field opens the alumni who work in that field, when there are
+// any (fieldAlumni says how many). Without alumni it is a plain label.
+function CardBody({
+  language,
+  card,
+  children,
+  actions,
+  fieldAlumni = 0,
+  onField,
+}: {
+  language: Language;
+  card: Card;
+  children?: ReactNode;
+  actions?: ReactNode;
+  fieldAlumni?: number;
+  onField?: () => void;
+}) {
   const { programme } = card;
+  const fieldName = label(language, FIELD_TEXTS, programme.main_field);
   const [expanded, setExpanded] = useState(false);
   const about = aboutText(programme);
   const long = about.length > LONG_TEXT;
@@ -810,11 +844,33 @@ function CardBody({ language, card, children, actions }: { language: Language; c
     <article aria-labelledby={`rec-${card.id}`}>
       <p className="rec-tags">
         <span className="tag tag-type">{label(language, TYPE_TEXTS, programme.type)}</span>
-        <span className="tag tag-field">{label(language, FIELD_TEXTS, programme.main_field)}</span>
+        {onField && fieldAlumni > 0 ? (
+          <button
+            type="button"
+            className="tag tag-field tag-button"
+            aria-label={t(language, "alumniChipLabel", { field: fieldName, count: String(fieldAlumni) })}
+            title={t(language, "cardsFieldAlumni")}
+            onClick={onField}
+          >
+            {fieldName}
+            <span className="tag-alumni" aria-hidden="true">
+              <Icon name="user" />
+              {fieldAlumni}
+            </span>
+          </button>
+        ) : (
+          <span className="tag tag-field">{fieldName}</span>
+        )}
         {card.closed && <span className="tag tag-corrected">{t(language, "cardsNextYear")}</span>}
       </p>
       <h3 id={`rec-${card.id}`} className="rec-name">
-        {programme.name}
+        {link ? (
+          <a href={link} target="_blank" rel="noreferrer">
+            {programme.name}
+          </a>
+        ) : (
+          programme.name
+        )}
       </h3>
       {programme.host && <p className="rec-host">{programme.host}</p>}
       {about && (

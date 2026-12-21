@@ -7,7 +7,7 @@ import type { AlumniRequest, AlumniRequestResult, AlumniResult } from "./alumni"
 import type { TalkResult } from "./api";
 import type { Backend } from "./backend";
 import type { CardsResult, Reaction, ReactionResult } from "./cards";
-import type { GuideResult, Route } from "./guide";
+import type { GuideResult, Preferences, Route } from "./guide";
 import type { Language } from "./i18n";
 import { type GuideState, initialState, reduce, waitsForGuide } from "./state";
 
@@ -20,6 +20,7 @@ export type Guide = {
   retry(): Promise<void>;
   open(screen: "analysis" | "check"): Promise<void>;
   correct(pointId: string, text: string): Promise<GuideResult>;
+  setPreferences(preferences: Preferences): Promise<GuideResult>;
   confirm(): Promise<void>;
   choose(choice: "recommendations" | "unsure"): Promise<void>;
   // The recommendation cards of this conversation (steps 6 and 7).
@@ -130,6 +131,11 @@ export function useGuide(userId: string | null, backend: Backend): Guide {
 
     correct(pointId, text) {
       return ask({ action: "correct", conversation_id: conversationId(), point_id: pointId, text: text.trim() }, { writing: false });
+    },
+
+    // The student sets by hand what the programme search filters on.
+    setPreferences(preferences) {
+      return ask({ action: "preferences", conversation_id: conversationId(), preferences }, { writing: false });
     },
 
     async confirm() {

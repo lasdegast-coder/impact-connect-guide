@@ -1,5 +1,7 @@
 import { useState } from "react";
+import { BridgeRow } from "../components/BridgeMark";
 import { useFocusOnMount } from "../components/focus";
+import { PreferencesEditor } from "../components/PreferencesEditor";
 import { RoutePicture } from "../components/RoutePanorama";
 import { type Analysis, CATEGORIES, type Category, type Point, type Route } from "../guide";
 import { type Language, t, type TextKey } from "../i18n";
@@ -114,18 +116,11 @@ export function Profile({ language, guide, email, onBack }: { language: Language
           <div className="strength">
             <p className="strength-label">{t(language, "strengthLabel")}</p>
             <p className="strength-word">{t(language, STRENGTH_WORDS[strength])}</p>
-            {/* A small bridge as in the logo: one arch per part. */}
-            <div
-              className="strength-bridge"
-              role="img"
-              aria-label={t(language, "strengthOf", { count: String(strength), total: String(parts.length) })}
-            >
-              {parts.map((part, index) => (
-                <span key={part.next} className={part.done ? "step done" : index === parts.findIndex((item) => !item.done) ? "step current" : "step"}>
-                  <span className="arch" />
-                </span>
-              ))}
-            </div>
+            {/* The bridge of the logo, once per part. */}
+            <BridgeRow
+              label={t(language, "strengthOf", { count: String(strength), total: String(parts.length) })}
+              states={parts.map((part, index) => (part.done ? "done" : index === parts.findIndex((item) => !item.done) ? "current" : "todo"))}
+            />
             <p className="muted small">{t(language, next ? next.next : "strengthNextDone")}</p>
           </div>
 
@@ -202,6 +197,7 @@ export function Profile({ language, guide, email, onBack }: { language: Language
               </dl>
             </section>
           ))}
+          {shown && <PreferencesEditor language={language} practical={shown.practical_constraints} onSave={guide.setPreferences} />}
           <p className="muted small">{t(language, "profileChangeHint")}</p>
         </div>
       )}

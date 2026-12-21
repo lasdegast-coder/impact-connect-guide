@@ -14,6 +14,11 @@ import {
   eventReader,
   groupPoints,
   MAX_CORRECTION_LENGTH,
+  MAX_HOURS_PER_WEEK,
+  PREFERENCE_LANGUAGES,
+  PREFERENCE_LOCATIONS,
+  preferencesOf,
+  readHours,
   MAX_MESSAGE_LENGTH,
   MAX_TALK_MESSAGE_LENGTH,
   type Point,
@@ -232,5 +237,35 @@ describe("the closing question of a guide message", () => {
 
   it("leaves a message that does not end with a question as it is", () => {
     expect(splitQuestion("A question?\n\nAnd then a statement.")).toEqual({ before: "A question?\n\nAnd then a statement.", question: null });
+  });
+});
+
+describe("search preferences set by hand", () => {
+  it("offers the same values as the server accepts", () => {
+    const listIn = (name: string) =>
+      (new RegExp(`export const ${name} = \\[([^\\]]+)\\]`).exec(analysisSource)?.[1] ?? "")
+        .split(",")
+        .map((item) => item.trim().replace(/"/g, ""));
+    expect(listIn("PRACTICAL_LANGUAGES")).toEqual([...PREFERENCE_LANGUAGES]);
+    expect(listIn("PRACTICAL_LOCATIONS")).toEqual([...PREFERENCE_LOCATIONS]);
+    expect(Number(/MAX_HOURS_PER_WEEK = ([0-9]+)/.exec(analysisSource)?.[1])).toBe(MAX_HOURS_PER_WEEK);
+  });
+
+  it("reads the hours a week: empty is no maximum, a whole number from 1 to 80 counts", () => {
+    expect(readHours("")).toBeNull();
+    expect(readHours("  ")).toBeNull();
+    expect(readHours(" 12 ")).toBe(12);
+    expect(readHours("80")).toBe(80);
+    for (const typed of ["0", "81", "2.5", "2,5", "twaalf", "-3", "1e1"]) expect(readHours(typed)).toBeUndefined();
+  });
+
+  it("starts the form from what the analysis holds", () => {
+    expect(preferencesOf({})).toEqual({ hours_per_week: null, languages: [], locations: [], paid: null });
+    expect(preferencesOf({ hours_per_week: 8, languages: ["Dutch"], locations: ["Utrecht"], paid: "paid_only", period: "zomer" })).toEqual({
+      hours_per_week: 8,
+      languages: ["Dutch"],
+      locations: ["Utrecht"],
+      paid: "paid_only",
+    });
   });
 });
