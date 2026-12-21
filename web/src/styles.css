@@ -526,6 +526,25 @@ input[type="radio"] {
   padding-left: 2.125rem;
 }
 
+/* Someone from the team, small and round, in front of the text about reading along. */
+.team-read-help {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.consent-choice .team-read-help p {
+  margin: 0;
+}
+
+.team-photo {
+  flex: none;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
 .year-select {
   min-height: 3rem;
   max-width: 100%;

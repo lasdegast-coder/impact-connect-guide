@@ -227,6 +227,7 @@ const texts = {
     studyEndHelp:
       "Op 1 september van het jaar daarna verwijderen we alles wat je hier hebt gedaan. Studeer je niet of weet je het nog niet, dan verwijderen we het {months} maanden na je laatste bezoek. Je kunt het jaar later aanpassen bij Instellingen.",
     studyEndNone: "Weet ik nog niet, of ik studeer niet",
+    teamPhotoAlt: "Iemand uit het team van Impact Connect",
     teamReadLabel: "Het team van Impact Connect mag mijn gesprekken lezen om de AI te verbeteren.",
     teamReadHelp:
       "Alleen als je dit aanvinkt. Zonder vinkje leest het team je gesprekken en je samenvatting niet. Een verzoek dat je zelf verstuurt, zoals voor een gesprek met een adviseur, lezen ze wel. Je kunt dit altijd veranderen bij Instellingen.",
@@ -783,6 +784,7 @@ const texts = {
     studyEndHelp:
       "On 1 September of the year after, we delete everything you did here. If you are not studying or don't know yet, we delete it {months} months after your last visit. You can change the year later in Settings.",
     studyEndNone: "Not sure yet, or not studying",
+    teamPhotoAlt: "Someone from the Impact Connect team",
     teamReadLabel: "The Impact Connect team may read my conversations to improve the AI.",
     teamReadHelp:
       "Only if you tick this. Without the tick, the team does not read your conversations or your summary. A request you send yourself, such as for a conversation with an adviser, they do read. You can change this at any time in Settings.",

@@ -1,4 +1,7 @@
 import { type FormEvent, useId, useState } from "react";
+// Someone from the team, next to the choice whether the team may read along (decided on 21
+// December 2026). From the team's photo folder in Drive, made small and without camera data.
+import teamPhoto from "../assets/team/team-member.jpg";
 import { Icon } from "../components/Icon";
 import { ErrorNotice } from "../components/Notice";
 import { RoutePanorama } from "../components/RoutePanorama";
@@ -107,9 +110,12 @@ function Consent({ language, guide }: { language: Language; guide: Guide }) {
             <input type="checkbox" checked={teamMayRead} aria-describedby={teamHelpId} onChange={(event) => setTeamMayRead(event.target.checked)} />
             <span>{t(language, "teamReadLabel")}</span>
           </label>
-          <p className="muted small check-help" id={teamHelpId}>
-            {t(language, "teamReadHelp")}
-          </p>
+          <div className="check-help team-read-help">
+            <img className="team-photo" src={teamPhoto} alt={t(language, "teamPhotoAlt")} width={48} height={48} />
+            <p className="muted small" id={teamHelpId}>
+              {t(language, "teamReadHelp")}
+            </p>
+          </div>
         </div>
 
         <label className="check">
