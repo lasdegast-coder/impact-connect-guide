@@ -695,6 +695,34 @@ Deno.test("search preferences set by hand are a new version with the same points
   );
 });
 
+Deno.test("period, study and study stage set by hand are saved, and left alone when the website doesn't send them", async () => {
+  const { w, id } = await presented();
+  const none = { hours_per_week: null, languages: [], locations: [], paid: null };
+  const set = await w.send({
+    action: "preferences",
+    conversation_id: id,
+    preferences: { ...none, period: "  vanaf februari ", study_level: "master Water Science", study_stage: "not_a_student" },
+  });
+  assertEquals(set.status, 200);
+  const saved = (set.body!.analysis as typeof w.store.analyses[number]).practical_constraints;
+  assertEquals([saved.period, saved.study_level, saved.study_stage], ["vanaf februari", "master Water Science", "not_a_student"]);
+  assertStringIncludes(w.store.messages.at(-1)!.text!, "period: vanaf februari, study: master Water Science, not a student");
+
+  // A request without these three keeps them as they are.
+  const kept = await w.send({ action: "preferences", conversation_id: id, preferences: { ...none, hours_per_week: 6 } });
+  const after = (kept.body!.analysis as typeof w.store.analyses[number]).practical_constraints;
+  assertEquals([after.hours_per_week, after.period, after.study_stage], [6, "vanaf februari", "not_a_student"]);
+
+  // Null or empty clears them.
+  const cleared = await w.send({
+    action: "preferences",
+    conversation_id: id,
+    preferences: { ...none, hours_per_week: 6, period: "", study_level: null, study_stage: null },
+  });
+  const empty = (cleared.body!.analysis as typeof w.store.analyses[number]).practical_constraints;
+  assertEquals([empty.period, empty.study_level, empty.study_stage], [undefined, undefined, undefined]);
+});
+
 Deno.test("search preferences with a value the website doesn't offer are refused", async () => {
   const { w, id } = await presented();
   const none = { hours_per_week: null, languages: [], locations: [], paid: null };
@@ -708,6 +736,10 @@ Deno.test("search preferences with a value the website doesn't offer are refused
       { ...none, languages: "English" },
       { ...none, locations: ["Amsterdam"] },
       { ...none, paid: "free" },
+      { ...none, study_stage: "phd" },
+      { ...none, period: 2027 },
+      { ...none, period: "x".repeat(121) },
+      { ...none, study_level: "mail me at iemand@example.org" },
       "8 hours a week",
       null,
     ]

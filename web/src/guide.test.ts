@@ -15,10 +15,13 @@ import {
   groupPoints,
   MAX_CORRECTION_LENGTH,
   MAX_HOURS_PER_WEEK,
+  MAX_SHORT_TEXT_LENGTH,
   PREFERENCE_LANGUAGES,
   PREFERENCE_LOCATIONS,
   preferencesOf,
   readHours,
+  readShortText,
+  STUDY_STAGES,
   MAX_MESSAGE_LENGTH,
   MAX_TALK_MESSAGE_LENGTH,
   type Point,
@@ -248,6 +251,8 @@ describe("search preferences set by hand", () => {
         .map((item) => item.trim().replace(/"/g, ""));
     expect(listIn("PRACTICAL_LANGUAGES")).toEqual([...PREFERENCE_LANGUAGES]);
     expect(listIn("PRACTICAL_LOCATIONS")).toEqual([...PREFERENCE_LOCATIONS]);
+    expect(listIn("STUDY_STAGES")).toEqual([...STUDY_STAGES]);
+    expect(Number(/MAX_SHORT_TEXT_LENGTH = ([0-9]+)/.exec(analysisSource)?.[1])).toBe(MAX_SHORT_TEXT_LENGTH);
     expect(Number(/MAX_HOURS_PER_WEEK = ([0-9]+)/.exec(analysisSource)?.[1])).toBe(MAX_HOURS_PER_WEEK);
   });
 
@@ -260,12 +265,19 @@ describe("search preferences set by hand", () => {
   });
 
   it("starts the form from what the analysis holds", () => {
-    expect(preferencesOf({})).toEqual({ hours_per_week: null, languages: [], locations: [], paid: null });
-    expect(preferencesOf({ hours_per_week: 8, languages: ["Dutch"], locations: ["Utrecht"], paid: "paid_only", period: "zomer" })).toEqual({
-      hours_per_week: 8,
-      languages: ["Dutch"],
-      locations: ["Utrecht"],
-      paid: "paid_only",
-    });
+    const nothing = { period: null, study_level: null, study_stage: null };
+    expect(preferencesOf({})).toEqual({ hours_per_week: null, languages: [], locations: [], paid: null, ...nothing });
+    expect(preferencesOf({ hours_per_week: 8, languages: ["Dutch"], locations: ["Utrecht"], paid: "paid_only", period: "zomer", study_stage: "master" }))
+      .toEqual({
+        hours_per_week: 8,
+        languages: ["Dutch"],
+        locations: ["Utrecht"],
+        paid: "paid_only",
+        period: "zomer",
+        study_level: null,
+        study_stage: "master",
+      });
+    expect(readShortText("  vanaf februari ")).toBe("vanaf februari");
+    expect(readShortText("   ")).toBeNull();
   });
 });

@@ -11,6 +11,9 @@ import { Row } from "./Settings";
 
 type Tab = "profile" | "documents" | "preferences" | "memory";
 
+// Utrecht University's page on writing a CV, checked on 21 December 2026.
+const CV_HELP = "https://students.uu.nl/begeleiding-en-ontwikkeling/career-services/zelf-aan-de-slag/cv-opstellen";
+
 const TABS: { id: Tab; name: TextKey }[] = [
   { id: "profile", name: "profileTabProfile" },
   { id: "documents", name: "profileTabDocuments" },
@@ -56,7 +59,8 @@ export function Profile({ language, guide, email, onBack }: { language: Language
         practical.languages?.length ||
         practical.locations?.length ||
         practical.paid ||
-        practical.study_level),
+        practical.study_level ||
+        practical.study_stage),
   );
 
   // The four parts of a full profile, in the order the student reaches them.
@@ -92,6 +96,7 @@ export function Profile({ language, guide, email, onBack }: { language: Language
       fields: [
         { label: "filterPaid", values: practical?.paid ? [value(practical.paid)] : [] },
         { label: "filterStudyLevel", values: practical?.study_level ? [practical.study_level] : [] },
+        { label: "filterStudy", values: practical?.study_stage ? [value(practical.study_stage)] : [] },
       ],
     },
     { title: "categoryAvoid", fields: [{ label: "prefAvoidLabel", values: shown?.avoid ?? [] }] },
@@ -166,6 +171,13 @@ export function Profile({ language, guide, email, onBack }: { language: Language
           <div className="rows">
             <Row title={t(language, "profileDocAnalysis")} text={t(language, "profileDocAnalysisText")}>
               <span className="tag">{t(language, "profileSoon")}</span>
+            </Row>
+            {/* The guide never asks for a CV and never keeps one. Who wants to work on theirs
+                finds the university's own help here. The page is only in Dutch. */}
+            <Row title={t(language, "profileDocCv")} text={t(language, "profileDocCvText")}>
+              <a href={CV_HELP} target="_blank" rel="noreferrer">
+                {t(language, "profileDocCvLink")}
+              </a>
             </Row>
           </div>
         </div>

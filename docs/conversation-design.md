@@ -24,6 +24,7 @@ The student goes through nine steps (`PLAN.md`, section 1). The guide talks in s
 
 ### Step 1: Start (screens, no chat yet)
 - One screen explains in a few sentences what will happen. It names no number of minutes, and neither does the guide in its first message: a conversation takes as long as the student has something to tell, and that can be much longer than any estimate (changed on 12 December 2026, the screen said 10 to 20 minutes before). The screen does say that telling more gives a better analysis and better fitting programmes, that it goes faster for a student who already knows what they are looking for, and that they can stop and continue later.
+- The guide's first message says in one or two sentences why it talks with the student: the better it knows what they enjoy, what gives them energy and what they look for, the better the programmes and alumni afterwards fit them. Then what will happen, then the first question (since 21 December 2026, after the team missed an intro to what the conversation is for).
 - **Transparency line (required in the pilot):** "To improve this guide, the Impact Connect team can read conversations. Don't share anything you wouldn't want them to see." The student agrees before anything else.
 - The student chooses a route:
   - **Island (eiland, on the website this one is called Lost, in Dutch Verdwaald):** "I don't know what I want yet. My interests are unclear or too broad."
@@ -102,6 +103,7 @@ When the student wants to see it after the guide's offer, or still wants to see 
 3. **Never write down more certainty than the student has** ("I haven't written down a choice between technical and policy. That would go further than what you know now."). A doubt stays a doubt and can be a point of its own.
 4. A point without a literal quote isn't written. The code checks this too and drops such points.
 5. Name **one gap** if there is one, and ask for it before showing the analysis, or write it down as an open question.
+6. Close with **one sentence that looks ahead** to what the student can do with it: once the points are right, programmes and alumni follow that fit what they told. No promise that something will fit or that they will get in (since 21 December 2026, after the team missed the step from the conversation to what you could do).
 
 ### Step 4: Check (the same screen as step 3 since 21 December 2026)
 Each point shows the sentence and its quote, and one button: *"Change or add to this."* The student rewrites the point in their own words. The analysis updates at once and keeps the original quote visible ("you said … and corrected it to …"). Agreeing needs no click per point. The student confirms the whole analysis once, with *"This is right, show my recommendations"*, which also leads on to the programmes. Next to it stands *"This doesn't feel complete yet"*, which offers to talk on with the guide or to book an adviser. The guide thanks the student briefly and doesn't argue with a correction. If a correction contradicts a hard constraint elsewhere in the analysis, it asks one question about it.
@@ -116,7 +118,7 @@ The rules are in section 6. Each card: name, organisation, type, sector, time, d
 
 ### Step 7: More or done
 - *Nothing for me / more alternatives:* a new batch, chosen with the likes and dislikes. Dislikes never return. Before the new batch, one line on what the guide learned and a check ("You liked the hands-on ones and skipped the policy ones. Here are five more in that direction. Right?"). Use the feedback as a reflection exercise (Jack's best pattern): "As you look through these, notice whether you're more drawn to the hands-on programmes or the policy ones."
-- *I'm satisfied:* one short closing message: the shortlist, one concrete next step per programme (look at it, apply before the deadline, or talk to an alumnus with a suggested question), and that they can come back anytime.
+- *I'm satisfied:* the student goes on to the tracker. Above it stands one encouraging line with a small next step for this week (read the page, put the deadline in your calendar, or ask an alumnus a question), and once they applied, that this was the biggest step (since 21 December 2026, after the team asked for a more motivating end).
 - **When the database runs out,** say so honestly ("These were all 23 programmes that fit. Shall we loosen a filter, or would you like to talk to a person?"), never pad the list.
 
 ### Step 8: Deepen (screen)

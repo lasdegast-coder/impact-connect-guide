@@ -1,4 +1,5 @@
-import { type FormEvent, useId, useState } from "react";
+import { type FormEvent, type ReactNode, useCallback, useEffect, useId, useRef, useState } from "react";
+import { Icon } from "../components/Icon";
 import { ErrorNotice } from "../components/Notice";
 import { PreferencesEditor } from "../components/PreferencesEditor";
 import { useFocusOnMount } from "../components/focus";
@@ -43,6 +44,9 @@ export const VALUE_TEXTS: Record<string, TextKey> = {
   International: "valueInternational",
   paid_only: "valuePaidOnly",
   unpaid_ok: "valueUnpaidOk",
+  bachelor: "valueBachelor",
+  master: "valueMaster",
+  not_a_student: "valueNotAStudent",
 };
 
 // Step 3: the analysis the guide presented, every point next to the student's own words. Each
@@ -90,6 +94,7 @@ export function AnalysisScreen({
             busy={busy}
             error={error}
             mergePractical
+            swipe
             onPreferences={guide.setPreferences}
             onEdit={setEditing}
             onCorrect={async (pointId, text) => {
@@ -147,6 +152,7 @@ export function AnalysisPoints({
   showFilters = true,
   headings = true,
   mergePractical = false,
+  swipe = false,
   onPreferences,
 }: {
   language: Language;
@@ -159,6 +165,8 @@ export function AnalysisPoints({
   showFilters?: boolean;
   headings?: boolean;
   mergePractical?: boolean;
+  // On the analysis screen the points of one category stand next to each other, to swipe through.
+  swipe?: boolean;
   // Given on the analysis screen: there the student can set the search preferences by hand.
   onPreferences?: (preferences: Preferences) => Promise<GuideResult>;
 }) {
@@ -166,8 +174,14 @@ export function AnalysisPoints({
   const isPractical = (category: Category) => mergePractical && PRACTICAL_CATEGORIES.includes(category);
   const practical = groups.filter((group) => isPractical(group.category)).flatMap((group) => group.points);
   const filters = showFilters ? filterRows(language, analysis.practical_constraints) : [];
-  const onePoint = (point: Point) => (
+  // `count` is where this point is in its row, as 2/5.
+  const onePoint = (point: Point, count?: string) => (
     <li key={point.id} className="point">
+      {count && (
+        <span className="point-count" aria-hidden="true">
+          {count}
+        </span>
+      )}
       <PointText language={language} point={point} />
       {onEdit && editing !== point.id && (
         // Every point has this same button. The description tells a screen reader which point it belongs to.
@@ -188,7 +202,13 @@ export function AnalysisPoints({
         .map((group) => (
           <section key={group.category} className="point-group">
             {headings && <h3>{t(language, CATEGORY_TEXTS[group.category])}</h3>}
-            <ul>{group.points.map(onePoint)}</ul>
+            {swipe && group.points.length > 1 ? (
+              <PointRow language={language} count={group.points.length}>
+                {group.points.map((point, index) => onePoint(point, `${index + 1}/${group.points.length}`))}
+              </PointRow>
+            ) : (
+              <ul>{group.points.map((point) => onePoint(point))}</ul>
+            )}
           </section>
         ))}
 
@@ -208,11 +228,60 @@ export function AnalysisPoints({
             {filters.length > 0 && <span className="practical-line">{practicalLine(language, analysis.practical_constraints)}</span>}
           </summary>
           {filters.length > 0 && <Filters language={language} practical={analysis.practical_constraints} bare />}
-          {practical.length > 0 && <ul>{practical.map(onePoint)}</ul>}
+          {practical.length > 0 && <ul>{practical.map((point) => onePoint(point))}</ul>}
           {onPreferences && <PreferencesEditor language={language} practical={analysis.practical_constraints} onSave={onPreferences} />}
         </details>
       )}
       {!mergePractical && showFilters && <Filters language={language} practical={analysis.practical_constraints} />}
+    </>
+  );
+}
+
+// The points of one category next to each other, to swipe through. Each one says in its corner
+// where it is in the row (2/5), and the arrows do the same as swiping, for a mouse. A screen
+// reader reads the row as one list, and the keyboard reaches every point: the row scrolls to the
+// point in focus by itself. The arrows are left out when everything fits.
+function PointRow({ language, count, children }: { language: Language; count: number; children: ReactNode }) {
+  const row = useRef<HTMLUListElement>(null);
+  const [edges, setEdges] = useState({ start: true, end: true });
+
+  const measure = useCallback(() => {
+    const list = row.current;
+    if (!list) return;
+    setEdges({ start: list.scrollLeft <= 2, end: list.scrollLeft + list.clientWidth >= list.scrollWidth - 2 });
+  }, []);
+
+  useEffect(() => {
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [measure, count]);
+
+  // One point further or back: the width of a point and the gap after it.
+  const move = (direction: 1 | -1) => {
+    const list = row.current;
+    const first = list?.firstElementChild as HTMLElement | null;
+    if (!list || !first) return;
+    const step = first.offsetWidth + parseFloat(getComputedStyle(list).columnGap || "0");
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    list.scrollBy({ left: direction * step, behavior: still ? "auto" : "smooth" });
+  };
+
+  return (
+    <>
+      <ul ref={row} className="point-row" onScroll={measure}>
+        {children}
+      </ul>
+      {!(edges.start && edges.end) && (
+        <div className="point-row-nav">
+          <button type="button" className="icon-button" aria-label={t(language, "pointsBack")} disabled={edges.start} onClick={() => move(-1)}>
+            <Icon name="arrowLeft" />
+          </button>
+          <button type="button" className="icon-button" aria-label={t(language, "pointsNext")} disabled={edges.end} onClick={() => move(1)}>
+            <Icon name="arrowRight" />
+          </button>
+        </div>
+      )}
     </>
   );
 }
@@ -310,6 +379,7 @@ function filterRows(language: Language, practical: Practical): [TextKey, string]
   if (practical.locations?.length) rows.push(["filterLocations", practical.locations.map(label).join(", ")]);
   if (practical.paid) rows.push(["filterPaid", label(practical.paid)]);
   if (practical.study_level) rows.push(["filterStudyLevel", practical.study_level]);
+  if (practical.study_stage) rows.push(["filterStudy", label(practical.study_stage)]);
   return rows;
 }
 

@@ -262,6 +262,16 @@ export function memoryStore(now: () => Date = () => new Date()): MemoryStore {
         .find((candidate) => candidate.id === cardId);
       if (!card) return Promise.resolve(null);
       card.reaction = reaction;
+      if (reaction !== "dislike") card.dislike_reason = null;
+      return Promise.resolve(copy(card));
+    },
+    setDislikeReason(conversationId, cardId, reason) {
+      const card = batches
+        .filter((batch) => batch.conversation_id === conversationId)
+        .flatMap((batch) => batch.cards)
+        .find((candidate) => candidate.id === cardId && candidate.reaction === "dislike");
+      if (!card) return Promise.resolve(null);
+      card.dislike_reason = reason;
       return Promise.resolve(copy(card));
     },
     countBatchesSince(studentId, since) {

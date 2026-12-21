@@ -131,8 +131,9 @@ Deno.test("the cards: hard filters first, then Claude chooses, and the facts com
     locations: ["Utrecht"],
     hours_per_week: 8,
     paid_only: false,
+    not_a_student: false,
     exclusions: [{ kind: "type", value: "Summer school", avoid: "Ik wil geen zomerschool." }],
-    removed: { language: 1, location: 1, hours: 1, paid: 0, avoid: 1 },
+    removed: { language: 1, location: 1, hours: 1, paid: 0, study: 0, avoid: 1 },
   });
   assertEquals(batch.cards.map((card: any) => [card.position, card.programme.id, card.closed, card.reaction]), [
     [1, "VOL-01", false, null],
@@ -266,7 +267,7 @@ Deno.test("when no programme passes the filters, that is said honestly and Claud
   assertEquals(status, 200);
   assertEquals(s.requests.length, 0);
   assertEquals([body.batch.total, body.batch.candidates, body.batch.cards], [6, 0, []]);
-  assertEquals(body.batch.filters.removed, { language: 5, location: 1, hours: 0, paid: 0, avoid: 0 });
+  assertEquals(body.batch.filters.removed, { language: 5, location: 1, hours: 0, paid: 0, study: 0, avoid: 0 });
   assertEquals(s.store.batches.length, 1);
 });
 
@@ -412,7 +413,7 @@ Deno.test("a fuse on the number of batches a day", async () => {
       conversation_id: earlier.id,
       analysis_id: null,
       batch_number: 1,
-      filters: { languages: [], locations: [], hours_per_week: null, paid_only: false, exclusions: [], removed: { language: 0, location: 0, hours: 0, paid: 0, avoid: 0 } },
+      filters: { languages: [], locations: [], hours_per_week: null, paid_only: false, not_a_student: false, exclusions: [], removed: { language: 0, location: 0, hours: 0, paid: 0, study: 0, avoid: 0 } },
       total: 6,
       candidates: 0,
       created_at: "2026-12-12T09:00:00.000Z",
@@ -694,4 +695,52 @@ Deno.test("who may ask for more", async () => {
   assertEquals([other.status, other.body.code], [404, "not_found"]);
   assertEquals(s.requests.length, 0);
   assertEquals(s.store.batches.length, 1);
+});
+
+Deno.test("why a programme was not for the student: only on a dislike, checked, and sent along with the next batch", async () => {
+  const s = await setup();
+  moreProgrammes(s);
+  const first = await ask(s, [NO_SUMMER_SCHOOL, TWO_CARDS]);
+  const [verge, forest] = first.body.batch.cards;
+  const give = (card_id: unknown, reason: unknown, as?: string | null) =>
+    ask(s, [], { as, body: { action: "reason", conversation_id: s.conversationId, card_id, reason } });
+
+  // Not on a card without an answer, and not on a like.
+  assertEquals((await give(forest.id, "Te ver weg.")).body, { ok: false, code: "not_found" });
+  await reactTo(s, verge.id, "like");
+  assertEquals((await give(verge.id, "Te ver weg.")).status, 404);
+
+  await reactTo(s, forest.id, "dislike");
+  const saved = await give(forest.id, "  Ik wil   liever iets met mensen.  ");
+  assertEquals([saved.status, saved.body], [
+    200,
+    { ok: true, card: { id: forest.id, reaction: "dislike", dislike_reason: "Ik wil liever iets met mensen." } },
+  ]);
+  assertEquals(s.requests.length, 0);
+
+  // Checked before it is saved, and only for the student's own card.
+  assertEquals((await give(forest.id, "a".repeat(301))).status, 400);
+  assertEquals((await give(forest.id, "Mail me op anna@example.org")).body, { ok: false, code: "contact_details" });
+  assertEquals((await give(forest.id, 12)).status, 400);
+  assertEquals((await give("not-an-id", "Iets.")).status, 400);
+  assertEquals((await give(forest.id, "Iets.", null)).status, 401);
+  s.store.students[1].consent_given_at = NOW;
+  assertEquals((await give(forest.id, "Iets.", BRAM)).body, { ok: false, code: "not_found" });
+  assertEquals(s.store.batches[0].cards[1].dislike_reason, "Ik wil liever iets met mensen.");
+
+  // The cards come back with it.
+  assertEquals((await ask(s, [])).body.batch.cards[1].dislike_reason, "Ik wil liever iets met mensen.");
+
+  // The next batch: Claude gets the reason next to what the disliked programme was like.
+  await more(s, [{ json: { cards: [{ programme_id: "VOL-06", why: [line("Je legt hier heggen met een groep, buiten.", "v1p1")] }] } }]);
+  const request = sentText(s.requests[0]);
+  const seen = JSON.parse(request.slice(request.indexOf("<seen_before>") + "<seen_before>".length, request.indexOf("</seen_before>")));
+  assertEquals(seen.disliked[0].student_reason, "Ik wil liever iets met mensen.");
+  assertEquals(seen.liked[0].student_reason, undefined);
+
+  // An empty reason takes it away, and so does a like over the dislike.
+  assertEquals((await give(forest.id, "  ")).body.card.dislike_reason, null);
+  await give(forest.id, "Te ver weg.");
+  await reactTo(s, forest.id, "like");
+  assertEquals(s.store.batches[0].cards[1].dislike_reason, null);
 });

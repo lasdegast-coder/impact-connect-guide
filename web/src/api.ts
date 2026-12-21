@@ -88,6 +88,17 @@ export async function sendReaction(conversationId: string, cardId: string, react
   }
 }
 
+// Why a disliked card was not for the student, or null to take it away. Sent only when the
+// student chooses: skipping sends nothing.
+export async function sendReason(conversationId: string, cardId: string, reason: string | null): Promise<ReactionResult> {
+  try {
+    const response = await callFunction("recommend", { action: "reason", conversation_id: conversationId, card_id: cardId, reason });
+    return readReactionAnswer(await response.json().catch(() => null));
+  } catch {
+    return { ok: false, code: "connection" };
+  }
+}
+
 // The alumni who work in a field of this conversation's cards. Only alumni who gave permission
 // are in the guide, without a phone number or an email address.
 export async function askForAlumni(conversationId: string): Promise<AlumniResult> {

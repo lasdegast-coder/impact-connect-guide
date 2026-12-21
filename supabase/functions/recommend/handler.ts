@@ -5,14 +5,15 @@
 //    Two exceptions. When nothing passed the filters and the student has changed and confirmed
 //    the analysis since, the search runs again. And when the student asks for more
 //    ({"action": "more"}), a next batch is made.
-// 2. The hard filters, in code: language, place, hours, paid or unpaid, and what the student
-//    ruled out. Claude only translates the student's "what I don't want" into tags. Which
+// 2. The hard filters, in code: language, place, hours, paid or unpaid, no minors or exchanges
+//    for someone who doesn't study, and what the student ruled out. Claude only translates the student's "what I don't want" into tags. Which
 //    programmes go out is decided here (_shared/recommendations.ts).
 // 3. Everything the student was shown before in this conversation goes out too, liked or not.
 //    A programme is shown once.
 // 4. Claude chooses among the programmes that are left and writes why each one fits. From the
 //    second batch on Claude also gets what the liked and disliked programmes were like (their
-//    tags, never their names), as a signal for what to choose now.
+//    tags, never their names), as a signal for what to choose now, with the student's own reason
+//    for a dislike when they gave one.
 // 5. The choice is checked in code: only programmes that passed the filters and were not shown
 //    before, each one once, and only why-lines that rest on a point of the analysis the student
 //    confirmed. What doesn't hold up is dropped, never filled in.
@@ -26,13 +27,15 @@
 //
 // Everything on a card about the programme comes from the database row, never from Claude.
 //
-// The same function saves a like or dislike on a card ({"action": "react"}). That only writes
-// the student's answer on a card of their own conversation. Claude is not involved.
+// The same function saves a like or dislike on a card ({"action": "react"}), and why a disliked
+// card was not for the student ({"action": "reason"}). Those only write the student's answer on a
+// card of their own conversation. Claude is not involved.
 
 import type { Analysis } from "../_shared/analysis.ts";
 import type { FindStudentId } from "../_shared/auth.ts";
 import { type CallModel, ModelError, type ModelUsage } from "../_shared/claude.ts";
 import { corsHeaders } from "../_shared/cors.ts";
+import { hasContactDetails } from "../_shared/contact_details.ts";
 import {
   batchSize,
   checkCards,
@@ -64,12 +67,14 @@ export type CardView = {
   id: string;
   position: number;
   reaction: Reaction | null;
+  dislike_reason: string | null; // why it was not for the student, in their own words
   closed: boolean; // closed for this year: the website marks it "for next year"
   programme: Pick<
     Programme,
     | "id" | "name" | "type" | "host" | "one_liner" | "description" | "url" | "main_field" | "other_fields" | "location"
     | "location_details" | "hours_per_week" | "duration" | "costs" | "costs_details" | "languages"
-    | "deadline_status" | "next_deadline"
+    | "deadline_status" | "next_deadline" | "deadline_details" | "topics" | "ways_of_contributing" | "skills"
+    | "experience_level" | "good_fit_for"
   >;
   // `quote` is the student's own words the why-line rests on.
   why: { text: string; point_id: string; quote: string | null }[];
@@ -131,6 +136,7 @@ async function handle(request: Request, dependencies: RecommendDependencies): Pr
   if (!conversation || conversation.student_id !== student.id) return refuse(404, "not_found");
 
   if (body.action === "react") return react(store, conversation.id, body, now().toISOString());
+  if (body.action === "reason") return reason(store, conversation.id, body);
   // Without an action, or with "cards", the student asks for their cards. "more" asks for a
   // next batch.
   if (body.action !== undefined && body.action !== "cards" && body.action !== "more") return refuse(400, "invalid_request");
@@ -194,6 +200,10 @@ async function handle(request: Request, dependencies: RecommendDependencies): Pr
   const size = batchSize(fresh.length, earlier.length === 0 ? 1 : 2);
   const answered = (reaction: Reaction) =>
     programmes.filter((programme) => earlier.some((card) => card.programme_id === programme.id && card.reaction === reaction));
+  // The student's own reasons for the dislikes, by programme.
+  const reasons = new Map(
+    earlier.filter((card) => card.reaction === "dislike" && card.dislike_reason).map((card) => [card.programme_id, card.dislike_reason!]),
+  );
 
   let cards: ReturnType<typeof checkCards>["cards"] = [];
   if (size > 0) {
@@ -204,6 +214,7 @@ async function handle(request: Request, dependencies: RecommendDependencies): Pr
       language: conversation.language,
       liked: answered("like"),
       disliked: answered("dislike"),
+      reasons,
     });
     const checked = checkCards(reply.answer, fresh, analysis.points, size);
     usage = addUsage(usage, reply.usage);
@@ -252,6 +263,26 @@ async function react(store: Store, conversationId: string, body: Record<string, 
   return Response.json({ ok: true, card: { id: card.id, reaction: card.reaction } }, { headers: corsHeaders });
 }
 
+// Why a disliked programme was not for the student, in their own words, or null to take it away.
+// The next batch takes it into account. Contact details never go in.
+export const MAX_REASON_LENGTH = 300;
+
+async function reason(store: Store, conversationId: string, body: Record<string, unknown>): Promise<Response> {
+  const { card_id: cardId } = body;
+  if (typeof cardId !== "string" || !UUID.test(cardId)) return refuse(400, "invalid_request");
+  if (body.reason !== null && typeof body.reason !== "string") return refuse(400, "invalid_request");
+  const text = typeof body.reason === "string" ? body.reason.replace(/\s+/g, " ").trim() : "";
+  if (text.length > MAX_REASON_LENGTH) return refuse(400, "invalid_request");
+  if (hasContactDetails(text)) return refuse(400, "contact_details");
+  const card = await store.setDislikeReason(conversationId, cardId, text === "" ? null : text);
+  // Not this conversation's card, or not a dislike.
+  if (!card) return refuse(404, "not_found");
+  return Response.json(
+    { ok: true, card: { id: card.id, reaction: card.reaction, dislike_reason: card.dislike_reason ?? null } },
+    { headers: corsHeaders },
+  );
+}
+
 // What the website gets for a conversation: its newest batch, and with it the cards of the
 // earlier batches. The programme rows and the student's own words are looked up again, for
 // every batch from the analysis it was made from. `latest` is the newest version of the
@@ -280,6 +311,7 @@ export function batchView(batch: SavedBatch, programmes: Programme[], analysis: 
       id: card.id,
       position: card.position,
       reaction: card.reaction,
+      dislike_reason: card.dislike_reason ?? null,
       closed: isClosed(programme),
       programme: {
         id: programme.id,
@@ -300,6 +332,13 @@ export function batchView(batch: SavedBatch, programmes: Programme[], analysis: 
         languages: programme.languages,
         deadline_status: programme.deadline_status,
         next_deadline: programme.next_deadline,
+        // For "More about this programme" on the card.
+        deadline_details: programme.deadline_details,
+        topics: programme.topics,
+        ways_of_contributing: programme.ways_of_contributing,
+        skills: programme.skills,
+        experience_level: programme.experience_level,
+        good_fit_for: programme.good_fit_for,
       },
       why: card.why.map((line) => ({
         text: line.text,

@@ -479,6 +479,11 @@ async function preferences({ store, student, body }: Context): Promise<Response>
     input.languages.length === 0 ? "any language" : `language ${input.languages.join(" or ")}`,
     input.locations.length === 0 ? "any place" : `place ${input.locations.join(" or ")}`,
     input.paid === null ? "nothing about pay" : input.paid === "paid_only" ? "paid only" : "unpaid is fine too",
+    ...(input.period === undefined ? [] : [input.period === null ? "no period" : `period: ${input.period}`]),
+    ...(input.study_level === undefined ? [] : [input.study_level === null ? "nothing about their study" : `study: ${input.study_level}`]),
+    ...(input.study_stage === undefined ? [] : [
+      input.study_stage === null ? "not said whether they study" : input.study_stage === "not_a_student" ? "not a student" : `${input.study_stage} student`,
+    ]),
   ].join(", ");
   const note = `On the website the student set their search preferences by hand: ${said}. ` +
     "These are their own choices. Leave them as they are unless the student says something new about them.";

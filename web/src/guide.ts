@@ -53,21 +53,28 @@ export type Practical = {
   locations?: string[];
   paid?: "paid_only" | "unpaid_ok";
   study_level?: string;
+  study_stage?: StudyStage;
 };
 
-// The four values the programme search filters on, as the student can set them by hand. Null or
-// an empty list means: don't filter on this. The same values as on the server
-// (supabase/functions/_shared/analysis.ts).
+// The search preferences as the student can set them by hand: what the programme search filters
+// on, and when and what they study. Null or an empty list means: nothing said. The same values as
+// on the server (supabase/functions/_shared/analysis.ts).
 export type Preferences = {
   hours_per_week: number | null;
   languages: string[];
   locations: string[];
   paid: "paid_only" | "unpaid_ok" | null;
+  period: string | null;
+  study_level: string | null;
+  study_stage: StudyStage | null;
 };
 
 export const PREFERENCE_LANGUAGES = ["Dutch", "English"] as const;
 export const PREFERENCE_LOCATIONS = ["Utrecht", "Netherlands", "Online", "International"] as const;
+export const STUDY_STAGES = ["bachelor", "master", "not_a_student"] as const;
+export type StudyStage = (typeof STUDY_STAGES)[number];
 export const MAX_HOURS_PER_WEEK = 80;
+export const MAX_SHORT_TEXT_LENGTH = 120;
 
 export function preferencesOf(practical: Practical): Preferences {
   return {
@@ -75,7 +82,16 @@ export function preferencesOf(practical: Practical): Preferences {
     languages: practical.languages ?? [],
     locations: practical.locations ?? [],
     paid: practical.paid ?? null,
+    period: practical.period ?? null,
+    study_level: practical.study_level ?? null,
+    study_stage: practical.study_stage ?? null,
   };
+}
+
+// A short text the student typed: trimmed, and empty means nothing said.
+export function readShortText(text: string): string | null {
+  const typed = text.trim();
+  return typed === "" ? null : typed;
 }
 
 // What the student typed for the hours a week. Empty means no maximum (null), a whole number

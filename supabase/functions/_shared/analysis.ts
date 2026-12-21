@@ -35,6 +35,9 @@ export type Category = (typeof CATEGORIES)[number];
 export const PRACTICAL_LANGUAGES = ["Dutch", "English"] as const;
 export const PRACTICAL_LOCATIONS = ["Utrecht", "Netherlands", "Online", "International"] as const;
 export const PAID_OPTIONS = ["paid_only", "unpaid_ok"] as const;
+// Where the student stands in their studies. Someone who is not a student (any more) can't take a
+// minor or an exchange: those need a place at a university.
+export const STUDY_STAGES = ["bachelor", "master", "not_a_student"] as const;
 
 export const MAX_POINTS = 40;
 export const MAX_SECTORS = 3;
@@ -65,6 +68,7 @@ export type Practical = {
   locations?: string[];
   paid?: (typeof PAID_OPTIONS)[number];
   study_level?: string;
+  study_stage?: (typeof STUDY_STAGES)[number];
 };
 
 // The parts of an analysis that change from version to version.
@@ -170,6 +174,7 @@ export type PracticalInput = {
   locations: string[];
   paid: string | null;
   study_level: string | null;
+  study_stage?: string | null; // may be missing in an older call: then nothing is said about it
 };
 
 export type UpdateInput = {
@@ -219,6 +224,8 @@ export function readUpdateInput(input: unknown): UpdateInput | string {
     for (const key of ["period", "paid", "study_level"]) {
       if (practical[key] !== null && typeof practical[key] !== "string") return `"${key}" must be text or null.`;
     }
+    const stage = practical.study_stage;
+    if (stage !== undefined && stage !== null && typeof stage !== "string") return `"study_stage" must be text or null.`;
     for (const key of ["languages", "locations"]) {
       const list = practical[key];
       if (!Array.isArray(list) || !list.every((item) => typeof item === "string")) {
@@ -476,6 +483,12 @@ function mergePractical(
   if (level === "invalid") drop("practical.study_level", "invalid_value");
   else if (level !== null) save("study_level", level, "practical");
 
+  if (input.study_stage !== undefined && input.study_stage !== null) {
+    const stage = STUDY_STAGES.find((option) => option === input.study_stage);
+    if (stage) save("study_stage", stage, "practical");
+    else drop("practical.study_stage", "invalid_value");
+  }
+
   return next;
 }
 
@@ -490,13 +503,18 @@ function avoidList(points: Point[]): string[] {
 
 export type CorrectionProblem = "unknown_point" | "empty" | "too_long" | "contact_details";
 
-// The four values the programme search filters on, as the student sets them by hand on the
-// website. Null or an empty list means: don't filter on this.
+// The search preferences as the student sets them by hand on the website: what the programme
+// search filters on, and when and what they study. Null or an empty list means: nothing said, so
+// nothing is filtered on it. The last three may be left out of a request: then they stay as they
+// were.
 export type PreferencesInput = {
   hours_per_week: number | null;
   languages: string[];
   locations: string[];
   paid: (typeof PAID_OPTIONS)[number] | null;
+  period?: string | null;
+  study_level?: string | null;
+  study_stage?: (typeof STUDY_STAGES)[number] | null;
 };
 
 // Reads the preferences out of a request. Anything that isn't one of the known values gives null,
@@ -518,19 +536,37 @@ export function parsePreferences(value: unknown): PreferencesInput | null {
   if (languages === null || locations === null) return null;
   const paid = given.paid ?? null;
   if (paid !== null && !PAID_OPTIONS.some((option) => option === paid)) return null;
+  // A short text of the student's own: trimmed, empty is nothing, never contact details.
+  const text = (key: string): string | null | undefined | "invalid" => {
+    if (!(key in given)) return undefined;
+    const value = given[key];
+    if (value === null) return null;
+    if (typeof value !== "string") return "invalid";
+    const typed = value.trim();
+    if (typed === "") return null;
+    return typed.length > MAX_SHORT_TEXT_LENGTH || hasContactDetails(typed) ? "invalid" : typed;
+  };
+  const period = text("period");
+  const level = text("study_level");
+  if (period === "invalid" || level === "invalid") return null;
+  const stage = given.study_stage;
+  if (stage !== undefined && stage !== null && !STUDY_STAGES.some((option) => option === stage)) return null;
   return {
     hours_per_week: hours as number | null,
     languages,
     // Utrecht is in the Netherlands, so next to "Netherlands" it adds nothing (see mergePractical).
     locations: locations.includes("Netherlands") ? locations.filter((item) => item !== "Utrecht") : locations,
     paid: paid as PreferencesInput["paid"],
+    ...(period !== undefined ? { period } : {}),
+    ...(level !== undefined ? { study_level: level } : {}),
+    ...(stage !== undefined ? { study_stage: stage as PreferencesInput["study_stage"] } : {}),
   };
 }
 
 // The student sets the search preferences themself. These are their own choices, made on the
 // website, so they need no quote and they replace what the guide took from the conversation. The
-// points, the period and the study level stay as they were. `changed` says whether anything is
-// different, so that saving the same values twice makes no new version.
+// points stay as they were. `changed` says whether anything is different, so that saving the same
+// values twice makes no new version.
 export function applyPreferences(
   current: AnalysisDraft,
   input: PreferencesInput,
@@ -545,12 +581,21 @@ export function applyPreferences(
   else next.locations = input.locations;
   if (input.paid === null) delete next.paid;
   else next.paid = input.paid;
+  for (const key of ["period", "study_level", "study_stage"] as const) {
+    const value = input[key];
+    if (value === undefined) continue;
+    if (value === null) delete next[key];
+    else (next as Record<string, unknown>)[key] = value;
+  }
   const shown = (practical: Practical) =>
     JSON.stringify([
       practical.hours_per_week ?? null,
       practical.languages ?? [],
       practical.locations ?? [],
       practical.paid ?? null,
+      practical.period ?? null,
+      practical.study_level ?? null,
+      practical.study_stage ?? null,
     ]);
   return {
     draft: {

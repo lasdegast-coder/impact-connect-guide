@@ -3,7 +3,7 @@
 // one in its place, so the screens can be tried without logging in or calling the guide.
 
 import type { AlumniRequest, AlumniRequestResult, AlumniResult } from "./alumni";
-import { askForAlumni, askForCards, askForMore, askGuide, sendAlumniRequest, sendReaction, sendTalkRequest, type TalkRequest, type TalkResult } from "./api";
+import { askForAlumni, askForCards, askForMore, askGuide, sendAlumniRequest, sendReaction, sendReason, sendTalkRequest, type TalkRequest, type TalkResult } from "./api";
 import type { CardsResult, Reaction, ReactionResult } from "./cards";
 import { loadEverything, type Loaded, loadTracker, moveTracked, removeTracked, saveConsent, saveLanguage } from "./data";
 import type { GuideResult, Progress } from "./guide";
@@ -21,6 +21,8 @@ export type Backend = {
   more(conversationId: string): Promise<CardsResult>;
   // A like or dislike on a card, or null to take it back.
   react(conversationId: string, cardId: string, reaction: Reaction | null): Promise<ReactionResult>;
+  // Why a disliked card was not for the student, or null to take it away.
+  reason(conversationId: string, cardId: string, reason: string | null): Promise<ReactionResult>;
   // The alumni who work in a field of this conversation's cards, and a request for a
   // conversation with one of them.
   alumni(conversationId: string): Promise<AlumniResult>;
@@ -40,6 +42,7 @@ export const realBackend: Backend = {
   recommend: askForCards,
   more: askForMore,
   react: sendReaction,
+  reason: sendReason,
   alumni: askForAlumni,
   requestAlumnus: sendAlumniRequest,
   loadTracker,

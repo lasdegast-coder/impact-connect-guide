@@ -144,6 +144,7 @@ export type SavedCard = {
   position: number; // the order on the screen, best fit first
   why: Why[];
   reaction: Reaction | null; // empty until the student answers
+  dislike_reason?: string | null; // why it was not for them, in their own words: only on a dislike
 };
 
 // One time the student asked for cards. A batch without cards means: nothing passed the filters.
@@ -208,6 +209,9 @@ export interface Store {
   // A like or dislike on a card of this conversation, or null to take it back. Gives null when
   // the conversation has no such card.
   setReaction(conversationId: string, cardId: string, reaction: Reaction | null, at: string): Promise<SavedCard | null>;
+  // Why a disliked card was not for the student, or null to take it away. Gives null when the
+  // conversation has no such card, or when the card is not a dislike.
+  setDislikeReason(conversationId: string, cardId: string, reason: string | null): Promise<SavedCard | null>;
   countBatchesSince(studentId: string, since: string): Promise<number>;
 }
 
@@ -221,7 +225,7 @@ const ALUMNUS_COLUMNS = "id,full_name,bachelor,master,current_occupation,previou
 const ALUMNI_REQUEST_COLUMNS =
   "id,student_id,alumnus_id,conversation_id,programme_id,field,question,created_at,delivered_at,error";
 const BATCH_COLUMNS = "id,conversation_id,analysis_id,batch_number,filters,total,candidates,created_at";
-const CARD_COLUMNS = "id,batch_id,programme_id,position,why,reaction";
+const CARD_COLUMNS = "id,batch_id,programme_id,position,why,reaction,dislike_reason";
 
 // Supabase gives every server function SUPABASE_URL and SUPABASE_SECRET_KEYS automatically.
 export function databaseStore(
@@ -413,7 +417,19 @@ export function databaseStore(
         "PATCH",
         "recommendations",
         { select: CARD_COLUMNS, id: `eq.${cardId}`, conversation_id: `eq.${conversationId}` },
-        { reaction, reacted_at: reaction === null ? null : at },
+        // A reason belongs to a dislike only (the database checks that too).
+        { reaction, reacted_at: reaction === null ? null : at, ...(reaction === "dislike" ? {} : { dislike_reason: null }) },
+      );
+      if (!rows[0]) return null;
+      const { batch_id: _batch, ...card } = rows[0];
+      return card;
+    },
+    async setDislikeReason(conversationId, cardId, reason) {
+      const { rows } = await call<SavedCard & { batch_id: string }>(
+        "PATCH",
+        "recommendations",
+        { select: CARD_COLUMNS, id: `eq.${cardId}`, conversation_id: `eq.${conversationId}`, reaction: "eq.dislike" },
+        { dislike_reason: reason },
       );
       if (!rows[0]) return null;
       const { batch_id: _batch, ...card } = rows[0];

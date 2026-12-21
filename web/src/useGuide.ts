@@ -29,6 +29,8 @@ export type Guide = {
   more(): Promise<CardsResult>;
   // A like or dislike on one of those cards, or null to take it back.
   react(cardId: string, reaction: Reaction | null): Promise<ReactionResult>;
+  // Why a disliked card was not for the student, or null to take it away.
+  reason(cardId: string, reason: string | null): Promise<ReactionResult>;
   // The alumni who work in a field of those cards (step 8).
   alumni(): Promise<AlumniResult>;
   // Asks Impact Connect for a conversation with one of them: only ever called from the button
@@ -184,6 +186,12 @@ export function useGuide(userId: string | null, backend: Backend): Guide {
       const id = conversationId();
       if (!id) return Promise.resolve({ ok: false, code: "not_found" });
       return backend.react(id, cardId, reaction);
+    },
+
+    reason(cardId, reason) {
+      const id = conversationId();
+      if (!id) return Promise.resolve({ ok: false, code: "not_found" });
+      return backend.reason(id, cardId, reason);
     },
 
     alumni() {

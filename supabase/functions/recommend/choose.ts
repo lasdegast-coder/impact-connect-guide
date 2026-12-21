@@ -145,15 +145,28 @@ function seenForModel(programme: Programme) {
 // never among the candidates: the handler takes out everything that was shown before.
 export async function chooseCards(
   callModel: CallModel,
-  input: { analysis: Analysis; candidates: Programme[]; size: number; language: Language; liked?: Programme[]; disliked?: Programme[] },
+  input: {
+    analysis: Analysis;
+    candidates: Programme[];
+    size: number;
+    language: Language;
+    liked?: Programme[];
+    disliked?: Programme[];
+    reasons?: Map<string, string>; // the student's own reason for a dislike, by programme id
+  },
 ): Promise<ModelAnswer> {
   const liked = input.liked ?? [];
   const disliked = input.disliked ?? [];
+  const reasons = input.reasons ?? new Map<string, string>();
+  const withReason = (programme: Programme) => {
+    const reason = reasons.get(programme.id);
+    return reason ? { ...seenForModel(programme), student_reason: reason } : seenForModel(programme);
+  };
   const text = [
     `Choose ${input.size} ${input.size === 1 ? "programme" : "programmes"}. Write the why-lines in ${languageName(input.language)}.`,
     `<analysis>\n${JSON.stringify(analysisForModel(input.analysis), null, 1)}\n</analysis>`,
     ...(liked.length + disliked.length > 0
-      ? [`<seen_before>\n${JSON.stringify({ liked: liked.map(seenForModel), disliked: disliked.map(seenForModel) })}\n</seen_before>`]
+      ? [`<seen_before>\n${JSON.stringify({ liked: liked.map(seenForModel), disliked: disliked.map(withReason) })}\n</seen_before>`]
       : []),
     `<programmes>\n${input.candidates.map((programme) => JSON.stringify(programmeForModel(programme))).join("\n")}\n</programmes>`,
   ].join("\n\n");

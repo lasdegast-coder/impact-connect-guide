@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { type Backend, realBackend } from "./backend";
 import { AccountMenu } from "./components/AccountMenu";
 import { BridgeMark } from "./components/BridgeMark";
@@ -220,6 +220,33 @@ export function App({ demo }: { demo?: Demo }) {
     open();
   };
 
+  // From the step bar: back from the recommendations to the summary, and from a summary the
+  // student confirmed on to the recommendations. The same ways as on those screens, but always in
+  // view. After a change the summary has to be confirmed again first, on the screen itself.
+  const screenNow = signedIn && inGuide && !starting && !inChat ? screenForStep(conversation.step) : null;
+  const jump: "summary" | "cards" | null =
+    screenNow === "recommendations" ? "summary" : screenNow === "analysis" && guide.state.analysis?.confirmed_at ? "cards" : null;
+  const jumpTo = (to: "summary" | "cards") => {
+    window.scrollTo({ top: 0 });
+    void (to === "summary" ? guide.open("analysis") : guide.choose("recommendations"));
+  };
+
+  // The step bar stays in view under the green bar, so it has to know how high that bar is: on a
+  // phone its buttons can take two lines. The height goes on the page as --top-bar-height, which
+  // also keeps what scrolls into view from ending up under the two bars (styles.css).
+  const topBar = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const bar = topBar.current;
+    if (!bar || typeof ResizeObserver === "undefined") return;
+    const root = document.documentElement;
+    const observer = new ResizeObserver(() => root.style.setProperty("--top-bar-height", `${bar.offsetHeight}px`));
+    observer.observe(bar);
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty("--top-bar-height");
+    };
+  }, []);
+
   return (
     <div className={shellClass}>
       {welcome && <Welcome language={language} />}
@@ -227,7 +254,7 @@ export function App({ demo }: { demo?: Demo }) {
         {t(language, "skipToContent")}
       </a>
 
-      <header className="top-bar">
+      <header ref={topBar} className="top-bar">
         {hasMenu && (
           <button
             type="button"
@@ -349,6 +376,19 @@ export function App({ demo }: { demo?: Demo }) {
                 <h1 className="page-title">{t(language, stepName(step))}</h1>
                 <InfoNote key={step} label={t(language, "stepInfoLabel")} text={t(language, stepHelp(step))} />
                 <span className="step-count">{stepCount(language, step)}</span>
+                {jump && (
+                  <button
+                    type="button"
+                    className="secondary small-button step-jump"
+                    disabled={guide.state.busy}
+                    aria-label={t(language, jump === "summary" ? "stepJumpSummaryLabel" : "stepJumpCardsLabel")}
+                    onClick={() => jumpTo(jump)}
+                  >
+                    {jump === "summary" && <Icon name="arrowLeft" />}
+                    <span className="step-jump-text">{t(language, jump === "summary" ? "stepJumpSummary" : "stepJumpCards")}</span>
+                    {jump === "cards" && <Icon name="arrowRight" />}
+                  </button>
+                )}
               </div>
             )}
             {connection.state === "error" && (

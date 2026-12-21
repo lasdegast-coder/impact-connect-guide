@@ -6,6 +6,7 @@ import {
   PAID_OPTIONS,
   PRACTICAL_LANGUAGES,
   PRACTICAL_LOCATIONS,
+  STUDY_STAGES,
 } from "../_shared/analysis.ts";
 import type { ModelTool } from "../_shared/claude.ts";
 import { FIELDS } from "../sync/vocabulary.ts";
@@ -89,7 +90,7 @@ export const UPDATE_ANALYSIS_TOOL: ModelTool = {
           {
             type: "object",
             additionalProperties: false,
-            required: ["hours_per_week", "period", "languages", "locations", "paid", "study_level"],
+            required: ["hours_per_week", "period", "languages", "locations", "paid", "study_level", "study_stage"],
             properties: {
               hours_per_week: {
                 anyOf: [{ type: "integer" }, { type: "null" }],
@@ -112,6 +113,11 @@ export const UPDATE_ANALYSIS_TOOL: ModelTool = {
                 description: "paid_only when it has to be paid, unpaid_ok when unpaid is fine.",
               },
               study_level: textOrNull('The student\'s study and year in a few words: "third-year bachelor Earth Sciences".'),
+              study_stage: {
+                anyOf: [{ type: "string", enum: [...STUDY_STAGES] }, { type: "null" }],
+                description:
+                  "bachelor or master when the student is enrolled in one, not_a_student when they finished their studies or don't study. Minors and exchanges need a place at a university, so for not_a_student the search drops them. Null when you don't know.",
+              },
             },
           },
         ],

@@ -63,6 +63,13 @@ export function Tracker({
           <p>{t(language, "trackerSaveError")}</p>
         </div>
       )}
+      {/* A motivating word at the end of the guide: one small step this week, or well done once
+          the student applied. Only when there is something on the tracker. */}
+      {items.length > 0 && (
+        <p className="notice tracker-cheer">
+          {t(language, items.some((item) => item.stage !== "saved") ? "trackerCheerApplied" : "trackerCheer")}
+        </p>
+      )}
       <div className="tracker-board">
         {STAGES.map((stage) => {
           const list = inStage(items, stage);

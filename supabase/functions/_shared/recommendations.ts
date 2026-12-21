@@ -96,8 +96,13 @@ export type Filters = {
   locations: string[]; // where it can take place: Utrecht, Netherlands, Online, International
   hours_per_week: number | null; // the hours a week the student has
   paid_only: boolean; // it has to be paid
+  not_a_student: boolean; // the student doesn't study (any more): no minors or exchanges
   exclusions: Exclusion[];
 };
+
+// Programme types that need a place at a university. The sheet holds no column that says who can
+// take part, so this is the only study rule the search can check.
+export const NEEDS_ENROLMENT = ["Minor / exchange"];
 
 export function filtersFor(practical: Practical, exclusions: Exclusion[]): Filters {
   return {
@@ -105,12 +110,13 @@ export function filtersFor(practical: Practical, exclusions: Exclusion[]): Filte
     locations: practical.locations ?? [],
     hours_per_week: typeof practical.hours_per_week === "number" ? practical.hours_per_week : null,
     paid_only: practical.paid === "paid_only",
+    not_a_student: practical.study_stage === "not_a_student",
     exclusions,
   };
 }
 
 // The order in which the filters are tried. A programme counts with the first one it fails.
-export const FILTER_NAMES = ["language", "location", "hours", "paid", "avoid"] as const;
+export const FILTER_NAMES = ["language", "location", "hours", "paid", "study", "avoid"] as const;
 export type FilterName = (typeof FILTER_NAMES)[number];
 
 // The hours a week a programme asks, when the sheet says so clearly:
@@ -179,6 +185,7 @@ export function failedFilter(programme: Programme, filters: Filters): FilterName
   const hours = weeklyHours(programme.hours_per_week);
   if (filters.hours_per_week !== null && hours !== null && hours.min > filters.hours_per_week) return "hours";
   if (filters.paid_only && programme.costs !== "Paid") return "paid";
+  if (filters.not_a_student && NEEDS_ENROLMENT.includes(programme.type)) return "study";
   if (excluded(programme, filters.exclusions)) return "avoid";
   return null;
 }
@@ -190,7 +197,7 @@ export type Selection = {
 };
 
 export function selectCandidates(programmes: Programme[], filters: Filters): Selection {
-  const removed: Record<FilterName, number> = { language: 0, location: 0, hours: 0, paid: 0, avoid: 0 };
+  const removed: Record<FilterName, number> = { language: 0, location: 0, hours: 0, paid: 0, study: 0, avoid: 0 };
   const candidates: Programme[] = [];
   for (const programme of programmes) {
     const failed = failedFilter(programme, filters);

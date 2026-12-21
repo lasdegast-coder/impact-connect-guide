@@ -23,6 +23,7 @@ const PATHS = {
   clock: ["M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z", "M12 7.5V12l3 2"],
   quote: ["M5 17v-4a5 5 0 0 1 5-5", "M5 13h4v4H5z", "M14 17v-4a5 5 0 0 1 5-5", "M14 13h4v4h-4z"],
   arrowLeft: ["M19 12H5", "M11 6l-6 6 6 6"],
+  arrowRight: ["M5 12h14", "M13 6l6 6-6 6"],
   // The two thumbs come from the Lucide icon set (ISC licence).
   thumbUp: [
     "M7 10v12",

@@ -14,7 +14,10 @@ import {
   hasFilters,
   hoursText,
   LANGUAGE_TEXTS,
+  LEVEL_TEXTS,
   LONG_TEXT,
+  MAX_REASON_LENGTH,
+  moreAbout,
   moreOffer,
   nextOpen,
   PLACE_TEXTS,
@@ -24,8 +27,10 @@ import {
   shortened,
   swipeReaction,
   swipeThreshold,
+  REASON_CHOICES,
   TYPE_TEXTS,
   withReaction,
+  withReason,
 } from "./cards";
 import { TEXTS } from "./i18n";
 
@@ -40,8 +45,9 @@ const filters: Batch["filters"] = {
   locations: [],
   hours_per_week: null,
   paid_only: false,
+  not_a_student: false,
   exclusions: [],
-  removed: { language: 0, location: 0, hours: 0, paid: 0, avoid: 0 },
+  removed: { language: 0, location: 0, hours: 0, paid: 0, study: 0, avoid: 0 },
 };
 
 describe("the website and the programmes database", () => {
@@ -261,5 +267,72 @@ describe("show more", () => {
   it("has its own text for the two ways show more can be refused", () => {
     expect(cardsErrorKey("not_answered")).toBe("cardsErrorNotAnswered");
     expect(cardsErrorKey("nothing_left")).toBe("moreNoneText");
+  });
+});
+
+describe("more about a programme", () => {
+  const base = {
+    id: "X", name: "X", type: "Volunteering", host: null, url: null, main_field: "Nature & Biodiversity",
+    location: "Utrecht", location_details: null, hours_per_week: null, duration: null, costs: "Free",
+    costs_details: null, languages: ["Dutch"], deadline_status: "Open", next_deadline: null,
+  };
+
+  it("shows the full description only when the card shows the one-liner", () => {
+    expect(moreAbout({ ...base, one_liner: "Kort.", description: "Lang verhaal." })[0]).toEqual({ name: "cardsAboutFull", text: "Lang verhaal." });
+    expect(moreAbout({ ...base, one_liner: null, description: "Lang verhaal." })).toEqual([]);
+    expect(moreAbout({ ...base, one_liner: "Zelfde.", description: "Zelfde." })).toEqual([]);
+  });
+
+  it("lists the Catalogue's tags and leaves out what is empty", () => {
+    const parts = moreAbout({
+      ...base, one_liner: null, description: null, good_fit_for: " Students who like fieldwork. ",
+      topics: ["rewilding", " "], ways_of_contributing: [], skills: ["teamwork", "gis"], deadline_details: "",
+    });
+    expect(parts).toEqual([
+      { name: "cardsForWhom", text: "Students who like fieldwork." },
+      { name: "cardsTopics", text: "rewilding" },
+      { name: "cardsSkills", text: "teamwork, gis" },
+    ]);
+  });
+
+  it("has a text for every experience level of the Catalogue", () => {
+    expect(Object.keys(LEVEL_TEXTS)).toEqual(["1", "2", "3"]);
+  });
+});
+
+describe("why a programme was not for the student", () => {
+  it("allows as many letters as the recommend function", () => {
+    expect(recommendSource).toContain(`export const MAX_REASON_LENGTH = ${MAX_REASON_LENGTH};`);
+  });
+
+  it("has every quick answer in both languages", () => {
+    for (const key of REASON_CHOICES) {
+      expect(TEXTS.nl[key]).toBeTruthy();
+      expect(TEXTS.en[key]).toBeTruthy();
+    }
+  });
+
+  it("keeps a reason on a dislike only", () => {
+    const card = (id: string, reaction: "like" | "dislike" | null) => ({
+      id, position: 1, reaction, closed: false, why: [],
+      programme: {
+        id, name: id, type: "Volunteering", host: null, one_liner: null, description: null, url: null,
+        main_field: "Nature & Biodiversity", location: "Utrecht", location_details: null, hours_per_week: null,
+        duration: null, costs: "Free", costs_details: null, languages: ["Dutch"], deadline_status: "Open", next_deadline: null,
+      },
+    });
+    const batch = {
+      batch_number: 2, total: 2, candidates: 2, left: 0, analysis_changed: false,
+      filters: { languages: [], locations: [], exclusions: [], removed: {}, seen: 0 },
+      cards: [card("A", "dislike")], earlier: [card("B", "like")],
+    } as unknown as Parameters<typeof withReason>[0];
+
+    const given = withReason(batch, "A", "Te ver weg.");
+    expect(given.cards[0].dislike_reason).toBe("Te ver weg.");
+    // Not on a like.
+    expect(withReason(given, "B", "Iets.").earlier[0].dislike_reason).toBeUndefined();
+    // Changing the dislike into a like takes the reason away, as on the server.
+    expect(withReaction(given, "A", "like").cards[0].dislike_reason).toBeNull();
+    expect(withReaction(given, "A", "dislike").cards[0].dislike_reason).toBe("Te ver weg.");
   });
 });

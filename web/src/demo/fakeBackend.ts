@@ -12,7 +12,7 @@
 
 import { type Alumnus, programmeFields, withRequest } from "../alumni";
 import type { Backend } from "../backend";
-import { allCards, type Batch, type Card, type CardProgramme, type CardsResult, withReaction } from "../cards";
+import { allCards, type Batch, type Card, type CardProgramme, type CardsResult, withReaction, withReason } from "../cards";
 import type { Analysis, ChatMessage, Conversation, GuideResult, Point, Practical, Preferences, Progress, Route, Student } from "../guide";
 import type { Language } from "../i18n";
 import { moveTo, readTracked, takeOff, type Tracked } from "../tracker";
@@ -58,6 +58,10 @@ const PRETEND_PROGRAMMES: { programme: CardProgramme; why: Record<Language, stri
       description: null, url: "https://example.org", main_field: "Nature & Biodiversity", location: "Utrecht",
       location_details: "Verschillende plekken in de stad", hours_per_week: "2-4", duration: null, costs: "Free",
       costs_details: null, languages: ["Dutch"], deadline_status: "Rolling", next_deadline: null,
+      topics: ["bermbeheer", "bijen", "biodiversiteit in de stad"], ways_of_contributing: ["Hands-on & Fieldwork"],
+      skills: ["samenwerken", "kennis van planten"], experience_level: 1,
+      good_fit_for: "Studenten die graag buiten met hun handen bezig zijn, samen met een vaste groep.",
+      deadline_details: "Je kunt altijd instromen. Stuur een bericht via de website.",
     },
     why: {
       nl: ["Wat je over dat moment vertelde past bij werk dat je samen en buiten doet.", "Het vraagt een paar uur per week. Dat past bij de tijd die je noemde."],
@@ -369,6 +373,12 @@ export function fakeBackend(): Backend {
       else practical.locations = given.locations;
       if (given.paid === null) delete practical.paid;
       else practical.paid = given.paid;
+      for (const key of ["period", "study_level", "study_stage"] as const) {
+        const value = given[key];
+        if (value === undefined) continue;
+        if (value === null) delete practical[key];
+        else (practical as Record<string, unknown>)[key] = value;
+      }
       analysis = { ...analysis, id: id("analysis"), version: analysis.version + 1, practical_constraints: practical };
       return { ok: true, conversation, analysis };
     }
@@ -422,6 +432,14 @@ export function fakeBackend(): Backend {
       } else if (reaction !== "like" && card.reaction === "like") {
         tracked = tracked.filter((item) => item.id !== rowId || item.stage !== "saved");
       }
+      return { ok: true };
+    },
+    // A reason with a dislike is kept in memory too. The pretend guide doesn't use it.
+    reason: async (_conversationId, cardId, reason) => {
+      await pause(150);
+      const card = batch ? allCards(batch).find((one) => one.id === cardId) : undefined;
+      if (!batch || !card || card.reaction !== "dislike") return { ok: false, code: "not_found" };
+      batch = withReason(batch, cardId, reason);
       return { ok: true };
     },
     // The pretend alumni of the fields on the cards. A request is "saved, not sent", like on
@@ -498,8 +516,9 @@ export function fakeBackend(): Backend {
         locations: practical.locations ?? [],
         hours_per_week: practical.hours_per_week ?? null,
         paid_only: practical.paid === "paid_only",
+        not_a_student: false,
         exclusions: [],
-        removed: { language: 0, location: filtered ? 3 : 0, hours: filtered ? 1 : 0, paid: 0, avoid: 0 },
+        removed: { language: 0, location: filtered ? 3 : 0, hours: filtered ? 1 : 0, paid: 0, study: 0, avoid: 0 },
         ...(earlier.length > 0 ? { seen: earlier.length } : {}),
       },
       total: candidates + (filtered ? 4 : 0),

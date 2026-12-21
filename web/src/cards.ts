@@ -8,7 +8,7 @@ import type { TextKey } from "./i18n";
 // sentence it rests on.
 export type Exclusion = { kind: "type" | "field" | "way" | "costs"; value: string; avoid: string };
 
-export const FILTER_NAMES = ["language", "location", "hours", "paid", "avoid"] as const;
+export const FILTER_NAMES = ["language", "location", "hours", "paid", "study", "avoid"] as const;
 export type FilterName = (typeof FILTER_NAMES)[number];
 
 // The hard filters that were used. `removed` says how many programmes each one took out. `seen`
@@ -19,8 +19,9 @@ export type BatchFilters = {
   locations: string[];
   hours_per_week: number | null;
   paid_only: boolean;
+  not_a_student?: boolean; // missing in a batch from before 21 December 2026
   exclusions: Exclusion[];
-  removed: Record<FilterName, number>;
+  removed: Record<FilterName, number>; // "study" is missing in a batch from before 21 December 2026
   seen?: number;
 };
 
@@ -44,6 +45,13 @@ export type CardProgramme = {
   languages: string[];
   deadline_status: string;
   next_deadline: string | null; // as 2027-02-01
+  // For "More about this programme". Missing from an older recommend function.
+  deadline_details?: string | null; // how to sign up, as the team wrote it
+  topics?: string[];
+  ways_of_contributing?: string[];
+  skills?: string[];
+  experience_level?: number; // 1 any bachelor student, 2 second year and up, 3 advanced bachelor or master
+  good_fit_for?: string;
 };
 
 // One reason why the programme fits, with the student's own words it rests on.
@@ -56,6 +64,7 @@ export type Card = {
   id: string;
   position: number;
   reaction: Reaction | null; // empty until the student answers
+  dislike_reason?: string | null; // why it was not for them, in their own words: only on a dislike
   closed: boolean; // closed for this year: shown as something for next year
   programme: CardProgramme;
   why: WhyLine[];
@@ -111,7 +120,25 @@ export function readReactionAnswer(body: unknown): ReactionResult {
 // The same batch with the answer on one card changed. Null takes the answer back. The card can
 // be one of an earlier batch: on the shortlist every choice can be undone.
 export function withReaction(batch: Batch, cardId: string, reaction: Reaction | null): Batch {
-  const change = (cards: Card[]) => cards.map((card) => (card.id === cardId ? { ...card, reaction } : card));
+  // A reason belongs to a dislike only, like on the server.
+  const change = (cards: Card[]) =>
+    cards.map((card) =>
+      card.id === cardId ? { ...card, reaction, dislike_reason: reaction === "dislike" ? card.dislike_reason : null } : card,
+    );
+  return { ...batch, cards: change(batch.cards), earlier: change(batch.earlier) };
+}
+
+// Why a programme was not for the student: at most this many letters, the same as on the server
+// (MAX_REASON_LENGTH in recommend/handler.ts).
+export const MAX_REASON_LENGTH = 300;
+
+// The quick answers to "what didn't fit?". The student can also write their own.
+export const REASON_CHOICES: TextKey[] = ["reasonTopic", "reasonKind", "reasonTime", "reasonPlace"];
+
+// The same batch with the reason on one disliked card changed. Null takes it away.
+export function withReason(batch: Batch, cardId: string, reason: string | null): Batch {
+  const change = (cards: Card[]) =>
+    cards.map((card) => (card.id === cardId && card.reaction === "dislike" ? { ...card, dislike_reason: reason } : card));
   return { ...batch, cards: change(batch.cards), earlier: change(batch.earlier) };
 }
 
@@ -192,6 +219,27 @@ export const PLACE_TEXTS: Record<string, TextKey> = {
 
 export const LANGUAGE_TEXTS: Record<string, TextKey> = { Dutch: "valueDutch", English: "valueEnglish" };
 
+// Who a programme is meant for, by the experience level in the Catalogue
+// (skills/add-programme-to-database/SKILL.md).
+export const LEVEL_TEXTS: Record<number, TextKey> = { 1: "cardsLevel1", 2: "cardsLevel2", 3: "cardsLevel3" };
+
+// What "More about this programme" holds: the full description when the card shows the one-liner,
+// and the Catalogue's tags. Empty parts are left out, so an empty list means: no such block.
+export function moreAbout(programme: CardProgramme): { name: TextKey; text: string }[] {
+  const parts: { name: TextKey; text: string }[] = [];
+  const description = (programme.description ?? "").trim();
+  if (programme.one_liner && description && description !== programme.one_liner.trim()) {
+    parts.push({ name: "cardsAboutFull", text: description });
+  }
+  if (programme.good_fit_for?.trim()) parts.push({ name: "cardsForWhom", text: programme.good_fit_for.trim() });
+  const list = (items: string[] | undefined) => (items ?? []).map((item) => item.trim()).filter(Boolean).join(", ");
+  if (list(programme.ways_of_contributing)) parts.push({ name: "cardsWays", text: list(programme.ways_of_contributing) });
+  if (list(programme.topics)) parts.push({ name: "cardsTopics", text: list(programme.topics) });
+  if (list(programme.skills)) parts.push({ name: "cardsSkills", text: list(programme.skills) });
+  if (programme.deadline_details?.trim()) parts.push({ name: "cardsSignUp", text: programme.deadline_details.trim() });
+  return parts;
+}
+
 // What the card says about the programme: the one-liner when the sheet has one, otherwise the
 // description.
 export function aboutText(programme: Pick<CardProgramme, "one_liner" | "description">): string {
@@ -242,7 +290,7 @@ export function deadlineText(
 // True when the student gave at least one practical point or ruled something out.
 export function hasFilters(filters: BatchFilters): boolean {
   return filters.languages.length > 0 || filters.locations.length > 0 || filters.hours_per_week !== null ||
-    filters.paid_only || filters.exclusions.length > 0;
+    filters.paid_only || filters.not_a_student === true || filters.exclusions.length > 0;
 }
 
 // The friendly text for what can go wrong while the cards are made.
@@ -256,6 +304,7 @@ const ERROR_TEXTS: Record<string, TextKey> = {
   ended: "errorEnded",
   not_answered: "cardsErrorNotAnswered",
   nothing_left: "moreNoneText",
+  contact_details: "errorContactDetails", // in a reason with a dislike
 };
 
 export function cardsErrorKey(code: string): TextKey {

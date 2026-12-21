@@ -129,23 +129,50 @@ Deno.test("starting a new conversation closes only this student's open ones", as
 
 Deno.test("a like is written on one card of one conversation, with the moment it was given", async () => {
   const CARD = "20000000-0000-4000-8000-000000000002";
-  const row = { id: CARD, batch_id: "30000000-0000-4000-8000-000000000003", programme_id: "VOL-01", position: 1, why: [], reaction: "like" };
+  const row = {
+    id: CARD, batch_id: "30000000-0000-4000-8000-000000000003", programme_id: "VOL-01", position: 1, why: [], reaction: "like",
+    dislike_reason: null,
+  };
   const { calls, store } = fakeApi([row]);
   const card = await store.setReaction(CONVERSATION, CARD, "like", "2026-12-12T12:00:00.000Z");
-  assertEquals(card, { id: CARD, programme_id: "VOL-01", position: 1, why: [], reaction: "like" });
+  assertEquals(card, { id: CARD, programme_id: "VOL-01", position: 1, why: [], reaction: "like", dislike_reason: null });
   assertEquals(calls[0].method, "PATCH");
   assertEquals(calls[0].url.pathname, "/rest/v1/recommendations");
   // Both the card and the conversation have to match, so a card of someone else is never touched.
   assertEquals(calls[0].url.searchParams.get("id"), `eq.${CARD}`);
   assertEquals(calls[0].url.searchParams.get("conversation_id"), `eq.${CONVERSATION}`);
-  assertEquals(calls[0].body, { reaction: "like", reacted_at: "2026-12-12T12:00:00.000Z" });
+  // A reason belongs to a dislike only, so a like clears it.
+  assertEquals(calls[0].body, { reaction: "like", reacted_at: "2026-12-12T12:00:00.000Z", dislike_reason: null });
+});
+
+Deno.test("a dislike keeps its reason, and a reason is written on a disliked card of the conversation only", async () => {
+  const CARD = "20000000-0000-4000-8000-000000000002";
+  const disliked = await (async () => {
+    const { calls, store } = fakeApi([]);
+    await store.setReaction(CONVERSATION, CARD, "dislike", "2026-12-12T12:00:00.000Z");
+    return calls[0].body;
+  })();
+  assertEquals(disliked, { reaction: "dislike", reacted_at: "2026-12-12T12:00:00.000Z" });
+
+  const row = {
+    id: CARD, batch_id: "30000000-0000-4000-8000-000000000003", programme_id: "VOL-01", position: 1, why: [],
+    reaction: "dislike", dislike_reason: "Te ver weg.",
+  };
+  const { calls, store } = fakeApi([row]);
+  const card = await store.setDislikeReason(CONVERSATION, CARD, "Te ver weg.");
+  assertEquals(card?.dislike_reason, "Te ver weg.");
+  assertEquals(calls[0].method, "PATCH");
+  assertEquals(calls[0].url.searchParams.get("id"), `eq.${CARD}`);
+  assertEquals(calls[0].url.searchParams.get("conversation_id"), `eq.${CONVERSATION}`);
+  assertEquals(calls[0].url.searchParams.get("reaction"), "eq.dislike");
+  assertEquals(calls[0].body, { dislike_reason: "Te ver weg." });
 });
 
 Deno.test("taking a like back empties the answer and its moment, and a card that isn't there reads as null", async () => {
   const CARD = "20000000-0000-4000-8000-000000000002";
   const { calls, store } = fakeApi([]);
   assertEquals(await store.setReaction(CONVERSATION, CARD, null, "2026-12-12T12:00:00.000Z"), null);
-  assertEquals(calls[0].body, { reaction: null, reacted_at: null });
+  assertEquals(calls[0].body, { reaction: null, reacted_at: null, dislike_reason: null });
 });
 
 Deno.test("when the database refuses, the store passes on its reason", async () => {

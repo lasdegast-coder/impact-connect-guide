@@ -12,14 +12,14 @@ import {
 } from "./recommendations.ts";
 import { programme } from "./test_programme.ts";
 
-const noFilters: Filters = { languages: [], locations: [], hours_per_week: null, paid_only: false, exclusions: [] };
+const noFilters: Filters = { languages: [], locations: [], hours_per_week: null, paid_only: false, not_a_student: false, exclusions: [] };
 
 Deno.test("a student who said nothing practical gets no filters", () => {
   assertEquals(filtersFor({}, []), noFilters);
   assertEquals(failedFilter(programme(), noFilters), null);
   assertEquals(
     filtersFor({ hours_per_week: 8, languages: ["Dutch"], locations: ["Utrecht"], paid: "paid_only" }, []),
-    { languages: ["Dutch"], locations: ["Utrecht"], hours_per_week: 8, paid_only: true, exclusions: [] },
+    { languages: ["Dutch"], locations: ["Utrecht"], hours_per_week: 8, paid_only: true, not_a_student: false, exclusions: [] },
   );
   assertEquals(filtersFor({ paid: "unpaid_ok" }, []).paid_only, false);
 });
@@ -135,7 +135,7 @@ Deno.test("what the student ruled out only counts where it maps onto a fixed tag
 });
 
 Deno.test("the candidates are what passes, and each filter is counted", () => {
-  const filters: Filters = { languages: ["Dutch", "English"], locations: ["Utrecht"], hours_per_week: 8, paid_only: false, exclusions: [] };
+  const filters: Filters = { languages: ["Dutch", "English"], locations: ["Utrecht"], hours_per_week: 8, paid_only: false, not_a_student: false, exclusions: [] };
   const { candidates, removed } = selectCandidates([
     programme({ id: "VOL-01" }),
     programme({ id: "VOL-02", location: "Netherlands" }),
@@ -145,7 +145,7 @@ Deno.test("the candidates are what passes, and each filter is counted", () => {
     programme({ id: "VOL-05", location: "International", hours_per_week: "16-20" }),
   ], filters);
   assertEquals(candidates.map((candidate) => candidate.id), ["VOL-01", "VOL-04"]);
-  assertEquals(removed, { language: 0, location: 2, hours: 1, paid: 0, avoid: 0 });
+  assertEquals(removed, { language: 0, location: 2, hours: 1, paid: 0, study: 0, avoid: 0 });
 });
 
 Deno.test("a batch holds five cards, or eight in the first batch when more than twenty programmes fit", () => {
@@ -213,4 +213,17 @@ Deno.test("never more cards than the batch holds, and never more than three why-
   assertEquals(cards[0].why.length, 3);
   assertEquals(dropped, ["more cards than asked for"]);
   assertEquals(checkCards("nothing", candidates, [{ id: "p1" }], 2), { cards: [], dropped: ["the answer holds no list of cards"] });
+});
+
+Deno.test("a student who doesn't study gets no minors or exchanges, and a student who does still gets them", () => {
+  assertEquals(filtersFor({ study_stage: "not_a_student" }, []).not_a_student, true);
+  assertEquals(filtersFor({ study_stage: "master" }, []).not_a_student, false);
+  const minor = programme({ id: "MIN-01", type: "Minor / exchange" });
+  const course = programme({ id: "CRS-01", type: "Course / training" });
+  const notStudying: Filters = { ...noFilters, not_a_student: true };
+  assertEquals(failedFilter(minor, notStudying), "study");
+  assertEquals(failedFilter(course, notStudying), null);
+  assertEquals(failedFilter(minor, noFilters), null);
+  const { candidates, removed } = selectCandidates([minor, course], notStudying);
+  assertEquals([candidates.map((item) => item.id), removed.study], [["CRS-01"], 1]);
 });

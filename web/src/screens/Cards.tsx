@@ -12,18 +12,23 @@ import {
   hasFilters,
   hoursText,
   LANGUAGE_TEXTS,
+  LEVEL_TEXTS,
   LONG_TEXT,
+  MAX_REASON_LENGTH,
+  moreAbout,
   type MoreOffer,
   moreOffer,
   nextOpen,
   PLACE_TEXTS,
   type Reaction,
+  REASON_CHOICES,
   safeLink,
   shortened,
   swipeReaction,
   swipeThreshold,
   TYPE_TEXTS,
   withReaction,
+  withReason,
 } from "../cards";
 import { BridgeBuilding } from "../components/BridgeBuilding";
 import { useFocusOnMount } from "../components/focus";
@@ -71,6 +76,8 @@ export function Cards({
   const [index, setIndex] = useState(0); // the card the deck shows
   const [unsaved, setUnsaved] = useState<string | null>(null); // the programme whose answer could not be saved
   const [said, setSaid] = useState(""); // what a screen reader hears after an answer
+  // After "not for me": the card whose reason is asked, and why the last try to save it failed.
+  const [asking, setAsking] = useState<{ card: Card; error: string | null } | null>(null);
   // The alumni who work in a field of these cards. Empty until they are read, and when reading
   // fails: the cards then simply show no alumni.
   const [alumni, setAlumni] = useState<Alumnus[]>([]);
@@ -162,6 +169,8 @@ export function Cards({
   // came from the deck: the deck then goes back to that card.
   const answer = (card: Card, reaction: Reaction | null, deckIndex?: number) => {
     setUnsaved(null);
+    // A dislike asks what didn't fit. Any other answer means the student went on without one.
+    setAsking(reaction === "dislike" ? { card, error: null } : null);
     change(card.id, reaction);
     sending.current = sending.current.then(async () => {
       const result = await guide.react(card.id, reaction).catch(() => ({ ok: false as const }));
@@ -169,12 +178,33 @@ export function Cards({
       const saved = await guide.recommend().catch(() => ({ ok: false as const }));
       if (saved.ok) setState({ status: "ready", batch: saved.batch });
       else change(card.id, card.reaction);
+      setAsking((now) => (now?.card.id === card.id ? null : now));
       setUnsaved(card.programme.name);
       if (deckIndex !== undefined) {
         setIndex(deckIndex);
         setView("deck");
       }
     });
+  };
+
+  // Why a disliked card was not for the student. It shows at once and is saved behind the scenes,
+  // after the dislike itself. When saving fails the question comes back with what went wrong.
+  const giveReason = (card: Card, reason: string) => {
+    setAsking(null);
+    setSaid(t(language, "reasonSaved"));
+    setState((now) => (now.status === "ready" ? { ...now, batch: withReason(now.batch, card.id, reason) } : now));
+    heading.current?.focus({ preventScroll: true });
+    sending.current = sending.current.then(async () => {
+      const result = await guide.reason(card.id, reason).catch(() => ({ ok: false as const, code: "connection" }));
+      if (result.ok) return;
+      setState((now) => (now.status === "ready" ? { ...now, batch: withReason(now.batch, card.id, null) } : now));
+      setAsking({ card, error: result.code });
+    });
+  };
+
+  const skipReason = () => {
+    setAsking(null);
+    heading.current?.focus({ preventScroll: true });
   };
 
   const answerInDeck = (card: Card, reaction: Reaction) => {
@@ -206,6 +236,7 @@ export function Cards({
     if (more.status === "loading") return;
     setMore({ status: "loading" });
     setUnsaved(null);
+    setAsking(null);
     setSaid(""); // what was said about the last card is over
     toTop();
     void sending.current
@@ -290,6 +321,17 @@ export function Cards({
           </div>
         )}
       </section>
+
+      {asking && !searching && (
+        <ReasonBox
+          key={asking.card.id}
+          language={language}
+          card={asking.card}
+          error={asking.error}
+          onSave={(reason) => giveReason(asking.card, reason)}
+          onSkip={skipReason}
+        />
+      )}
 
       {inDeck && (
         <Deck
@@ -645,6 +687,9 @@ function Shortlist({
                 <p>
                   <span className="rec-passed-name">{card.programme.name}</span>
                   <span className="muted small">{label(language, TYPE_TEXTS, card.programme.type)}</span>
+                  {card.dislike_reason && (
+                    <span className="muted small">{t(language, "listPassedReason", { reason: card.dislike_reason })}</span>
+                  )}
                 </p>
                 <button
                   type="button"
@@ -660,6 +705,65 @@ function Shortlist({
         </details>
       )}
     </>
+  );
+}
+
+// After "not for me": what didn't fit, in a few words. A quick answer is saved at once, own words
+// with the button, and skipping sends nothing. The next batch of cards takes the reason into
+// account. It is never shown to anyone else.
+function ReasonBox({
+  language,
+  card,
+  error,
+  onSave,
+  onSkip,
+}: {
+  language: Language;
+  card: Card;
+  error: string | null; // why the last try to save failed
+  onSave: (reason: string) => void;
+  onSkip: () => void;
+}) {
+  const [text, setText] = useState("");
+  const own = text.replace(/\s+/g, " ").trim();
+  const titleId = `reason-title-${card.id}`;
+  const fieldId = `reason-text-${card.id}`;
+
+  return (
+    <section className="notice rec-reason" aria-labelledby={titleId}>
+      <h3 id={titleId}>{t(language, "reasonTitle", { name: card.programme.name })}</h3>
+      <p className="muted small">{t(language, "reasonHelp")}</p>
+      {error && (
+        <p className="error" role="alert">
+          {t(language, error === "contact_details" ? cardsErrorKey(error) : "reasonError")}
+        </p>
+      )}
+      <div className="rec-reason-choices">
+        {REASON_CHOICES.map((key) => (
+          <button key={key} type="button" className="secondary small-button" onClick={() => onSave(t(language, key))}>
+            {t(language, key)}
+          </button>
+        ))}
+      </div>
+      <form
+        className="rec-reason-own"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (own) onSave(own);
+        }}
+      >
+        <label htmlFor={fieldId}>{t(language, "reasonOwn")}</label>
+        <div>
+          <input id={fieldId} type="text" value={text} maxLength={MAX_REASON_LENGTH} onChange={(event) => setText(event.target.value)} />
+          <button type="submit" className="secondary" disabled={!own}>
+            {t(language, "reasonSave")}
+          </button>
+        </div>
+      </form>
+      <button type="button" className="link" onClick={onSkip}>
+        {t(language, "reasonSkip")}
+      </button>
+    </section>
   );
 }
 
@@ -743,6 +847,9 @@ function FilterSummary({ language, batch, startOpen }: { language: Language; bat
     rows.push({ name: "filterHours", value: t(language, "cardsFilterHoursValue", { hours: String(filters.hours_per_week) }), removed: filters.removed.hours });
   }
   if (filters.paid_only) rows.push({ name: "filterPaid", value: t(language, "valuePaidOnly"), removed: filters.removed.paid });
+  if (filters.not_a_student) {
+    rows.push({ name: "filterStudy", value: t(language, "cardsFilterStudyValue"), removed: filters.removed.study ?? 0 });
+  }
   if (filters.exclusions.length > 0) {
     rows.push({
       name: "cardsFilterAvoid",
@@ -818,6 +925,8 @@ function CardBody({
   const about = aboutText(programme);
   const long = about.length > LONG_TEXT;
   const link = safeLink(programme.url);
+  const more = moreAbout(programme);
+  const level = programme.experience_level ? LEVEL_TEXTS[programme.experience_level] : undefined;
   const day = new Intl.DateTimeFormat(language === "nl" ? "nl-NL" : "en-GB", { day: "numeric", month: "long", year: "numeric" });
 
   const facts: { name: TextKey; value: string; detail?: string | null }[] = [];
@@ -911,6 +1020,28 @@ function CardBody({
           </div>
         ))}
       </dl>
+
+      {(more.length > 0 || level) && (
+        // More about the programme, folded away so the card stays short. The texts are the team's,
+        // in the language they wrote them in.
+        <details className="rec-more">
+          <summary>{t(language, "cardsMoreAbout")}</summary>
+          <dl>
+            {level && (
+              <div>
+                <dt>{t(language, "cardsLevel")}</dt>
+                <dd>{t(language, level)}</dd>
+              </div>
+            )}
+            {more.map((part) => (
+              <div key={part.name}>
+                <dt>{t(language, part.name)}</dt>
+                <dd>{part.text}</dd>
+              </div>
+            ))}
+          </dl>
+        </details>
+      )}
 
       {children}
 
