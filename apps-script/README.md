@@ -7,13 +7,16 @@
 | Sheet | Sent | Never read or sent |
 |---|---|---|
 | Programmes Database (6 tabs) | Programme name, description, one-liner, URL, sign-up date, sign-up deadline, duration, location, costs, host university | Interest, Partner, other notes |
-| Catalogue | ID, source tab, type, fields, topics, ways of contributing, skills, experience level, hours, costs, language, location, deadline status, next deadline, good fit for | Data to check |
+| Catalogue | ID, source tab, type, fields, topics, ways of contributing, skills, experience level, hours, costs, language, location, deadline status, next deadline, good fit for, and when they are there: who can join, who can join checked, logo URL | Data to check |
 | Alumni (Formulierreacties 1) | Only for alumni who answered "Yes, I give permission": form timestamp, full name, BSC, MSC, current and previous occupation, fields of interest, LinkedIn | **Phone number, Email**, contact preference, preferred frequency |
 
 How the script decides:
 - **Programmes:** a programme is sent when its catalogue row has the same source tab and programme name as a row in the Programmes Database. Capitals and extra spaces don't matter.
 - **Alumni:** only alumni who answered "Yes, I give permission" are sent. If someone filled in the form more than once (with the same full name), only their newest response counts. A newer "no" therefore removes them from the guide. If the newest response says yes, the report lists the responses as a note, so you can delete the older one.
 - **LinkedIn:** if the LinkedIn cell isn't a link to a LinkedIn profile, the link is left out, but the alumnus is still sent. Students reach alumni through Impact Connect, not via LinkedIn. The report lists this as a note.
+- **Who can join:** a value only counts once "Who can join checked" is ticked for that row. Until then nobody is filtered out on it. The report says how many proposals still wait for a tick. A ticked value that isn't one of the five (Anyone, Students only, Bachelor students only, Master students only, Students and recent graduates) is a note, and the programme stays in the guide without that filter.
+- **Logo URL:** optional. A link (https) to a picture of the programme's logo, used in place of the icon the guide finds on the programme's website. A wrong link is a note.
+- **After the sync:** the guide translates new or changed programmes and looks for missing logos in the background. That doesn't change the report. It may take a few hourly syncs before everything is translated.
 - **Phone and email columns:** the script only reads the columns listed above, one column at a time, so it never reads these two. The guide refuses any request that contains them, and its database refuses any text that looks like an email address or phone number.
 
 ## Install (once, about 20 minutes)
@@ -106,6 +109,8 @@ From the next run, the script sends the same data to both projects. The code sta
 ## Updating the script
 
 When `Code.js` changes in the repository, repeat step 3.4 to 3.6: copy, replace everything in `Code.gs`, save. The secrets and the hourly sync stay as they are.
+
+**The version with "Who can join" (21 December 2026):** paste it only after the sync function of that day is deployed on every project the script sends to (test, and live once `SYNC_SECRET_LIVE` is set). An older sync function refuses the new columns, and then the whole sync fails. Adding the columns to the Catalogue is safe at any time: the older script only reads the columns it knows.
 
 ## When something goes wrong
 

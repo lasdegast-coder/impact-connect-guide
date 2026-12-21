@@ -63,6 +63,18 @@ const PRETEND_PROGRAMMES: { programme: CardProgramme; why: Record<Language, stri
       skills: ["samenwerken", "kennis van planten"], experience_level: 1,
       good_fit_for: "Studenten die graag buiten met hun handen bezig zijn, samen met een vaste groep.",
       deadline_details: "Je kunt altijd instromen. Stuur een bericht via de website.",
+      // What the sync would make of it: the free text in English, for a student who reads English.
+      translation: {
+        language: "en",
+        texts: {
+          one_liner: "Every week, look after verges in and around the city with a regular group, so more flowers and insects come back.",
+          location_details: "Several places in the city",
+          good_fit_for: "Students who like working outside with their hands, together with a regular group.",
+          deadline_details: "You can join at any time. Send a message through the website.",
+          topics: ["verge management", "bees", "urban biodiversity"],
+          skills: ["working together", "knowledge of plants"],
+        },
+      },
     },
     why: {
       nl: ["Wat je over dat moment vertelde past bij werk dat je samen en buiten doet.", "Het vraagt een paar uur per week. Dat past bij de tijd die je noemde."],
@@ -88,10 +100,18 @@ const PRETEND_PROGRAMMES: { programme: CardProgramme; why: Record<Language, stri
   {
     programme: {
       id: "DEMO-03", name: "Zomerschool landschap en water", type: "Summer school", host: "Voorbeeld Universiteit",
-      one_liner: "Twee weken veldwerk en colleges over hoe een landschap met droogte en natte winters omgaat.",
+      // Written in English, like most of the sheet, with the translation the sync would make.
+      one_liner: "Two weeks of fieldwork and lectures on how a landscape copes with droughts and wet winters.",
       description: null, url: "https://example.org", main_field: "Water & Oceans", location: "Netherlands", location_details: "Wageningen",
-      hours_per_week: "full-time (2 weeks)", duration: "2 weken in juli", costs: "Costs money", costs_details: "€ 350",
-      languages: ["English"], deadline_status: "Closed", next_deadline: null,
+      hours_per_week: "full-time (2 weeks)", duration: "2 weeks in July", costs: "Costs money", costs_details: "€ 350",
+      languages: ["English"], deadline_status: "Closed", next_deadline: null, who_can_join: "Master students only",
+      translation: {
+        language: "nl",
+        texts: {
+          one_liner: "Twee weken veldwerk en colleges over hoe een landschap met droogte en natte winters omgaat.",
+          duration: "2 weken in juli",
+        },
+      },
     },
     why: {
       nl: ["Veel buiten zijn en samen iets uitzoeken past bij wat je vertelde."],
@@ -158,7 +178,7 @@ const PRETEND_PROGRAMMES: { programme: CardProgramme; why: Record<Language, stri
         "Met een team van vier studenten werk je een semester lang aan een vraag van een klein bedrijf dat duurzamer wil werken. Je doet onderzoek, praat met de mensen in het bedrijf en levert aan het eind een advies op dat ze echt kunnen uitvoeren. Een oud-student begeleidt je team.",
       url: "https://example.org", main_field: "Sustainable Business & Finance", location: "Utrecht", location_details: null,
       hours_per_week: "6-8", duration: "1 semester", costs: "Free", costs_details: null,
-      languages: ["Dutch", "English"], deadline_status: "Open", next_deadline: "2027-02-12",
+      languages: ["Dutch", "English"], deadline_status: "Open", next_deadline: "2027-02-12", who_can_join: "Students only",
     },
     why: {
       nl: ["Je werkt in een klein team aan een echte vraag. Dat past bij wat je vertelde.", "Zes tot acht uur per week is wat je zei dat je hebt."],
@@ -523,7 +543,7 @@ export function fakeBackend(): Backend {
         locations: practical.locations ?? [],
         hours_per_week: practical.hours_per_week ?? null,
         paid_only: practical.paid === "paid_only",
-        not_a_student: false,
+        study_stage: null,
         exclusions: [],
         removed: { language: 0, location: filtered ? 3 : 0, hours: filtered ? 1 : 0, paid: 0, study: 0, avoid: 0 },
         ...(earlier.length > 0 ? { seen: earlier.length } : {}),

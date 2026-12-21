@@ -8,18 +8,20 @@ import {
   filtersFor,
   isClosed,
   selectCandidates,
+  type StudyStage,
+  studyRulesOut,
   weeklyHours,
 } from "./recommendations.ts";
 import { programme } from "./test_programme.ts";
 
-const noFilters: Filters = { languages: [], locations: [], hours_per_week: null, paid_only: false, not_a_student: false, exclusions: [] };
+const noFilters: Filters = { languages: [], locations: [], hours_per_week: null, paid_only: false, study_stage: null, exclusions: [] };
 
 Deno.test("a student who said nothing practical gets no filters", () => {
   assertEquals(filtersFor({}, []), noFilters);
   assertEquals(failedFilter(programme(), noFilters), null);
   assertEquals(
     filtersFor({ hours_per_week: 8, languages: ["Dutch"], locations: ["Utrecht"], paid: "paid_only" }, []),
-    { languages: ["Dutch"], locations: ["Utrecht"], hours_per_week: 8, paid_only: true, not_a_student: false, exclusions: [] },
+    { languages: ["Dutch"], locations: ["Utrecht"], hours_per_week: 8, paid_only: true, study_stage: null, exclusions: [] },
   );
   assertEquals(filtersFor({ paid: "unpaid_ok" }, []).paid_only, false);
 });
@@ -135,7 +137,7 @@ Deno.test("what the student ruled out only counts where it maps onto a fixed tag
 });
 
 Deno.test("the candidates are what passes, and each filter is counted", () => {
-  const filters: Filters = { languages: ["Dutch", "English"], locations: ["Utrecht"], hours_per_week: 8, paid_only: false, not_a_student: false, exclusions: [] };
+  const filters: Filters = { languages: ["Dutch", "English"], locations: ["Utrecht"], hours_per_week: 8, paid_only: false, study_stage: null, exclusions: [] };
   const { candidates, removed } = selectCandidates([
     programme({ id: "VOL-01" }),
     programme({ id: "VOL-02", location: "Netherlands" }),
@@ -216,14 +218,37 @@ Deno.test("never more cards than the batch holds, and never more than three why-
 });
 
 Deno.test("a student who doesn't study gets no minors or exchanges, and a student who does still gets them", () => {
-  assertEquals(filtersFor({ study_stage: "not_a_student" }, []).not_a_student, true);
-  assertEquals(filtersFor({ study_stage: "master" }, []).not_a_student, false);
+  assertEquals(filtersFor({ study_stage: "not_a_student" }, []).study_stage, "not_a_student");
+  assertEquals(filtersFor({ study_stage: "master" }, []).study_stage, "master");
+  assertEquals(filtersFor({}, []).study_stage, null);
   const minor = programme({ id: "MIN-01", type: "Minor / exchange" });
   const course = programme({ id: "CRS-01", type: "Course / training" });
-  const notStudying: Filters = { ...noFilters, not_a_student: true };
+  const notStudying: Filters = { ...noFilters, study_stage: "not_a_student" };
+  assertEquals(failedFilter(minor, { ...noFilters, study_stage: "bachelor" }), null);
   assertEquals(failedFilter(minor, notStudying), "study");
   assertEquals(failedFilter(course, notStudying), null);
   assertEquals(failedFilter(minor, noFilters), null);
   const { candidates, removed } = selectCandidates([minor, course], notStudying);
   assertEquals([candidates.map((item) => item.id), removed.study], [["CRS-01"], 1]);
+});
+
+Deno.test("who can join, once the team checked it, rules out the study stages it doesn't take", () => {
+  const masters = programme({ id: "MAS-01", who_can_join: "Master students only" });
+  const bachelors = programme({ id: "BAC-01", who_can_join: "Bachelor students only" });
+  const students = programme({ id: "STU-01", who_can_join: "Students only" });
+  const graduates = programme({ id: "GRA-01", who_can_join: "Students and recent graduates" });
+  const anyone = programme({ id: "ANY-01", who_can_join: "Anyone" });
+  const unchecked = programme({ id: "UNC-01", who_can_join: null });
+  const all = [masters, bachelors, students, graduates, anyone, unchecked];
+  const passing = (stage: StudyStage | null) =>
+    all.filter((item) => failedFilter(item, { ...noFilters, study_stage: stage }) === null).map((item) => item.id);
+
+  assertEquals(passing("bachelor"), ["BAC-01", "STU-01", "GRA-01", "ANY-01", "UNC-01"]);
+  assertEquals(passing("master"), ["MAS-01", "STU-01", "GRA-01", "ANY-01", "UNC-01"]);
+  // Someone who doesn't study may have just graduated, so "students and recent graduates" stays.
+  assertEquals(passing("not_a_student"), ["GRA-01", "ANY-01", "UNC-01"]);
+  // A student who didn't say whether they study is never filtered on it.
+  assertEquals(passing(null), all.map((item) => item.id));
+  // A minor needs a place at a university, even when the team marked it "Anyone".
+  assertEquals(studyRulesOut({ type: "Minor / exchange", who_can_join: "Anyone" }, "not_a_student"), true);
 });

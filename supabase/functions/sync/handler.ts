@@ -15,6 +15,9 @@ export type SyncDependencies = {
   environment: string | undefined;
   syncSecret: string | undefined;
   save: SaveRows;
+  // Started after the rows are saved and the answer is on its way: translations and logos. It runs
+  // in the background, because the Apps Script waits at most a minute.
+  afterSave?: () => void;
 };
 
 const MIN_SECRET_LENGTH = 32;
@@ -87,12 +90,14 @@ export async function handleSync(request: Request, deps: SyncDependencies): Prom
       `left out ${leftOut.programmes} programmes and ${leftOut.alumni} alumni; ` +
       `${checked.problems.length} problems, ${checked.notes.length} notes`,
   );
+  deps.afterSave?.();
   return reply(200, {
     ok: true,
     environment,
     received: checked.received,
     saved,
     leftOut,
+    unchecked: checked.unchecked,
     problems: checked.problems,
     notes: checked.notes,
   });

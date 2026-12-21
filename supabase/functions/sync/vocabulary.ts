@@ -75,5 +75,16 @@ export const DEADLINE_STATUSES = ["Open", "Rolling", "Closed", "Not announced", 
 
 export const EXPERIENCE_LEVELS = ["1", "2", "3"] as const;
 
+// Who can join a programme ("Who can join" in the Catalogue, decided on 21 December 2026). Only a
+// value the team ticked in "Who can join checked" is used, as a hard filter on the student's study
+// stage. Until then nobody is filtered out on it.
+export const WHO_CAN_JOIN = [
+  "Anyone",
+  "Students only",
+  "Bachelor students only",
+  "Master students only",
+  "Students and recent graduates",
+] as const;
+
 // "Other fields" holds at most this many extra fields.
 export const MAX_OTHER_FIELDS = 2;

@@ -9,6 +9,7 @@ import type { Programme } from "./recommendations.ts";
 import {
   type AlumniRequest,
   type Alumnus,
+  type CardExtras,
   analysisColumns,
   type Conversation,
   type Message,
@@ -27,6 +28,7 @@ export type MemoryStore = Store & {
   alumni: Alumnus[];
   alumniRequests: AlumniRequest[];
   programmes: Programme[];
+  extras: CardExtras;
   batches: SavedBatch[];
 };
 
@@ -39,6 +41,7 @@ export function memoryStore(now: () => Date = () => new Date()): MemoryStore {
   const alumni: Alumnus[] = [];
   const alumniRequests: AlumniRequest[] = [];
   const programmes: Programme[] = [];
+  const extras: CardExtras = { translations: [], logos: [] };
   const batches: SavedBatch[] = [];
   let nextId = 1;
   // Ids look like the database's (uuid-shaped) and count up, so tests can predict them.
@@ -84,6 +87,7 @@ export function memoryStore(now: () => Date = () => new Date()): MemoryStore {
     alumni,
     alumniRequests,
     programmes,
+    extras,
     batches,
 
     getStudent: (id) => Promise.resolve(copy(students.find((student) => student.id === id) ?? null)),
@@ -210,6 +214,11 @@ export function memoryStore(now: () => Date = () => new Date()): MemoryStore {
     },
 
     listProgrammes: (ids) => Promise.resolve(copy(programmes.filter((programme) => !ids || ids.includes(programme.id)))),
+    listCardExtras: (ids) =>
+      Promise.resolve(copy({
+        translations: extras.translations.filter((row) => ids.includes(row.programme_id)),
+        logos: extras.logos.filter((row) => ids.includes(row.programme_id)),
+      })),
     listBatches(conversationId) {
       return Promise.resolve(copy(batches.filter((batch) => batch.conversation_id === conversationId)));
     },

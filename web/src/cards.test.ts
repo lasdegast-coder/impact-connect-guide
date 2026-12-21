@@ -13,6 +13,7 @@ import {
   FILTER_NAMES,
   hasFilters,
   hoursText,
+  inLanguage,
   LANGUAGE_TEXTS,
   LEVEL_TEXTS,
   LONG_TEXT,
@@ -25,6 +26,7 @@ import {
   readReactionAnswer,
   safeLink,
   shortened,
+  studyFilterText,
   swipeReaction,
   swipeThreshold,
   REASON_CHOICES,
@@ -32,8 +34,11 @@ import {
   withoutReason,
   withReaction,
   withReason,
+  WHO_CAN_JOIN_TEXTS,
 } from "./cards";
 import { TEXTS } from "./i18n";
+import translateSource from "../../supabase/functions/sync/translate.ts?raw";
+import cardsSource from "./cards.ts?raw";
 
 // The quoted values of one list in a source file of the server functions.
 function listIn(source: string, name: string): string[] {
@@ -46,7 +51,7 @@ const filters: Batch["filters"] = {
   locations: [],
   hours_per_week: null,
   paid_only: false,
-  not_a_student: false,
+  study_stage: null,
   exclusions: [],
   removed: { language: 0, location: 0, hours: 0, paid: 0, study: 0, avoid: 0 },
 };
@@ -341,5 +346,73 @@ describe("why a programme was not for the student", () => {
     expect(withoutReason(given.cards)).toEqual([]);
     expect(withoutReason(withReaction(batch, "A", "like").cards)).toEqual([]);
     expect(withoutReason(withReason(batch, "A", "  ").cards).map((one) => one.id)).toEqual(["A"]);
+  });
+});
+
+describe("a programme in the student's language", () => {
+  const programme = {
+    id: "SUM-01", name: "Water Summer School", type: "Summer school", host: "Example University",
+    one_liner: "Two weeks of fieldwork.", description: null, url: null, main_field: "Water & Oceans", location: "Netherlands",
+    location_details: "Wageningen", hours_per_week: null, duration: "2 weeks", costs: "Costs money", costs_details: "EUR 350",
+    languages: ["English"], deadline_status: "Open", next_deadline: null, topics: ["delta", "drought"], skills: [],
+    translation: {
+      language: "nl" as const,
+      texts: { one_liner: "Twee weken veldwerk.", duration: "2 weken", topics: ["delta", "droogte"], costs_details: "", description: "Iets anders." },
+    },
+  };
+
+  it("shows the translation to a student who reads that language, and the original on request", () => {
+    const dutch = inLanguage(programme, "nl");
+    expect([dutch.translated, dutch.shown]).toEqual([true, true]);
+    expect(dutch.programme.one_liner).toBe("Twee weken veldwerk.");
+    expect(dutch.programme.duration).toBe("2 weken");
+    expect(dutch.programme.topics).toEqual(["delta", "droogte"]);
+    // The name and the organisation are never translated. An empty translated text keeps the
+    // original, and a text the original doesn't have is not added.
+    expect([dutch.programme.name, dutch.programme.host]).toEqual(["Water Summer School", "Example University"]);
+    expect(dutch.programme.costs_details).toBe("EUR 350");
+    expect(dutch.programme.description).toBeNull();
+
+    const original = inLanguage(programme, "nl", true);
+    expect([original.translated, original.shown, original.programme.one_liner]).toEqual([true, false, "Two weeks of fieldwork."]);
+    const english = inLanguage(programme, "en");
+    expect([english.translated, english.shown, english.programme]).toEqual([false, false, programme]);
+    expect(inLanguage({ ...programme, translation: null }, "nl").translated).toBe(false);
+  });
+
+  it("keeps a list of tags when the translation has a different number of them", () => {
+    const shorter = { ...programme, translation: { language: "nl" as const, texts: { topics: ["delta"] } } };
+    expect(inLanguage(shorter, "nl").programme.topics).toEqual(["delta", "drought"]);
+  });
+
+  it("uses the same texts as the sync translates", () => {
+    const listed = (source: string, name: string) =>
+      (new RegExp(`const ${name} = \\[([^\\]]*)\\]`).exec(source)?.[1].match(/"[^"]+"/g) ?? []).map((value) => value.slice(1, -1));
+    expect(listed(cardsSource, "TRANSLATED_TEXTS")).toEqual(listed(translateSource, "TRANSLATED_TEXTS"));
+    expect(listed(cardsSource, "TRANSLATED_LISTS")).toEqual(listed(translateSource, "TRANSLATED_LISTS"));
+    expect(listed(cardsSource, "TRANSLATED_TEXTS").length).toBe(7);
+  });
+});
+
+describe("who can join and the study filter", () => {
+  it("has a text for every limit the sheet can set", () => {
+    const values = listIn(vocabularySource, "WHO_CAN_JOIN");
+    expect(values.length).toBe(5);
+    expect(Object.keys(WHO_CAN_JOIN_TEXTS).sort()).toEqual(values.filter((value) => value !== "Anyone").sort());
+    for (const key of Object.values(WHO_CAN_JOIN_TEXTS)) {
+      expect(TEXTS.nl[key]).toBeTruthy();
+      expect(TEXTS.en[key]).toBeTruthy();
+    }
+  });
+
+  it("says what the study filter left out, also for a batch from before who can join existed", () => {
+    expect(studyFilterText(filters)).toBeNull();
+    expect(hasFilters(filters)).toBe(false);
+    expect(studyFilterText({ ...filters, study_stage: "bachelor" })).toBe("cardsFilterStudyBachelor");
+    expect(studyFilterText({ ...filters, study_stage: "master" })).toBe("cardsFilterStudyMaster");
+    expect(studyFilterText({ ...filters, study_stage: "not_a_student" })).toBe("cardsFilterStudyNone");
+    expect(hasFilters({ ...filters, study_stage: "master" })).toBe(true);
+    const older = { ...filters, study_stage: undefined, not_a_student: true };
+    expect(studyFilterText(older)).toBe("cardsFilterStudyValue");
   });
 });

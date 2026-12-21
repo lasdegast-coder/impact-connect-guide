@@ -46,7 +46,7 @@ import {
   type Programme,
   selectCandidates,
 } from "../_shared/recommendations.ts";
-import type { BatchFilters, Reaction, SavedBatch, Store } from "../_shared/store.ts";
+import type { BatchFilters, CardExtras, Language, Reaction, SavedBatch, Store } from "../_shared/store.ts";
 import { chooseCards, readExclusions } from "./choose.ts";
 
 export type RecommendDependencies = {
@@ -75,7 +75,13 @@ export type CardView = {
     | "location_details" | "hours_per_week" | "duration" | "costs" | "costs_details" | "languages"
     | "deadline_status" | "next_deadline" | "deadline_details" | "topics" | "ways_of_contributing" | "skills"
     | "experience_level" | "good_fit_for"
-  >;
+  > & {
+    who_can_join: string | null; // only once the team checked it in the sheet
+    logo_path: string | null; // the file in the storage bucket "logos"
+    // The free text in the other language, translated at the sync. The website shows it to a
+    // student who reads that language, marked as translated, with the original one click away.
+    translation: { language: Language; texts: Record<string, unknown> } | null;
+  };
   // `quote` is the student's own words the why-line rests on.
   why: { text: string; point_id: string; quote: string | null }[];
 };
@@ -292,23 +298,31 @@ async function reason(store: Store, conversationId: string, body: Record<string,
 async function conversationView(store: Store, batches: SavedBatch[], latest: Analysis | null): Promise<BatchView> {
   const newest = batches[batches.length - 1];
   const analysisIds = [...new Set(batches.map((batch) => batch.analysis_id).filter((id): id is string => id !== null))];
-  const [programmes, analyses] = await Promise.all([
-    store.listProgrammes(batches.flatMap((batch) => batch.cards.map((card) => card.programme_id))),
+  const programmeIds = batches.flatMap((batch) => batch.cards.map((card) => card.programme_id));
+  const [programmes, analyses, extras] = await Promise.all([
+    store.listProgrammes(programmeIds),
     Promise.all(analysisIds.map((id) => store.getAnalysis(id))),
+    store.listCardExtras(programmeIds),
   ]);
   const analysisOf = (batch: SavedBatch) => analyses.find((analysis) => analysis?.id === batch.analysis_id) ?? null;
   return {
-    ...batchView(newest, programmes, analysisOf(newest)),
-    earlier: batches.slice(0, -1).flatMap((batch) => batchView(batch, programmes, analysisOf(batch)).cards),
+    ...batchView(newest, programmes, analysisOf(newest), extras),
+    earlier: batches.slice(0, -1).flatMap((batch) => batchView(batch, programmes, analysisOf(batch), extras).cards),
     analysis_changed: latest !== null && latest.confirmed_at !== null && latest.id !== newest.analysis_id,
   };
 }
 
-export function batchView(batch: SavedBatch, programmes: Programme[], analysis: Analysis | null): BatchView {
+export function batchView(
+  batch: SavedBatch,
+  programmes: Programme[],
+  analysis: Analysis | null,
+  extras: CardExtras = { translations: [], logos: [] },
+): BatchView {
   const cards: CardView[] = [];
   for (const card of batch.cards) {
     const programme = programmes.find((row) => row.id === card.programme_id);
     if (!programme) continue; // the programme left the sheet since
+    const translation = extras.translations.find((row) => row.programme_id === programme.id);
     cards.push({
       id: card.id,
       position: card.position,
@@ -341,6 +355,9 @@ export function batchView(batch: SavedBatch, programmes: Programme[], analysis: 
         skills: programme.skills,
         experience_level: programme.experience_level,
         good_fit_for: programme.good_fit_for,
+        who_can_join: programme.who_can_join ?? null,
+        logo_path: extras.logos.find((row) => row.programme_id === programme.id)?.path ?? null,
+        translation: translation ? { language: translation.language, texts: translation.texts } : null,
       },
       why: card.why.map((line) => ({
         text: line.text,

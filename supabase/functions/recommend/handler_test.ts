@@ -131,7 +131,7 @@ Deno.test("the cards: hard filters first, then Claude chooses, and the facts com
     locations: ["Utrecht"],
     hours_per_week: 8,
     paid_only: false,
-    not_a_student: false,
+    study_stage: null,
     exclusions: [{ kind: "type", value: "Summer school", avoid: "Ik wil geen zomerschool." }],
     removed: { language: 1, location: 1, hours: 1, paid: 0, study: 0, avoid: 1 },
   });
@@ -416,7 +416,7 @@ Deno.test("a fuse on the number of batches a day", async () => {
       conversation_id: earlier.id,
       analysis_id: null,
       batch_number: 1,
-      filters: { languages: [], locations: [], hours_per_week: null, paid_only: false, not_a_student: false, exclusions: [], removed: { language: 0, location: 0, hours: 0, paid: 0, study: 0, avoid: 0 } },
+      filters: { languages: [], locations: [], hours_per_week: null, paid_only: false, study_stage: null, exclusions: [], removed: { language: 0, location: 0, hours: 0, paid: 0, study: 0, avoid: 0 } },
       total: 6,
       candidates: 0,
       created_at: "2026-12-12T09:00:00.000Z",
@@ -746,4 +746,19 @@ Deno.test("why a programme was not for the student: only on a dislike, checked, 
   await give(forest.id, "Te ver weg.");
   await reactTo(s, forest.id, "like");
   assertEquals(s.store.batches[0].cards[1].dislike_reason, null);
+});
+
+Deno.test("a card carries the translation, the logo and who can join that the sync made, when there are any", async () => {
+  const s = await setup();
+  s.store.extras.translations.push({ programme_id: "VOL-01", language: "nl", texts: { description: "Bomen planten met een vaste groep." } });
+  s.store.extras.logos.push({ programme_id: "VOL-02", path: "VOL-02-0123456789ab.png" });
+  const checked = s.store.programmes.find((programme) => programme.id === "VOL-02");
+  if (checked) checked.who_can_join = "Students only";
+
+  const { body } = await ask(s, [NO_SUMMER_SCHOOL, TWO_CARDS]);
+  const [first, second] = body.batch.cards.map((card: any) => card.programme);
+  assertEquals(first.translation, { language: "nl", texts: { description: "Bomen planten met een vaste groep." } });
+  assertEquals([first.logo_path, first.who_can_join], [null, null]);
+  assertEquals(second.translation, null);
+  assertEquals([second.logo_path, second.who_can_join], ["VOL-02-0123456789ab.png", "Students only"]);
 });

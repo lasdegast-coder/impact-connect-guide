@@ -2,7 +2,7 @@
 // supabase/functions/recommend/handler.ts), and the small pieces of logic the cards screen
 // needs. Nothing in this file talks to the network, so everything here can be tested directly.
 
-import type { TextKey } from "./i18n";
+import type { Language, TextKey } from "./i18n";
 
 // Something the student ruled out, as a tag of the programmes database, with the student's own
 // sentence it rests on.
@@ -19,7 +19,10 @@ export type BatchFilters = {
   locations: string[];
   hours_per_week: number | null;
   paid_only: boolean;
-  not_a_student?: boolean; // missing in a batch from before 21 December 2026
+  // Whether the student studies, and what. From 21 December 2026 (stage 3), together with who can
+  // join. A batch from before that day has `not_a_student` instead, or neither.
+  study_stage?: "bachelor" | "master" | "not_a_student" | null;
+  not_a_student?: boolean;
   exclusions: Exclusion[];
   removed: Record<FilterName, number>; // "study" is missing in a batch from before 21 December 2026
   seen?: number;
@@ -52,7 +55,60 @@ export type CardProgramme = {
   skills?: string[];
   experience_level?: number; // 1 any bachelor student, 2 second year and up, 3 advanced bachelor or master
   good_fit_for?: string;
+  // From the sync (21 December 2026). Missing from an older recommend function.
+  who_can_join?: string | null; // only once the team checked it in the sheet
+  logo_path?: string | null; // the copy of the logo in the storage bucket "logos"
+  translation?: { language: Language; texts: Record<string, unknown> } | null; // the free text in the other language
 };
+
+// The free texts the sync translates (supabase/functions/sync/translate.ts). The name of the
+// programme and of its organisation stay as they are.
+const TRANSLATED_TEXTS = ["description", "one_liner", "good_fit_for", "duration", "location_details", "costs_details", "deadline_details"] as const;
+const TRANSLATED_LISTS = ["topics", "skills"] as const;
+
+// The programme as this student reads it. When the sync made a translation into the student's
+// language, its texts take the place of the original ones, unless the student asked for the
+// original. `translated` says whether the student can switch, `shown` whether the translation is
+// what they see now.
+export function inLanguage(
+  programme: CardProgramme,
+  language: Language,
+  original = false,
+): { programme: CardProgramme; translated: boolean; shown: boolean } {
+  const translation = programme.translation;
+  if (!translation || translation.language !== language) return { programme, translated: false, shown: false };
+  if (original) return { programme, translated: true, shown: false };
+  const result: CardProgramme = { ...programme };
+  for (const key of TRANSLATED_TEXTS) {
+    const value = translation.texts[key];
+    if (programme[key] && typeof value === "string" && value.trim() !== "") result[key] = value;
+  }
+  for (const key of TRANSLATED_LISTS) {
+    const value = translation.texts[key];
+    const before = programme[key] ?? [];
+    if (Array.isArray(value) && value.length === before.length && value.every((tag) => typeof tag === "string")) {
+      result[key] = value as string[];
+    }
+  }
+  return { programme: result, translated: true, shown: true };
+}
+
+// Who can join, as the team checked it. "Anyone" is not shown: it is what a student expects.
+export const WHO_CAN_JOIN_TEXTS: Record<string, TextKey> = {
+  "Students only": "whoStudents",
+  "Bachelor students only": "whoBachelor",
+  "Master students only": "whoMaster",
+  "Students and recent graduates": "whoGraduates",
+};
+
+// The study filter as the filter summary shows it, or null when the search didn't use one.
+export function studyFilterText(filters: BatchFilters): TextKey | null {
+  if (filters.study_stage === "not_a_student") return "cardsFilterStudyNone";
+  if (filters.study_stage === "bachelor") return "cardsFilterStudyBachelor";
+  if (filters.study_stage === "master") return "cardsFilterStudyMaster";
+  if (filters.not_a_student === true) return "cardsFilterStudyValue";
+  return null;
+}
 
 // One reason why the programme fits, with the student's own words it rests on.
 export type WhyLine = { text: string; point_id: string; quote: string | null };
@@ -295,7 +351,7 @@ export function deadlineText(
 // True when the student gave at least one practical point or ruled something out.
 export function hasFilters(filters: BatchFilters): boolean {
   return filters.languages.length > 0 || filters.locations.length > 0 || filters.hours_per_week !== null ||
-    filters.paid_only || filters.not_a_student === true || filters.exclusions.length > 0;
+    filters.paid_only || studyFilterText(filters) !== null || filters.exclusions.length > 0;
 }
 
 // The friendly text for what can go wrong while the cards are made.

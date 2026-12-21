@@ -88,7 +88,7 @@ export async function saveLanguage(userId: string, language: Language): Promise<
 export async function loadTracker(userId: string): Promise<Tracked[]> {
   const { data, error } = await getSupabase()
     .from("shortlist")
-    .select("id, stage, programme:programmes(name, host, type, url, deadline_status, next_deadline)")
+    .select("id, stage, programme:programmes(name, host, type, url, deadline_status, next_deadline, logo:programme_logos(path))")
     // Staff may read every tracker. On this screen everyone sees only their own.
     .eq("student_id", userId)
     .order("added_at")

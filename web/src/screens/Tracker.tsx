@@ -3,6 +3,7 @@ import { TYPE_TEXTS } from "../cards";
 import { BridgeRow } from "../components/BridgeMark";
 import { useFocusOnMount } from "../components/focus";
 import { Icon, type IconName } from "../components/Icon";
+import { ProgrammeLogo } from "../components/ProgrammeLogo";
 import { type Language, t, type TextKey } from "../i18n";
 import { inStage, nextStage, previousStage, type Stage, STAGES, type Tracked } from "../tracker";
 
@@ -115,8 +116,13 @@ export function Tracker({
                 <ul className="tracker-list">
                   {list.map((item) => (
                     <li key={item.id} className="tracker-card">
-                      <p className="tracker-name">{item.name}</p>
-                      <p className="tracker-meta">{[item.organisation, typeName(item.type)].filter(Boolean).join(", ")}</p>
+                      <div className="tracker-head">
+                        <ProgrammeLogo path={item.logo} name={item.name} size="small" />
+                        <div>
+                          <p className="tracker-name">{item.name}</p>
+                          <p className="tracker-meta">{[item.organisation, typeName(item.type)].filter(Boolean).join(", ")}</p>
+                        </div>
+                      </div>
                       {item.deadline && (
                         <p className="tracker-deadline">
                           <Icon name="calendar" />

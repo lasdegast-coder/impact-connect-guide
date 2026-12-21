@@ -88,6 +88,13 @@ describe("a row of the database", () => {
     });
   });
 
+  it("keeps the logo the sync found, when there is one", () => {
+    const withLogo = { ...row, programme: { ...row.programme!, logo: { path: "IDP-01-0123456789ab.png" } } };
+    expect(readTracked(withLogo, today)?.logo).toBe("IDP-01-0123456789ab.png");
+    expect(readTracked({ ...row, programme: { ...row.programme!, logo: null } }, today)?.logo).toBeUndefined();
+    expect(readTracked(row, today)?.logo).toBeUndefined();
+  });
+
   it("shows a deadline only while it is still ahead", () => {
     expect(readTracked(row, "2027-02-01")?.deadline).toBe("2027-02-01");
     expect(readTracked(row, "2027-02-02")?.deadline).toBeUndefined();

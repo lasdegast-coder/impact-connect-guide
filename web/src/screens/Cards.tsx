@@ -11,6 +11,7 @@ import {
   type Exclusion,
   hasFilters,
   hoursText,
+  inLanguage,
   LANGUAGE_TEXTS,
   LEVEL_TEXTS,
   LONG_TEXT,
@@ -24,16 +25,19 @@ import {
   REASON_CHOICES,
   safeLink,
   shortened,
+  studyFilterText,
   swipeReaction,
   swipeThreshold,
   TYPE_TEXTS,
   withoutReason,
   withReaction,
   withReason,
+  WHO_CAN_JOIN_TEXTS,
 } from "../cards";
 import { BridgeBuilding } from "../components/BridgeBuilding";
 import { useFocusOnMount } from "../components/focus";
 import { Icon } from "../components/Icon";
+import { ProgrammeLogo } from "../components/ProgrammeLogo";
 import { canRetry } from "../guide";
 import { type AboutMe, AlumniDialog } from "./Alumni";
 import { VALUE_TEXTS } from "./AnalysisScreen";
@@ -990,9 +994,8 @@ function FilterSummary({ language, batch, startOpen }: { language: Language; bat
     rows.push({ name: "filterHours", value: t(language, "cardsFilterHoursValue", { hours: String(filters.hours_per_week) }), removed: filters.removed.hours });
   }
   if (filters.paid_only) rows.push({ name: "filterPaid", value: t(language, "valuePaidOnly"), removed: filters.removed.paid });
-  if (filters.not_a_student) {
-    rows.push({ name: "filterStudy", value: t(language, "cardsFilterStudyValue"), removed: filters.removed.study ?? 0 });
-  }
+  const study = studyFilterText(filters);
+  if (study) rows.push({ name: "filterStudy", value: t(language, study), removed: filters.removed.study ?? 0 });
   if (filters.exclusions.length > 0) {
     rows.push({
       name: "cardsFilterAvoid",
@@ -1042,8 +1045,9 @@ function exclusionText(language: Language, exclusion: Exclusion): string {
 }
 
 // One programme: what it is, why it fits this student, and the practical facts. The facts come
-// from the programmes database. Free text (the description, hours, details) is shown in the
-// language the team wrote it in.
+// from the programmes database. Free text (the description, details, topics) is shown in the
+// student's language when the sync translated it, marked as translated, with the original one
+// click away. Otherwise it is shown in the language the team wrote it in.
 // `actions` is what stands next to the link to the programme, at the foot of the card.
 // The label with the programme's field opens the alumni who work in that field, when there are
 // any (fieldAlumni says how many). Without alumni it is a plain label.
@@ -1064,7 +1068,8 @@ function CardBody({
   otherFields?: { field: string; count: number }[]; // the programme's other fields that have alumni
   onField?: (field: string) => void; // opens the alumni of one field
 }) {
-  const { programme } = card;
+  const [original, setOriginal] = useState(false);
+  const { programme, translated, shown } = inLanguage(card.programme, language, original);
   const fieldName = label(language, FIELD_TEXTS, programme.main_field);
   const [expanded, setExpanded] = useState(false);
   const about = aboutText(programme);
@@ -1082,6 +1087,8 @@ function CardBody({
   const hours = hoursText(programme.hours_per_week);
   if (hours) facts.push({ name: "cardsHours", value: "text" in hours ? hours.text : t(language, hours.key, hours.hours ? { hours: hours.hours } : {}) });
   if (programme.duration) facts.push({ name: "cardsDuration", value: programme.duration });
+  const who = programme.who_can_join ? WHO_CAN_JOIN_TEXTS[programme.who_can_join] : undefined;
+  if (who) facts.push({ name: "cardsWhoCanJoin", value: t(language, who) });
   facts.push({ name: "cardsCosts", value: label(language, COSTS_TEXTS, programme.costs), detail: programme.costs_details });
   const languages = programme.languages.map((value) => label(language, LANGUAGE_TEXTS, value));
   if (languages.length > 0) {
@@ -1137,16 +1144,30 @@ function CardBody({
           })}
         {card.closed && <span className="tag tag-corrected">{t(language, "cardsNextYear")}</span>}
       </p>
-      <h3 id={`rec-${card.id}`} className="rec-name">
-        {link ? (
-          <a href={link} target="_blank" rel="noreferrer">
-            {programme.name}
-          </a>
-        ) : (
-          programme.name
-        )}
-      </h3>
-      {programme.host && <p className="rec-host">{programme.host}</p>}
+      <div className="rec-title">
+        <ProgrammeLogo path={programme.logo_path} name={programme.name} size="card" />
+        <div>
+          <h3 id={`rec-${card.id}`} className="rec-name">
+            {link ? (
+              <a href={link} target="_blank" rel="noreferrer">
+                {programme.name}
+              </a>
+            ) : (
+              programme.name
+            )}
+          </h3>
+          {programme.host && <p className="rec-host">{programme.host}</p>}
+        </div>
+      </div>
+      {translated && (
+        <p className="rec-translated">
+          <Icon name="globe" />
+          {t(language, shown ? "cardsTranslated" : "cardsOriginal")}{" "}
+          <button type="button" className="link" aria-pressed={!shown} onClick={() => setOriginal(shown)}>
+            {t(language, shown ? "cardsShowOriginal" : "cardsShowTranslation")}
+          </button>
+        </p>
+      )}
       {about && (
         <p className="rec-about">
           {expanded || !long ? about : shortened(about)}{" "}

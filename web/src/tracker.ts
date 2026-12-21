@@ -26,6 +26,8 @@ export type Tracked = {
   deadline?: string;
   // The programme's own page.
   url?: string;
+  // The copy of the programme's logo in the storage bucket "logos".
+  logo?: string;
   stage: Stage;
 };
 
@@ -40,6 +42,7 @@ export type TrackedRow = {
     url: string | null;
     deadline_status: string;
     next_deadline: string | null;
+    logo?: { path: string | null } | null; // from public.programme_logos, made at the sync
   } | null;
 };
 
@@ -57,6 +60,7 @@ export function readTracked(row: TrackedRow, today: string): Tracked | null {
     type: programme.type,
     ...(deadline ? { deadline } : {}),
     ...(url ? { url } : {}),
+    ...(programme.logo?.path ? { logo: programme.logo.path } : {}),
     stage: row.stage as Stage,
   };
 }

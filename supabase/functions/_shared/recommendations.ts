@@ -11,8 +11,8 @@
 // The database checks the why-lines a second time (public.check_recommendation in the
 // recommendations migration).
 
-import { COSTS, FIELDS, TYPES, WAYS_OF_CONTRIBUTING } from "../sync/vocabulary.ts";
-import type { Point, Practical } from "./analysis.ts";
+import { COSTS, FIELDS, TYPES, WAYS_OF_CONTRIBUTING, WHO_CAN_JOIN } from "../sync/vocabulary.ts";
+import type { Point, Practical, STUDY_STAGES } from "./analysis.ts";
 import { hasContactDetails } from "./contact_details.ts";
 
 // A programme as the cards need it. The columns come from public.programmes.
@@ -41,13 +41,14 @@ export type Programme = {
   deadline_status: string;
   next_deadline: string | null;
   good_fit_for: string;
+  who_can_join?: (typeof WHO_CAN_JOIN)[number] | null; // only once the team checked it in the sheet
 };
 
 export const PROGRAMME_COLUMNS = [
   "id", "name", "type", "host", "description", "one_liner", "url", "duration", "location_details",
   "costs_details", "deadline_details", "main_field", "other_fields", "topics", "ways_of_contributing",
   "skills", "experience_level", "hours_per_week", "costs", "languages", "location", "deadline_status",
-  "next_deadline", "good_fit_for",
+  "next_deadline", "good_fit_for", "who_can_join",
 ].join(",");
 
 
@@ -96,13 +97,33 @@ export type Filters = {
   locations: string[]; // where it can take place: Utrecht, Netherlands, Online, International
   hours_per_week: number | null; // the hours a week the student has
   paid_only: boolean; // it has to be paid
-  not_a_student: boolean; // the student doesn't study (any more): no minors or exchanges
+  // Whether the student studies, and what. Null when they didn't say: then nothing is filtered on it.
+  study_stage: StudyStage | null;
   exclusions: Exclusion[];
 };
+export type StudyStage = (typeof STUDY_STAGES)[number];
 
-// Programme types that need a place at a university. The sheet holds no column that says who can
-// take part, so this is the only study rule the search can check.
+// Programme types that need a place at a university, whatever the sheet says about who can join.
 export const NEEDS_ENROLMENT = ["Minor / exchange"];
+
+// Who can join (a column the team checks in the Catalogue), and the study stages it leaves out.
+// "Students and recent graduates" leaves nobody out: someone who doesn't study may have just
+// graduated, and the guide can't tell.
+const LEFT_OUT_BY_WHO_CAN_JOIN: Record<(typeof WHO_CAN_JOIN)[number], readonly StudyStage[]> = {
+  "Anyone": [],
+  "Students only": ["not_a_student"],
+  "Bachelor students only": ["master", "not_a_student"],
+  "Master students only": ["bachelor", "not_a_student"],
+  "Students and recent graduates": [],
+};
+
+// True when the student's study stage rules the programme out.
+export function studyRulesOut(programme: Pick<Programme, "type" | "who_can_join">, stage: StudyStage | null): boolean {
+  if (stage === null) return false;
+  if (stage === "not_a_student" && NEEDS_ENROLMENT.includes(programme.type)) return true;
+  const who = programme.who_can_join;
+  return who ? (LEFT_OUT_BY_WHO_CAN_JOIN[who] ?? []).includes(stage) : false;
+}
 
 export function filtersFor(practical: Practical, exclusions: Exclusion[]): Filters {
   return {
@@ -110,7 +131,7 @@ export function filtersFor(practical: Practical, exclusions: Exclusion[]): Filte
     locations: practical.locations ?? [],
     hours_per_week: typeof practical.hours_per_week === "number" ? practical.hours_per_week : null,
     paid_only: practical.paid === "paid_only",
-    not_a_student: practical.study_stage === "not_a_student",
+    study_stage: practical.study_stage ?? null,
     exclusions,
   };
 }
@@ -185,7 +206,7 @@ export function failedFilter(programme: Programme, filters: Filters): FilterName
   const hours = weeklyHours(programme.hours_per_week);
   if (filters.hours_per_week !== null && hours !== null && hours.min > filters.hours_per_week) return "hours";
   if (filters.paid_only && programme.costs !== "Paid") return "paid";
-  if (filters.not_a_student && NEEDS_ENROLMENT.includes(programme.type)) return "study";
+  if (studyRulesOut(programme, filters.study_stage)) return "study";
   if (excluded(programme, filters.exclusions)) return "avoid";
   return null;
 }

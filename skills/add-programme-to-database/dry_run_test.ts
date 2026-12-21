@@ -216,6 +216,8 @@ const EXPECTED_NEW_PROGRAMME = {
   deadline_status: "Open",
   next_deadline: "2027-02-01",
   good_fit_for: "Students from any discipline who want to design and pitch water ideas in a team.",
+  who_can_join: null, // a proposal only counts once the team ticks "Who can join checked"
+  logo_url: null,
 };
 
 // ---- Building the stand-in sheets --------------------------------------------------------

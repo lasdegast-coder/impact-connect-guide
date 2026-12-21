@@ -61,7 +61,7 @@ async function setup(): Promise<Setup> {
   const batch = await store.saveBatch(
     {
       conversation_id: conversation.id, analysis_id: analysis.id, batch_number: 1, total: 3, candidates: 3, model: null, usage: null,
-      filters: { languages: [], locations: [], hours_per_week: null, paid_only: false, not_a_student: false, exclusions: [], removed: { language: 0, location: 0, hours: 0, paid: 0, study: 0, avoid: 0 } },
+      filters: { languages: [], locations: [], hours_per_week: null, paid_only: false, study_stage: null, exclusions: [], removed: { language: 0, location: 0, hours: 0, paid: 0, study: 0, avoid: 0 } },
     },
     [
       { programme_id: "VOL-01", why: [{ text: "Je bent hier buiten bezig.", point_id: "v1p1" }] },

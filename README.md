@@ -15,7 +15,7 @@ A chat guide that helps university students discover which sustainability direct
 | Database tests | `supabase/tests/database/` | Checks the security rules (pgTAP) |
 | Server functions | `supabase/functions/` | The only place with API keys: Claude, the data sync, the requests to the team's Apps Scripts |
 | Deploy script | `scripts/deploy.mjs` | Puts migrations and functions on the test or live project |
-| Data sync | `apps-script/`, runs in Impact Connect's Google account | Sends programmes, catalogue tags and alumni who gave permission from Google Sheets to the database every hour. Install guide: [apps-script/README.md](apps-script/README.md) |
+| Data sync | `apps-script/`, runs in Impact Connect's Google account | Sends programmes, catalogue tags and alumni who gave permission from Google Sheets to the database every hour. After each sync the server translates new or changed programmes into the other language and looks for missing logos (`supabase/functions/sync/enrich.ts`). Install guide: [apps-script/README.md](apps-script/README.md) |
 | Add-programme skill | `skills/add-programme-to-database/`, saved in claude.ai | Adds a new programme to the Google Sheets: its programme row and its Catalogue tag row. See [The add-programme skill](#the-add-programme-skill). |
 
 There are two Supabase projects: **test**, where everything is tried first, and **live**, which only students use. Their refs are in `supabase/projects.json`.

@@ -135,6 +135,11 @@ export type NewAlumniRequest = Pick<
 // the filters the student had already been shown.
 export type BatchFilters = Filters & { removed: Record<FilterName, number>; seen?: number };
 
+// A programme's free text in the other language (public.programme_translations), and where its
+// logo is kept in the bucket "logos" (public.programme_logos).
+export type ProgrammeTranslation = { programme_id: string; language: Language; texts: Record<string, unknown> };
+export type CardExtras = { translations: ProgrammeTranslation[]; logos: { programme_id: string; path: string }[] };
+
 // What a student can say about a card.
 export type Reaction = "like" | "dislike";
 
@@ -203,6 +208,8 @@ export interface Store {
   countAlumniRequestsSince(studentId: string, since: string): Promise<number>;
 
   listProgrammes(ids?: string[]): Promise<Programme[]>; // all of them, or only the ones with these ids
+  // For the cards: each programme's translation and logo, made at the sync. Not every programme has them.
+  listCardExtras(ids: string[]): Promise<CardExtras>;
   listBatches(conversationId: string): Promise<SavedBatch[]>; // with their cards, in order
   // Saves a batch and its cards together or not at all. The database checks the why-lines again.
   saveBatch(batch: NewBatch, cards: ChosenCard[]): Promise<SavedBatch>;
@@ -398,6 +405,15 @@ export function databaseStore(
         ...(ids ? { id: `in.(${ids.map((id) => `"${id.replace(/["\\]/g, "")}"`).join(",")})` } : {}),
       });
       return rows;
+    },
+    async listCardExtras(ids) {
+      if (ids.length === 0) return { translations: [], logos: [] };
+      const filter = { programme_id: `in.(${[...new Set(ids)].map((id) => `"${id.replace(/["\\]/g, "")}"`).join(",")})` };
+      const [translations, logos] = await Promise.all([
+        call<ProgrammeTranslation>("GET", "programme_translations", { select: "programme_id,language,texts", ...filter }),
+        call<{ programme_id: string; path: string }>("GET", "programme_logos", { select: "programme_id,path", path: "not.is.null", ...filter }),
+      ]);
+      return { translations: translations.rows, logos: logos.rows };
     },
     listBatches,
     async saveBatch(batch, cards) {

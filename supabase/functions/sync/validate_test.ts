@@ -8,6 +8,45 @@ function check(programmes: unknown[], alumni: unknown[] = []) {
 
 // Programmes
 
+Deno.test("who can join counts only once the team ticked it", () => {
+  const result = check([
+    programme({ id: "IDP-01", catalogueRow: 2, whoCanJoin: "master students only", whoCanJoinChecked: "TRUE" }),
+    programme({ id: "IDP-02", catalogueRow: 3, whoCanJoin: "Students only", whoCanJoinChecked: "FALSE" }),
+    programme({ id: "IDP-03", catalogueRow: 4, whoCanJoin: "Students only" }),
+    programme({ id: "IDP-04", catalogueRow: 5 }),
+  ]);
+  assertEquals(result.problems, []);
+  assertEquals(result.notes, []);
+  assertEquals(result.programmes.map((row) => row.who_can_join), ["Master students only", null, null, null]);
+  // Two proposals still wait for the team's tick.
+  assertEquals(result.unchecked, { who_can_join: 2 });
+});
+
+Deno.test("a wrong or empty who can join with a tick is a note, and the programme stays", () => {
+  const result = check([
+    programme({ id: "IDP-01", catalogueRow: 2, whoCanJoin: "PhD only", whoCanJoinChecked: "TRUE" }),
+    programme({ id: "IDP-02", catalogueRow: 3, whoCanJoin: "", whoCanJoinChecked: "TRUE" }),
+  ]);
+  assertEquals(result.problems, []);
+  assertEquals(result.programmes.map((row) => row.who_can_join), [null, null]);
+  assertEquals(result.notes.map((note) => note.column), ["Who can join", "Who can join checked"]);
+  assertStringIncludes(result.notes[0].message, '"PhD only" is not one of: Anyone, Students only');
+  assertStringIncludes(result.notes[0].where, "Catalogue row 2");
+});
+
+Deno.test("the team's own logo link is kept, a wrong one is a note", () => {
+  const good = check([programme({ logoUrl: "https://www.example.org/logo.png" })]);
+  assertEquals(good.programmes[0].logo_url, "https://www.example.org/logo.png");
+  assertEquals(good.notes, []);
+  const plain = check([programme({ logoUrl: "http://www.example.org/logo.png" })]);
+  assertEquals(plain.programmes[0].logo_url, null);
+  assertStringIncludes(plain.notes[0].message, "starts with https://");
+  const wrong = check([programme({ logoUrl: "the logo of Utrecht" })]);
+  assertEquals(wrong.programmes.length, 1);
+  assertEquals(wrong.programmes[0].logo_url, null);
+  assertEquals(wrong.notes[0].column, "Logo URL");
+});
+
 Deno.test("a correct programme becomes a database row", () => {
   const result = check([programme({ otherFields: "Policy & Governance", nextDeadline: "2026-11-16" })]);
   assertEquals(result.problems, []);
@@ -38,6 +77,8 @@ Deno.test("a correct programme becomes a database row", () => {
     deadline_status: "Not announced",
     next_deadline: "2026-11-16",
     good_fit_for: "Students who want remote, international project experience.",
+    who_can_join: null,
+    logo_url: null,
   }]);
 });
 
