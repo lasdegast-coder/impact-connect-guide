@@ -2,16 +2,26 @@
 //
 // After a sync, the server opens the programme's web page once, looks for the icon the website
 // gives itself (an "apple-touch-icon", another icon link, or /favicon.ico), downloads the largest
-// one that is a real picture of at least 32 pixels, and keeps a copy in the storage bucket "logos".
-// A student's browser only ever loads that copy, never the programme's website.
+// one that is a real picture of at least 32 pixels and can be seen on the white tile of a card
+// (visibility.ts), and keeps a copy in the storage bucket "logos". A student's browser only ever
+// loads that copy, never the programme's website.
 //
 // The team can give a better logo in the Catalogue column "Logo URL": that link is tried first.
 // SVG files are never taken: they can hold scripts.
+//
+// When the web page itself (or the team's link) does not answer in time or answers with a server
+// error, the search says "unreachable", and the sync tries again a day later. That is worth it:
+// on 21 December 2026 three websites that work fine from a laptop did not answer the server once,
+// and some pages took up to 15 seconds once and 1 second the next time.
+
+import { largestIcon, MIN_VISIBLE_SHARE, visibleShare } from "./visibility.ts";
 
 export const LOGO_MAX_BYTES = 300_000;
 // The icons are named at the top of a page, so only its first part is read.
 const PAGE_READ_BYTES = 400_000;
-const TIMEOUT_MS = 6_000;
+// How long to wait for the web page, and for a picture. Some pages are slow, pictures rarely are.
+const PAGE_TIMEOUT_MS = 12_000;
+const PICTURE_TIMEOUT_MS = 6_000;
 const MIN_PIXELS = 32;
 // A plain browser name, so websites answer as they would to a visitor. It says nothing about us.
 const USER_AGENT = "Mozilla/5.0 (compatible; LogoCheck/1.0)";
@@ -109,15 +119,9 @@ export function pictureSize(bytes: Uint8Array, kind: Picture["ext"]): { width: n
       case "gif":
         return { width: view.getUint16(6, true), height: view.getUint16(8, true) };
       case "ico": {
-        // A list of pictures in one file. Width 0 means 256. The largest counts.
-        const count = view.getUint16(4, true);
-        let best = 0;
-        for (let i = 0; i < count && 6 + i * 16 + 1 < bytes.length; i++) {
-          const width = bytes[6 + i * 16] || 256;
-          const height = bytes[6 + i * 16 + 1] || 256;
-          best = Math.max(best, Math.min(width, height));
-        }
-        return best > 0 ? { width: best, height: best } : null;
+        // A list of pictures in one file. The largest counts.
+        const icon = largestIcon(bytes);
+        return icon ? { width: icon.size, height: icon.size } : null;
       }
       case "webp": {
         const chunk = text(bytes, 12, 4);
@@ -154,26 +158,41 @@ function text(bytes: Uint8Array, start: number, length: number): string {
   return String.fromCharCode(...bytes.slice(start, start + length));
 }
 
-// A picture that is fine to show: a known kind, small enough, and at least 32 pixels each way.
-export function usablePicture(bytes: Bytes): Picture | null {
+// A picture that is fine to show: a known kind, small enough, at least 32 pixels each way, and not
+// almost all white or see-through.
+export async function usablePicture(bytes: Bytes): Promise<Picture | null> {
   if (bytes.length === 0 || bytes.length > LOGO_MAX_BYTES) return null;
   const ext = pictureKind(bytes);
   if (!ext) return null;
   const size = pictureSize(bytes, ext);
   if (!size || Math.min(size.width, size.height) < MIN_PIXELS) return null;
+  const share = await visibleShare(bytes, ext);
+  if (share !== null && share < MIN_VISIBLE_SHARE) return null;
   return { bytes, ext, type: TYPES[ext] };
 }
 
+// What opening an address gave: the file, or that it failed. `unreachable` is a failure that may
+// be over next time: no answer in time, no connection, or a server error. "Not found",
+// "forbidden" or a file that is too large will most likely be the same next time.
+type Download =
+  | { ok: true; bytes: Bytes; url: string; contentType: string }
+  | { ok: false; unreachable: boolean };
+
+function tryAgainLater(status: number): boolean {
+  return status === 408 || status === 425 || status === 429 || status >= 500;
+}
+
 // Opens a web address with a time limit, and reads at most `maxBytes`. A longer file is refused,
-// unless `keepStart` is set: then only its start is kept. Null when that fails.
+// unless `keepStart` is set: then only its start is kept.
 async function download(
   fetchFn: typeof fetch,
   address: string,
   maxBytes: number,
+  timeoutMs: number,
   keepStart = false,
-): Promise<{ bytes: Bytes; url: string; contentType: string } | null> {
+): Promise<Download> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const response = await fetchFn(address, {
       headers: { "User-Agent": USER_AGENT, "Accept": "text/html,image/*;q=0.9,*/*;q=0.5" },
@@ -183,12 +202,12 @@ async function download(
     const finalUrl = response.url || address;
     if (!response.ok || !response.body || !isPublicWebAddress(new URL(finalUrl))) {
       await response.body?.cancel();
-      return null;
+      return { ok: false, unreachable: tryAgainLater(response.status) };
     }
     const declared = Number(response.headers.get("content-length") ?? "0");
     if (declared > maxBytes && !keepStart) {
       await response.body.cancel();
-      return null;
+      return { ok: false, unreachable: false };
     }
     const chunks: Uint8Array[] = [];
     let total = 0;
@@ -198,7 +217,7 @@ async function download(
       if (done) break;
       if (total + value.length > maxBytes) {
         await reader.cancel();
-        if (!keepStart) return null;
+        if (!keepStart) return { ok: false, unreachable: false };
         chunks.push(value.slice(0, maxBytes - total));
         total = maxBytes;
         break;
@@ -212,31 +231,36 @@ async function download(
       bytes.set(chunk, offset);
       offset += chunk.length;
     }
-    return { bytes, url: finalUrl, contentType: response.headers.get("content-type") ?? "" };
+    return { ok: true, bytes, url: finalUrl, contentType: response.headers.get("content-type") ?? "" };
   } catch {
-    return null;
+    // No connection, or no answer within the time limit.
+    return { ok: false, unreachable: true };
   } finally {
     clearTimeout(timer);
   }
 }
 
-// Looks for a usable logo: first the team's own link, then the icons the website names.
+// Looks for a usable logo: first the team's own link, then the icons the website names. Says
+// "unreachable" when no logo was found because the team's link or the web page did not answer.
 export async function findLogo(
   fetchFn: typeof fetch,
   website: string | null,
   teamLink: string | null,
-): Promise<Picture | null> {
+): Promise<Picture | "unreachable" | null> {
   const tried = new Set<string>();
   const tryPicture = async (address: string) => {
-    if (tried.has(address)) return null;
+    if (tried.has(address)) return { picture: null, unreachable: false };
     tried.add(address);
-    const file = await download(fetchFn, address, LOGO_MAX_BYTES);
-    return file ? usablePicture(file.bytes) : null;
+    const file = await download(fetchFn, address, LOGO_MAX_BYTES, PICTURE_TIMEOUT_MS);
+    if (!file.ok) return { picture: null, unreachable: file.unreachable };
+    return { picture: await usablePicture(file.bytes), unreachable: false };
   };
 
   if (teamLink) {
-    const picture = await tryPicture(teamLink);
-    if (picture) return picture;
+    const own = await tryPicture(teamLink);
+    if (own.picture) return own.picture;
+    // The team chose this logo, so it is tried again next time rather than taking the website's icon now.
+    if (own.unreachable) return "unreachable";
   }
   if (!website) return null;
   let start: URL;
@@ -247,12 +271,15 @@ export async function findLogo(
   }
   if (!isPublicWebAddress(start)) return null;
 
-  const page = await download(fetchFn, start.href, PAGE_READ_BYTES, true);
-  const html = page && /html/i.test(page.contentType) ? new TextDecoder().decode(page.bytes) : "";
-  // The icons of the page, or of its home page when the page names none.
-  const candidates = iconCandidates(html, page?.url ?? start.href);
+  const page = await download(fetchFn, start.href, PAGE_READ_BYTES, PAGE_TIMEOUT_MS, true);
+  // Without the page, the search would only find /favicon.ico, often the smallest icon of all. That
+  // would then be kept for half a year, so the whole search waits for a day the page answers.
+  if (!page.ok && page.unreachable) return "unreachable";
+  const html = page.ok && /html/i.test(page.contentType) ? new TextDecoder().decode(page.bytes) : "";
+  // The icons of the page, or of its home page when the page names none (or refuses the server).
+  const candidates = iconCandidates(html, page.ok ? page.url : start.href);
   for (const address of candidates.slice(0, 5)) {
-    const picture = await tryPicture(address);
+    const { picture } = await tryPicture(address);
     if (picture) return picture;
   }
   return null;

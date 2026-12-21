@@ -17,13 +17,15 @@ export const WORK_TIME_MS = 90_000;
 const TRANSLATING_AT_ONCE = 4;
 const LOGOS_AT_ONCE = 6;
 const DAY_MS = 24 * 60 * 60 * 1000;
-// A website without a usable logo is looked at again after a month, a found logo after half a year.
+// A website without a usable logo is looked at again after a month, a found logo after half a year,
+// and a website that did not answer after a day.
 const RETRY_MISSING_DAYS = 30;
 const REFRESH_FOUND_DAYS = 180;
+const RETRY_UNREACHABLE_DAYS = 1;
 
 export type ProgrammeForEnrichment = { id: string; url: string | null; logo_url: string | null } & Record<string, unknown>;
 export type SavedTranslation = { programme_id: string; source_hash: string };
-export type SavedLogo = { programme_id: string; source: string; path: string | null; checked_at: string };
+export type SavedLogo = { programme_id: string; source: string; path: string | null; checked_at: string; unreachable: boolean };
 
 export type EnrichStore = {
   programmes(): Promise<ProgrammeForEnrichment[]>;
@@ -37,7 +39,7 @@ export type EnrichStore = {
     cost_usd: number;
   }): Promise<void>;
   logos(): Promise<SavedLogo[]>;
-  saveLogo(row: { programme_id: string; source: string; path: string | null; checked_at: string }): Promise<void>;
+  saveLogo(row: SavedLogo): Promise<void>;
   deleteLogoRows(programmeIds: string[]): Promise<void>;
   uploadLogo(path: string, picture: Picture): Promise<void>;
   logoFiles(): Promise<{ name: string; updated_at: string }[]>;
@@ -59,6 +61,7 @@ export type EnrichReport = {
   translationStop: "busy" | "out_of_budget" | "failed" | "not_configured" | null;
   logosFound: number;
   logosMissing: number;
+  logosUnreachable: number;
   logosLeft: number;
   logoFilesRemoved: number;
 };
@@ -119,7 +122,7 @@ async function translate(deps: EnrichDependencies, programmes: ProgrammeForEnric
 }
 
 async function logos(deps: EnrichDependencies, programmes: ProgrammeForEnrichment[], stopAt: number) {
-  const report = { logosFound: 0, logosMissing: 0, logosLeft: 0, logoFilesRemoved: 0 };
+  const report = { logosFound: 0, logosMissing: 0, logosUnreachable: 0, logosLeft: 0, logoFilesRemoved: 0 };
   const saved = new Map((await deps.store.logos()).map((row) => [row.programme_id, row]));
   const now = deps.now();
 
@@ -136,24 +139,33 @@ async function logos(deps: EnrichDependencies, programmes: ProgrammeForEnrichmen
     const row = saved.get(programme.id);
     if (!row || row.source !== source) return true;
     const age = now - new Date(row.checked_at).getTime();
-    return age > (row.path ? REFRESH_FOUND_DAYS : RETRY_MISSING_DAYS) * DAY_MS;
+    const wait = row.unreachable ? RETRY_UNREACHABLE_DAYS : row.path ? REFRESH_FOUND_DAYS : RETRY_MISSING_DAYS;
+    return age > wait * DAY_MS;
   });
 
   const done = await inTurns(todo, LOGOS_AT_ONCE, () => deps.now() < stopAt, async (programme) => {
     const source = (programme.logo_url ?? programme.url) as string;
+    const before = saved.get(programme.id);
     let path: string | null = null;
+    let unreachable = false;
     try {
       const picture = await findLogo(deps.fetchFn, programme.url, programme.logo_url);
-      if (picture) {
+      if (picture === "unreachable") {
+        // The logo found before stays on the card until the website answers again.
+        unreachable = true;
+        path = before?.path ?? null;
+      } else if (picture) {
         path = await logoPath(programme.id, picture);
-        if (saved.get(programme.id)?.path !== path) await deps.store.uploadLogo(path, picture);
+        if (before?.path !== path) await deps.store.uploadLogo(path, picture);
       }
     } catch {
       return; // the upload failed: no row is saved, so it is tried again at the next sync
     }
-    await deps.store.saveLogo({ programme_id: programme.id, source, path, checked_at: new Date(deps.now()).toISOString() });
-    saved.set(programme.id, { programme_id: programme.id, source, path, checked_at: "" });
-    if (path) report.logosFound++;
+    const row = { programme_id: programme.id, source, path, checked_at: new Date(deps.now()).toISOString(), unreachable };
+    await deps.store.saveLogo(row);
+    saved.set(programme.id, row);
+    if (unreachable) report.logosUnreachable++;
+    else if (path) report.logosFound++;
     else report.logosMissing++;
   });
   report.logosLeft = todo.length - done;
@@ -195,7 +207,8 @@ export function describeEnrichment(environment: string, report: EnrichReport): s
   return `sync (${environment}) afterwards: translated ${report.translated} programmes ($${report.translationCostUsd}), ` +
     `${report.translationsFailed} failed, ${report.translationsLeft} left for the next sync` +
     (report.translationStop ? ` (stopped: ${report.translationStop})` : "") +
-    `. Logos: ${report.logosFound} found, ${report.logosMissing} not found, ${report.logosLeft} left, ` +
+    `. Logos: ${report.logosFound} found, ${report.logosMissing} not found, ` +
+    `${report.logosUnreachable} websites did not answer (tried again tomorrow), ${report.logosLeft} left, ` +
     `${report.logoFilesRemoved} old files removed.`;
 }
 
@@ -237,7 +250,7 @@ export function databaseEnrichStore(
       call("GET", `/rest/v1/programmes?select=id,url,logo_url,description,one_liner,good_fit_for,duration,location_details,costs_details,deadline_details,topics,skills&order=id.asc`),
     translations: () => call("GET", "/rest/v1/programme_translations?select=programme_id,source_hash"),
     saveTranslation: (row) => call("POST", "/rest/v1/programme_translations?on_conflict=programme_id", { ...row, translated_at: new Date().toISOString() }, upsert),
-    logos: () => call("GET", "/rest/v1/programme_logos?select=programme_id,source,path,checked_at"),
+    logos: () => call("GET", "/rest/v1/programme_logos?select=programme_id,source,path,checked_at,unreachable"),
     saveLogo: (row) => call("POST", "/rest/v1/programme_logos?on_conflict=programme_id", row, upsert),
     deleteLogoRows: (ids) => call("DELETE", `/rest/v1/programme_logos?programme_id=in.${encodeURIComponent(idList(ids))}`),
     uploadLogo: (path, picture) =>

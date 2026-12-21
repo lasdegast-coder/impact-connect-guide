@@ -1,7 +1,7 @@
 import { assertEquals, assertStringIncludes } from "jsr:@std/assert@1";
 import { type CallModel, ModelError, type ModelReply } from "../_shared/claude.ts";
 import { describeEnrichment, type EnrichStore, enrichAfterSync, type ProgrammeForEnrichment, type SavedLogo } from "./enrich.ts";
-import { png } from "./logos_test.ts";
+import { png } from "./test_pictures.ts";
 import { sourceHash, textsOf } from "./translate.ts";
 
 const NOW = Date.parse("2026-12-21T12:00:00Z");
@@ -28,7 +28,7 @@ function programme(id: string, changes: Partial<ProgrammeForEnrichment> = {}): P
 function fakeStore(programmes: ProgrammeForEnrichment[], before: { translations?: { programme_id: string; source_hash: string }[]; logos?: SavedLogo[]; files?: { name: string; updated_at: string }[] } = {}) {
   const saved = {
     translations: [] as { programme_id: string; source_hash: string; language: string }[],
-    logos: [] as { programme_id: string; path: string | null }[],
+    logos: [] as SavedLogo[],
     uploads: [] as string[],
     deletedFiles: [] as string[],
     deletedRows: [] as string[],
@@ -77,9 +77,10 @@ const translator: CallModel = (request) => {
   return Promise.resolve(reply);
 };
 
-// Every website has a 180-pixel touch icon, except the ones without a page.
+// Every website has a 180-pixel touch icon, except the ones without a page and the ones that don't answer.
 const web = ((input: string | URL | Request) => {
   const address = String(input);
+  if (address.includes("SILENT")) return Promise.reject(new DOMException("The signal has been aborted", "AbortError"));
   if (address.endsWith("/touch.png")) return Promise.resolve(new Response(png(180), { headers: { "content-type": "image/png" } }));
   if (address.includes("NO-LOGO")) return Promise.resolve(new Response("gone", { status: 404 }));
   return Promise.resolve(new Response('<link rel="apple-touch-icon" href="/touch.png">', { headers: { "content-type": "text/html" } }));
@@ -94,7 +95,7 @@ Deno.test("only new or changed programmes are translated, and logos are found an
       { programme_id: "IDP-01", source_hash: await sourceHash(textsOf(unchanged)) },
       { programme_id: "IDP-02", source_hash: "0".repeat(64) },
     ],
-    logos: [{ programme_id: "IDP-01", source: unchanged.url as string, path: "IDP-01-aaaaaaaaaaaa.png", checked_at: new Date(NOW - DAY).toISOString() }],
+    logos: [{ programme_id: "IDP-01", source: unchanged.url as string, path: "IDP-01-aaaaaaaaaaaa.png", checked_at: new Date(NOW - DAY).toISOString(), unreachable: false }],
     files: [
       { name: "IDP-01-aaaaaaaaaaaa.png", updated_at: new Date(NOW - 9 * DAY).toISOString() },
       { name: "OLD-01-bbbbbbbbbbbb.png", updated_at: new Date(NOW - 9 * DAY).toISOString() },
@@ -123,6 +124,7 @@ Deno.test("only new or changed programmes are translated, and logos are found an
     translationStop: null,
     logosFound: 1,
     logosMissing: 1,
+    logosUnreachable: 0,
     logosLeft: 0,
     logoFilesRemoved: 1,
   });
@@ -164,13 +166,48 @@ Deno.test("a changed website or logo link is looked at again, and a programme wi
   const { store, saved } = fakeStore([moved, ownLogo, noSite], {
     translations: await Promise.all([moved, ownLogo, noSite].map(async (item) => ({ programme_id: item.id, source_hash: await sourceHash(textsOf(item)) }))),
     logos: [
-      { programme_id: "IDP-01", source: "https://www.example.org/old-page", path: null, checked_at: checked },
-      { programme_id: "IDP-02", source: "https://www.example.org/IDP-02", path: "IDP-02-aaaaaaaaaaaa.png", checked_at: checked },
-      { programme_id: "IDP-03", source: "https://www.example.org/IDP-03", path: "IDP-03-aaaaaaaaaaaa.png", checked_at: checked },
+      { programme_id: "IDP-01", source: "https://www.example.org/old-page", path: null, checked_at: checked, unreachable: false },
+      { programme_id: "IDP-02", source: "https://www.example.org/IDP-02", path: "IDP-02-aaaaaaaaaaaa.png", checked_at: checked, unreachable: false },
+      { programme_id: "IDP-03", source: "https://www.example.org/IDP-03", path: "IDP-03-aaaaaaaaaaaa.png", checked_at: checked, unreachable: false },
     ],
   });
   await enrichAfterSync({ store, callModel: translator, fetchFn: web, now: () => NOW });
   assertEquals(saved.logos.map((row) => row.programme_id).sort(), ["IDP-01", "IDP-02"]);
   assertEquals(saved.deletedRows, ["IDP-03"]);
   assertEquals(saved.translations, []);
+});
+
+Deno.test("a website that doesn't answer keeps the logo it had, and is tried again after a day", async () => {
+  const before = programme("IDP-01", { url: "https://www.example.org/SILENT" });
+  const never = programme("IDP-02", { url: "https://www.example.org/SILENT-TOO" });
+  const { store, saved } = fakeStore([before, never], {
+    translations: await Promise.all([before, never].map(async (item) => ({ programme_id: item.id, source_hash: await sourceHash(textsOf(item)) }))),
+    logos: [{ programme_id: "IDP-01", source: "https://www.example.org/SILENT", path: "IDP-01-aaaaaaaaaaaa.png", checked_at: new Date(NOW - 200 * DAY).toISOString(), unreachable: false }],
+    files: [{ name: "IDP-01-aaaaaaaaaaaa.png", updated_at: new Date(NOW - 200 * DAY).toISOString() }],
+  });
+  const report = await enrichAfterSync({ store, callModel: translator, fetchFn: web, now: () => NOW });
+  assertEquals(
+    [...saved.logos].sort((a, b) => a.programme_id.localeCompare(b.programme_id)),
+    [
+      { programme_id: "IDP-01", source: "https://www.example.org/SILENT", path: "IDP-01-aaaaaaaaaaaa.png", checked_at: new Date(NOW).toISOString(), unreachable: true },
+      { programme_id: "IDP-02", source: "https://www.example.org/SILENT-TOO", path: null, checked_at: new Date(NOW).toISOString(), unreachable: true },
+    ],
+  );
+  assertEquals(saved.deletedFiles, [], "the old logo stays");
+  assertEquals([report.logosFound, report.logosMissing, report.logosUnreachable], [0, 0, 2]);
+  assertStringIncludes(describeEnrichment("test", report), "2 websites did not answer");
+
+  // Not again within the day, but after it. A website without a usable icon waits a month.
+  const rows = (hoursAgo: number): SavedLogo[] => [
+    { programme_id: "IDP-01", source: "https://www.example.org/IDP-01", path: null, checked_at: new Date(NOW - hoursAgo * 3_600_000).toISOString(), unreachable: true },
+    { programme_id: "IDP-02", source: "https://www.example.org/IDP-02", path: null, checked_at: new Date(NOW - hoursAgo * 3_600_000).toISOString(), unreachable: false },
+  ];
+  const two = [programme("IDP-01"), programme("IDP-02")];
+  const translated = await Promise.all(two.map(async (item) => ({ programme_id: item.id, source_hash: await sourceHash(textsOf(item)) })));
+  const soon = fakeStore(two, { translations: translated, logos: rows(23) });
+  await enrichAfterSync({ store: soon.store, callModel: translator, fetchFn: web, now: () => NOW });
+  assertEquals(soon.saved.logos, []);
+  const later = fakeStore(two, { translations: translated, logos: rows(25) });
+  await enrichAfterSync({ store: later.store, callModel: translator, fetchFn: web, now: () => NOW });
+  assertEquals(later.saved.logos.map((row) => [row.programme_id, row.path?.slice(0, 7)]), [["IDP-01", "IDP-01-"]]);
 });
