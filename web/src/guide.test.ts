@@ -9,6 +9,7 @@ import {
   canRetry,
   CATEGORIES,
   correctedCount,
+  splitQuestion,
   errorTextKey,
   eventReader,
   groupPoints,
@@ -147,7 +148,7 @@ describe("shownStep", () => {
   });
 
   it("follows the conversation, with one number for the screens that share a step", () => {
-    expect([undefined, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((step) => shownStep(false, step))).toEqual([2, 2, 3, 4, 5, 6, 6, 6, 9, 9]);
+    expect([undefined, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((step) => shownStep(false, step))).toEqual([2, 2, 3, 3, 3, 4, 4, 4, 5, 5]);
   });
 });
 
@@ -156,7 +157,7 @@ describe("screenForStep", () => {
     expect([2, 3, 4, 5, 6, 7, 8, 9].map(screenForStep)).toEqual([
       "chat",
       "analysis",
-      "check",
+      "analysis",
       "choice",
       "recommendations",
       "recommendations",
@@ -208,5 +209,28 @@ describe("the website and the server functions", () => {
       if (general.includes(code)) expect(errorTextKey(code), code).toBe("errorFailed");
       else expect(errorTextKey(code), code).not.toBe("errorFailed");
     }
+  });
+});
+
+describe("the closing question of a guide message", () => {
+  it("is the last paragraph when that ends with a question mark", () => {
+    expect(splitQuestion("You liked explaining.\n\nWhat made that one the best?")).toEqual({
+      before: "You liked explaining.\n\n",
+      question: "What made that one the best?",
+    });
+  });
+
+  it("keeps everything before it, also other paragraphs", () => {
+    const { before, question } = splitQuestion("One.\n\nTwo?\n\nThree? ");
+    expect(before).toBe("One.\n\nTwo?\n\n");
+    expect(question).toBe("Three? ");
+  });
+
+  it("leaves a message of one paragraph as it is", () => {
+    expect(splitQuestion("What were you doing?")).toEqual({ before: "What were you doing?", question: null });
+  });
+
+  it("leaves a message that does not end with a question as it is", () => {
+    expect(splitQuestion("A question?\n\nAnd then a statement.")).toEqual({ before: "A question?\n\nAnd then a statement.", question: null });
   });
 });

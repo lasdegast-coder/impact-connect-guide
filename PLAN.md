@@ -6,6 +6,14 @@ A chat guide that helps students discover which sustainability direction fits th
 
 **Revised on 10 December 2026** after the team's document "Hey Lyra - wel en niet nice" (Valentijn's observations from testing another career tool, plus a nine-step plan for our conversation). The foundation (phases 0 and 1) didn't change. Sections 1, 3 and 4 and phases 2 to 5 now follow the nine steps. The points where the team still has to decide are in section 10, and the plan assumes the recommendation given there.
 
+**Revised on 21 December 2026** after the team's first own test round on the test website (three testers, their notes stay in the team's own folder and not in this repository). Built that day, on the maintainer's computer only until it is deployed to test:
+
+- **The website shows five steps instead of nine**: start, question round, analysis, recommendations, talk to an adviser. Reading the analysis, changing a point and confirming are one screen. "This is right, show my recommendations" confirms and leads straight to the programmes. "This doesn't feel complete yet" offers to talk on with the guide or to book an adviser. The screen in between only shows when the guide reacted to a change. The server still counts nine steps and did not change.
+- The analysis is shorter on the screen: two points next to each other on a wide screen, and the points about time and the practical points are one block that opens on a click. Its title line says the values the search filters on.
+- Small things: the green bar stays in view while scrolling, the guide's closing question is bold, "the guide is writing" became "let me think" with the logo's bridge moving, "Start over" is in the menu, the empty stages of the tracker name the button that fills them, and on the shortlist "View the programme" and "Not for me after all" stand next to each other.
+- **Two changes to the guide's instructions**, which have to pass the conversation test set before they go live: a point says what the quote shows instead of repeating it, and around the middle of the question round the guide says once, unasked, what it has and what it still wants to know. The sentence about correcting "on the next screen" now says "right there".
+- Still open from that round, for the team: asking permission before the team reads a conversation instead of only telling, the names "guide" and "analysis", a mascot, programme logos and backgrounds, descriptions in the student's language, whether ten answers is the right floor for students who write long answers, and how long a conversation is kept. Still to build: changing the search preferences by hand, a reason with each dislike that the next round uses, level as a hard filter, more about a programme on a click, and an explanation of the steps before the student starts.
+
 Related documents:
 - `docs/conversation-design.md`: how the guide talks (the basis for its instructions)
 - `research/jack-observations.md`: what we learned from testing Jack & Jill (private notes, kept out of the repository)
@@ -16,7 +24,7 @@ Related documents:
 
 ## 1. What the first version does
 
-The student goes through nine steps. The guide talks in steps 2 to 4. The other steps are screens with buttons and cards. Step 9 is reachable at every moment through a fixed button.
+The student goes through nine steps. Since 21 December 2026 the website shows them as five (steps 3 to 5 are one screen, and so are steps 6 to 8). The numbers in this plan are the nine of the server. The guide talks in steps 2 to 4. The other steps are screens with buttons and cards. Step 9 is reachable at every moment through a fixed button.
 
 1. **Start.** One screen says what happens with the answers and that the team can read conversations, and the student agrees. Then the student chooses a route:
    - **Island (eiland, on the website this one is called Lost, in Dutch Verdwaald):** "I don't know what I want yet. My interests are unclear or too broad."

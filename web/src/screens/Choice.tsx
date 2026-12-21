@@ -4,8 +4,9 @@ import { type Language, t } from "../i18n";
 import type { Guide } from "../useGuide";
 import { TalkForm } from "./Talk";
 
-// Step 5: the analysis is confirmed. The student chooses to see recommendations, or says they
-// still don't know where they stand, which leads to a conversation with a person.
+// The analysis is confirmed, and the guide reacted to what the student changed. The student reads
+// that, and then chooses to see recommendations, or says they still don't know where they stand,
+// which leads to a conversation with a person. Without a change this screen is skipped.
 export function Choice({ language, guide, reaction, onReply }: { language: Language; guide: Guide; reaction: string | null; onReply: () => void }) {
   const { busy, error } = guide.state;
   const heading = useFocusOnMount<HTMLHeadingElement>();

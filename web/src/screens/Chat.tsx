@@ -1,7 +1,8 @@
 import { type FormEvent, type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
+import { BridgeMark } from "../components/BridgeMark";
 import { Icon } from "../components/Icon";
 import { ErrorNotice } from "../components/Notice";
-import { MAX_MESSAGE_LENGTH } from "../guide";
+import { MAX_MESSAGE_LENGTH, splitQuestion } from "../guide";
 import { type Language, t } from "../i18n";
 import type { Guide } from "../useGuide";
 
@@ -84,7 +85,7 @@ export function Chat({ language, guide, onShowAnalysis }: { language: Language; 
         {messages.map((message) => (
           <div key={message.id} className={`message ${message.role}`}>
             <span className="visually-hidden">{t(language, message.role === "guide" ? "chatGuide" : "chatYou")}: </span>
-            {message.text}
+            {message.role === "guide" ? <GuideText text={message.text} /> : message.text}
           </div>
         ))}
       </div>
@@ -92,7 +93,15 @@ export function Chat({ language, guide, onShowAnalysis }: { language: Language; 
       {/* While the guide writes, the text grows here. Screen readers get the finished message from the list above. */}
       {writing !== null && (
         <div className="message guide writing" aria-hidden="true">
-          {writing === "" ? <span className="dots">{t(language, "chatWriting")}</span> : writing}
+          {writing === "" ? (
+            // The bridge of the logo moves while the guide thinks.
+            <span className="dots">
+              <BridgeMark />
+              {t(language, "chatWriting")}
+            </span>
+          ) : (
+            writing
+          )}
         </div>
       )}
       <p className="visually-hidden" role="status">
@@ -141,5 +150,17 @@ export function Chat({ language, guide, onShowAnalysis }: { language: Language; 
         )}
       </form>
     </div>
+  );
+}
+
+// A message of the guide, with its closing question in bold so it is easy to find.
+function GuideText({ text }: { text: string }) {
+  const { before, question } = splitQuestion(text);
+  if (question === null) return <>{text}</>;
+  return (
+    <>
+      {before}
+      <strong className="message-question">{question}</strong>
+    </>
   );
 }

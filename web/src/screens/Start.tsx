@@ -1,6 +1,7 @@
 import { type FormEvent, useId, useState } from "react";
 import { ErrorNotice } from "../components/Notice";
 import { RoutePanorama } from "../components/RoutePanorama";
+import { STEP_ROWS } from "../components/Steps";
 import { useFocusOnMount } from "../components/focus";
 import { type Route, ROUTES } from "../guide";
 import { type Language, t, type TextKey } from "../i18n";
@@ -51,6 +52,22 @@ function Consent({ language, guide }: { language: Language; guide: Guide }) {
       <p>{t(language, "startIntro")}</p>
       <p>{t(language, "startTime")}</p>
       <p>{t(language, "startAi")}</p>
+
+      {/* The whole way in five steps, before the student starts, so they know what is coming. */}
+      <h3>{t(language, "startStepsTitle")}</h3>
+      <ol className="start-steps">
+        {STEP_ROWS.map((row) => (
+          <li key={row.at}>
+            <span className="start-step-number" aria-hidden="true">
+              {row.at}
+            </span>
+            <span>
+              <strong>{t(language, row.name)}</strong>
+              <span className="start-step-help">{t(language, row.help)}</span>
+            </span>
+          </li>
+        ))}
+      </ol>
 
       <form onSubmit={submit} noValidate>
         <h3>{t(language, "consentTitle")}</h3>

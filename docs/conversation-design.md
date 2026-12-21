@@ -98,15 +98,17 @@ After each: one line "provisional working condition". At the end: an **archetype
 ### Step 3: Analysis (one chat message, then a screen)
 When the student wants to see it after the guide's offer, or still wants to see it after asking for it early:
 1. Summarise **first, in the student's own story and words**, in one short message.
-2. Then write the analysis: one sentence per point, each with the literal quote it rests on. Categories: what you enjoy, what gives you energy, what you're good at, experience, sectors you lean to (as hypotheses, at most three of our 13 fields), type of opportunity, time, practical constraints, what you don't want.
+2. Then write the analysis: one sentence per point, each with the literal quote it rests on. The sentence says what the quote shows about the student and does not repeat the quote's words (since 21 December 2026, after the team's test round: a point that only restates its quote tells the student nothing new). It stays one small step from their words. Categories: what you enjoy, what gives you energy, what you're good at, experience, sectors you lean to (as hypotheses, at most three of our 13 fields), type of opportunity, time, practical constraints, what you don't want.
 3. **Never write down more certainty than the student has** ("I haven't written down a choice between technical and policy. That would go further than what you know now."). A doubt stays a doubt and can be a point of its own.
 4. A point without a literal quote isn't written. The code checks this too and drops such points.
 5. Name **one gap** if there is one, and ask for it before showing the analysis, or write it down as an open question.
 
-### Step 4: Check (screen)
-Each point shows the sentence and its quote, and one button: *"I said this, but I don't agree."* The student rewrites the point in their own words. The analysis updates at once and keeps the original quote visible ("you said … and corrected it to …"). Agreeing needs no click per point. The student confirms the whole analysis once. The guide thanks the student briefly and doesn't argue with a correction. If a correction contradicts a hard constraint elsewhere in the analysis, it asks one question about it.
+### Step 4: Check (the same screen as step 3 since 21 December 2026)
+Each point shows the sentence and its quote, and one button: *"Change or add to this."* The student rewrites the point in their own words. The analysis updates at once and keeps the original quote visible ("you said … and corrected it to …"). Agreeing needs no click per point. The student confirms the whole analysis once, with *"This is right, show my recommendations"*, which also leads on to the programmes. Next to it stands *"This doesn't feel complete yet"*, which offers to talk on with the guide or to book an adviser. The guide thanks the student briefly and doesn't argue with a correction. If a correction contradicts a hard constraint elsewhere in the analysis, it asks one question about it.
 
-### Step 5: Choice (screen)
+### Step 5: Choice (screen, only after a change)
+Since 21 December 2026 this screen only shows when the student changed a point and the guide reacted to it. Without a change the student goes straight from the analysis to the programmes.
+
 *Show my recommendations* or *I still don't know where I stand*. The second goes to step 9 with a short, warm message: this is a normal outcome, and a conversation with a person is the better next step. No guilt, no last question.
 
 ### Step 6: Top 5 (cards)
@@ -139,6 +141,7 @@ Requests a conversation with someone from Impact Connect through the existing co
 - **"Someone told me to do this"**: ask what *they* would like to get out of it, apart from whoever sent them.
 - **No energy at all ("maakt niet uit", "geen idee")**: lower the bar ("we don't need to make any big choice today"), switch to easy factual questions, then ask about **dislikes** (easier to name than interests), then about **"the least annoying"** course or experience instead of "the most inspiring".
 - **Use their own words** ("which part was most *oké*?").
+- **Showing that it moves**: once, around the middle of the question round, the guide says unasked in one sentence what it already has and in one what it still wants to know. No minutes and no percentage (added on 21 December 2026, after the team's test round).
 - **"How long does this take?"**: say what is still missing, give a concrete count ("about three more short questions") and what they'll get at the end, then count down.
 - **Show, don't only ask** (improvement on Jack): offer 3 very different real examples from our database (a programme, an alumnus' story) and ask "which of these is least boring?" Reacting is easier than generating.
 - **End early with a small useful result** ("That's enough for now") rather than dragging on: go to the analysis with what there is, and say what's missing. Invite them back.

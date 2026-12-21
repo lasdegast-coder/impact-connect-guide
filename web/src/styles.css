@@ -441,7 +441,7 @@ button.small-button {
 
 /* The yellow line under the green bar, across the whole screen: the deck of the bridge in the
    logo. It is on every page. Where the student is, is said in words next to the title
-   ("Step 2 of 9"). There was a row of arches under this line, one or more for each step. It
+   ("Step 2 of 5"). There was a row of arches under this line, one or more for each step. It
    took too much of the screen and is gone. */
 .top-line {
   flex: none;
@@ -922,8 +922,40 @@ label.route.selected .route-mark svg {
   margin-top: 1rem;
 }
 
+/* "Let me think": the bridge of the logo moves up and down while the guide thinks. */
 .dots {
+  display: inline-flex;
+  align-items: center;
   color: var(--color-muted);
+}
+
+.dots .bridge-mark {
+  margin-right: 0.55em;
+  color: var(--color-accent);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dots .bridge-mark {
+    animation: guide-thinking 1.6s ease-in-out infinite;
+  }
+}
+
+@keyframes guide-thinking {
+  0%,
+  100% {
+    transform: translateY(0.08em);
+    opacity: 0.5;
+  }
+
+  50% {
+    transform: translateY(-0.12em);
+    opacity: 1;
+  }
+}
+
+/* The question the guide ends a message with, so it is easy to find again. */
+.message-question {
+  font-weight: 600;
 }
 
 .chat .notice-error {
@@ -1099,6 +1131,80 @@ label.route.selected .route-mark svg {
   text-align: left;
 }
 
+/* The analysis uses the width of a wide screen: two points next to each other, so there is
+   less to scroll. The texts above them keep the width that reads well. */
+.page:has(.analysis) {
+  max-width: 56rem;
+}
+
+.page:has(.analysis) > .message,
+.analysis > p {
+  max-width: 40rem;
+}
+
+.analysis .point-group > ul:not(.plain) {
+  display: grid;
+  gap: 0.625rem;
+}
+
+.analysis .point-group .point {
+  margin-bottom: 0;
+}
+
+@container (min-width: 46rem) {
+  .analysis .point-group > ul:not(.plain) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+
+  /* A point that is being changed takes the whole width, so the box to type in has room. */
+  .analysis .point:has(.correction) {
+    grid-column: 1 / -1;
+  }
+}
+
+/* "This doesn't feel complete yet": the two ways on, under a thin line in the same card. */
+.analysis-incomplete {
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--color-border);
+}
+
+/* The practical points: one block that opens on a click. Its title line says the values the
+   search filters on, so they are in view without opening it. */
+.practical-block {
+  margin-top: 1.5rem;
+}
+
+.practical-block summary {
+  padding: 0.875rem 1.25rem;
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  cursor: pointer;
+}
+
+.practical-block summary h3 {
+  display: inline;
+  margin: 0 0.75rem 0 0;
+}
+
+.practical-block summary::marker {
+  color: var(--color-accent);
+}
+
+.practical-line {
+  color: var(--color-muted);
+  font-size: 0.95rem;
+}
+
+.practical-block[open] summary {
+  margin-bottom: 0.75rem;
+}
+
+.practical-block dl.filters {
+  margin-bottom: 0.75rem;
+}
+
 .tag {
   display: inline-block;
   margin-left: 0.5rem;
@@ -1202,8 +1308,14 @@ dialog.dialog::backdrop {
   flex-direction: column;
 }
 
+/* The green bar stays at the top while the page scrolls, so "Book an adviser" is always in
+   reach. The yellow line travels with it, as a shadow of the same height. */
 .top-bar {
   justify-content: flex-start;
+  position: sticky;
+  top: 0;
+  z-index: 25;
+  box-shadow: 0 0.25rem 0 var(--brand-yellow);
 }
 
 .body {
@@ -1277,10 +1389,10 @@ dialog.dialog::backdrop {
   display: none;
 }
 
-/* The menu stays in view while the screen next to it scrolls. */
+/* The menu stays in view while the screen next to it scrolls, under the green bar. */
 .side-nav {
   position: sticky;
-  top: 1rem;
+  top: 5.25rem;
   display: grid;
   gap: 0.25rem;
 }
@@ -1309,6 +1421,17 @@ dialog.dialog::backdrop {
   background: color-mix(in srgb, var(--color-accent) 10%, transparent);
   color: var(--color-accent);
   font-weight: 600;
+}
+
+/* "Start over" stands a little apart from the three screens, and is quieter. */
+.nav-item.nav-restart {
+  margin-top: 0.75rem;
+  color: var(--color-muted);
+  font-weight: 400;
+}
+
+.nav-item.nav-restart:disabled {
+  opacity: 0.5;
 }
 
 /* The button at the bottom of the menu, and the small window it opens. */
@@ -1419,7 +1542,7 @@ dialog.dialog::backdrop {
   background: var(--color-border);
 }
 
-/* The name of the screen at the top of the page, with the small "i" and "Step 2 of 9". */
+/* The name of the screen at the top of the page, with the small "i" and "Step 2 of 5". */
 .page-head {
   position: relative;
   display: flex;
@@ -1805,6 +1928,39 @@ dialog.dialog-wide {
   list-style: none;
 }
 
+/* The five steps on the start screen: a number in a round, the name and one line about it. */
+.start-steps {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0 0 1.5rem;
+  padding: 0;
+  list-style: none;
+}
+
+.start-steps li {
+  display: grid;
+  grid-template-columns: 2rem 1fr;
+  gap: 0.75rem;
+  align-items: start;
+}
+
+.start-step-number {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+  color: var(--color-accent);
+  font-weight: 600;
+}
+
+.start-step-help {
+  display: block;
+  color: var(--color-muted);
+  font-size: 0.95rem;
+}
+
 .how-steps li {
   display: grid;
   grid-template-columns: 12rem 1fr;
@@ -1931,7 +2087,7 @@ dialog.dialog-wide {
 }
 
 /* The yellow line under the green bar lies over the top edge of the picture, so the picture
-   starts right under the green bar. "Step 1 of 9" in the top right corner says where the
+   starts right under the green bar. "Step 1 of 5" in the top right corner says where the
    student is. */
 .film .top-line {
   position: absolute;
@@ -3355,12 +3511,19 @@ dialog.dialog-wide {
   margin-top: 1.25rem;
 }
 
-.rec-card-actions {
+/* The foot of a card: the link to the programme, and on the shortlist "not for me after all"
+   next to it. */
+.rec-foot {
   display: flex;
-  justify-content: flex-end;
-  margin-top: 1rem;
-  padding-top: 0.5rem;
-  border-top: 1px solid var(--color-border);
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem 1.5rem;
+  margin-top: 1.125rem;
+}
+
+.rec-foot .rec-link {
+  margin-top: 0;
 }
 
 .rec-passed {

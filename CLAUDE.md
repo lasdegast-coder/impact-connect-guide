@@ -1,6 +1,6 @@
 # Impact Connect student guide
 
-A chat guide that helps university students (Dutch and English) discover which sustainability direction fits them, then recommends programmes and alumni. The student goes through nine steps (route choice, question round, analysis with quotes, check, top-5 cards with like/dislike, alumni per sector, talk to a person). Scope, phases and the team's pending decisions: `PLAN.md`. How the guide talks: `docs/conversation-design.md`. Commands and structure: `README.md`.
+A chat guide that helps university students (Dutch and English) discover which sustainability direction fits them, then recommends programmes and alumni. The student goes through nine steps (route choice, question round, analysis with quotes, check, top-5 cards with like/dislike, alumni per sector, talk to a person). The server counts those nine. The website shows them as five: start, question round, analysis (with the check and the choice on the same screen), recommendations, talk to a person. Scope, phases and the team's pending decisions: `PLAN.md`. How the guide talks: `docs/conversation-design.md`. Commands and structure: `README.md`.
 
 The person maintaining this is not a professional developer. Explain changes plainly, keep the stack small, and prefer one clear way of doing things over clever abstractions.
 

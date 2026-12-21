@@ -65,10 +65,11 @@ export function useGuide(userId: string | null, backend: Backend): Guide {
     void load(userId, true);
   }, [userId, load]);
 
-  // One request to the guide at a time.
+  // One request to the guide at a time. `chained` is for a request that follows straight on the
+  // answer to another one: the screen then still says "busy" about the first, and that is fine.
   const ask = useCallback(
-    async (body: Record<string, unknown>, options: { studentText?: string; writing: boolean }): Promise<GuideResult> => {
-      if (latest.current.busy) return { ok: false, code: "busy" };
+    async (body: Record<string, unknown>, { chained = false, ...options }: { studentText?: string; writing: boolean; chained?: boolean }): Promise<GuideResult> => {
+      if (latest.current.busy && !chained) return { ok: false, code: "busy" };
       dispatch({ type: "asking", ...options });
       const result = await backend.ask(body, (progress) => dispatch({ type: "progress", progress }));
       dispatch({ type: "answered", result });
@@ -138,6 +139,12 @@ export function useGuide(userId: string | null, backend: Backend): Guide {
       // not worth stopping the student for.
       if (!result.ok && result.conversation && result.conversation.step >= 5) dispatch({ type: "errorCleared" });
       if (result.ok) dispatch({ type: "reaction", text: result.text ?? null });
+      // The student changed nothing, so the guide has nothing to say: straight on to the
+      // programmes. When the guide did react to a change, the student reads that first and
+      // goes on from there.
+      if (result.ok && !result.text) {
+        await ask({ action: "choose", conversation_id: result.conversation?.id ?? conversationId(), choice: "recommendations" }, { writing: false, chained: true });
+      }
     },
 
     async choose(choice) {

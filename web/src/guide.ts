@@ -29,7 +29,10 @@ export type Category = (typeof CATEGORIES)[number];
 export const MAX_MESSAGE_LENGTH = 4_000;
 export const MAX_CORRECTION_LENGTH = 500;
 export const MAX_TALK_MESSAGE_LENGTH = 2_000;
-export const LAST_STEP = 9;
+// The website shows five steps: start, the questions, the analysis, the recommendations and
+// the conversation with an adviser. The server counts nine. Its steps 3 to 5 (analysis, check,
+// choice) are one step on the screen, and so are its steps 6 to 8.
+export const LAST_STEP = 5;
 
 export type Point = {
   id: string;
@@ -183,31 +186,47 @@ export function groupPoints(points: Point[]): { category: Category; points: Poin
     .filter((group) => group.points.length > 0);
 }
 
+// The guide ends most messages with one question in a paragraph of its own. The screen shows
+// that paragraph in bold, so the question is easy to find again. A message of one paragraph, or
+// one that doesn't end with a question, stays as it is.
+export function splitQuestion(text: string): { before: string; question: string | null } {
+  const at = text.lastIndexOf("\n\n");
+  if (at === -1) return { before: text, question: null };
+  const last = text.slice(at + 2);
+  if (!last.trim().endsWith("?")) return { before: text, question: null };
+  return { before: text.slice(0, at + 2), question: last };
+}
+
+// The two kinds of practical point. The analysis screen shows them as one block.
+export const PRACTICAL_CATEGORIES: Category[] = ["time", "practical"];
+
 export function correctedCount(analysis: Analysis | null): number {
   return analysis ? analysis.points.filter((point) => point.corrected_text !== null).length : 0;
 }
 
 // Which screen belongs to a step -----------------------------------------------------------------------
 
-export type Screen = "chat" | "analysis" | "check" | "choice" | "recommendations" | "talk";
+export type Screen = "chat" | "analysis" | "choice" | "recommendations" | "talk";
 
 export function screenForStep(step: number): Screen {
   if (step <= 2) return "chat";
-  if (step === 3) return "analysis";
-  if (step === 4) return "check";
+  // Reading the analysis and changing a point (the server's steps 3 and 4) are one screen.
+  if (step === 3 || step === 4) return "analysis";
+  // Only shown when the guide reacted to a change, so the student can read that first.
   if (step === 5) return "choice";
   if (step >= 9) return "talk";
   return "recommendations"; // steps 6 to 8
 }
 
-// The step number shown in "Step 2 of 9". Before the conversation starts it is step 1. Steps 6 to 8 share one screen for now, and step 9 is the last one.
+// The step number shown in "Step 2 of 5". Before the conversation starts it is step 1.
 export function shownStep(starting: boolean, step: number | undefined): number {
   if (starting) return 1;
   if (step === undefined) return 2;
   const screen = screenForStep(step);
-  if (screen === "recommendations") return 6;
-  if (screen === "talk") return LAST_STEP;
-  return step;
+  if (screen === "chat") return 2;
+  if (screen === "analysis" || screen === "choice") return 3;
+  if (screen === "recommendations") return 4;
+  return LAST_STEP;
 }
 
 // Friendly texts for what can go wrong -----------------------------------------------------------------

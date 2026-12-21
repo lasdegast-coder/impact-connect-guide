@@ -599,19 +599,22 @@ function Shortlist({
         <ol className="rec-list">
           {liked.map((card) => (
             <li key={card.id} className="rec-card">
-              <CardBody language={language} card={card}>
+              <CardBody
+                language={language}
+                card={card}
+                actions={
+                  <button
+                    type="button"
+                    className="link"
+                    aria-label={`${t(language, "listUndoLike")}: ${card.programme.name}`}
+                    onClick={() => onAnswer(card, "dislike")}
+                  >
+                    {t(language, "listUndoLike")}
+                  </button>
+                }
+              >
                 <AlumniFields language={language} card={card} alumni={alumni} onOpen={(field) => onAlumni(card, field)} />
               </CardBody>
-              <div className="rec-card-actions">
-                <button
-                  type="button"
-                  className="link"
-                  aria-label={`${t(language, "listUndoLike")}: ${card.programme.name}`}
-                  onClick={() => onAnswer(card, "dislike")}
-                >
-                  {t(language, "listUndoLike")}
-                </button>
-              </div>
             </li>
           ))}
         </ol>
@@ -774,7 +777,8 @@ function exclusionText(language: Language, exclusion: Exclusion): string {
 // One programme: what it is, why it fits this student, and the practical facts. The facts come
 // from the programmes database. Free text (the description, hours, details) is shown in the
 // language the team wrote it in.
-function CardBody({ language, card, children }: { language: Language; card: Card; children?: ReactNode }) {
+// `actions` is what stands next to the link to the programme, at the foot of the card.
+function CardBody({ language, card, children, actions }: { language: Language; card: Card; children?: ReactNode; actions?: ReactNode }) {
   const { programme } = card;
   const [expanded, setExpanded] = useState(false);
   const about = aboutText(programme);
@@ -854,10 +858,15 @@ function CardBody({ language, card, children }: { language: Language; card: Card
 
       {children}
 
-      {link && (
-        <a className="rec-link" href={link} target="_blank" rel="noreferrer">
-          {t(language, "cardsOpen")}
-        </a>
+      {(link || actions) && (
+        <div className="rec-foot">
+          {link && (
+            <a className="rec-link" href={link} target="_blank" rel="noreferrer">
+              {t(language, "cardsOpen")}
+            </a>
+          )}
+          {actions}
+        </div>
       )}
     </article>
   );

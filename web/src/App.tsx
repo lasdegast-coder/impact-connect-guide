@@ -167,7 +167,7 @@ export function App({ demo }: { demo?: Demo }) {
   const starting = !conversation || conversation.id === startingOverFrom || !student?.consent_given_at;
   // On the step-9 screen the form is already on the page. The button then only scrolls to it.
   const onTalkScreen = !starting && !inChat && screenForStep(conversation.step) === "talk";
-  // "Step 2 of 9" is shown on every screen of the conversation.
+  // "Step 2 of 5" is shown on every screen of the conversation.
   const step = signedIn ? shownStep(starting, conversation?.step) : null;
 
   // Returns whether the student went through with it.
@@ -298,6 +298,20 @@ export function App({ demo }: { demo?: Demo }) {
                   <button type="button" className="nav-item" aria-current={profile ? "page" : undefined} onClick={() => show("profile")}>
                     <Icon name="user" />
                     {t(language, "navProfile")}
+                  </button>
+                )}
+                {/* Back to the first question, with a new conversation. It asks first, because the open one closes. */}
+                {signedIn && !starting && (
+                  <button
+                    type="button"
+                    className="nav-item nav-restart"
+                    disabled={guide.state.busy}
+                    onClick={() => {
+                      if (startOver()) show("guide");
+                    }}
+                  >
+                    <Icon name="restart" />
+                    {t(language, "startOver")}
                   </button>
                 )}
               </nav>
@@ -475,14 +489,23 @@ function CurrentScreen({
   onTracker: () => void;
 }) {
   const step = guide.state.conversation?.step ?? 2;
-  const screen = inChat ? "chat" : screenForStep(step);
+  // "This is right, show my recommendations" is two requests: confirm, then on to the programmes.
+  // The analysis stays on the screen until both are done, so no other screen flashes by.
+  const [continuing, setContinuing] = useState(false);
+  const confirm = async () => {
+    setContinuing(true);
+    try {
+      await guide.confirm();
+    } finally {
+      setContinuing(false);
+    }
+  };
+  const screen = inChat ? "chat" : continuing ? "analysis" : screenForStep(step);
   switch (screen) {
     case "chat":
       return <Chat language={language} guide={guide} onShowAnalysis={inChat ? () => setInChat(false) : undefined} />;
     case "analysis":
-      return <AnalysisScreen key="view" language={language} guide={guide} mode="view" onAddSomething={() => setInChat(true)} />;
-    case "check":
-      return <AnalysisScreen key="check" language={language} guide={guide} mode="check" onAddSomething={() => setInChat(true)} />;
+      return <AnalysisScreen language={language} guide={guide} onAddSomething={() => setInChat(true)} onTalk={onTalk} onConfirm={() => void confirm()} />;
     case "choice":
       return <Choice language={language} guide={guide} reaction={guide.state.reaction} onReply={() => setInChat(true)} />;
     case "recommendations":

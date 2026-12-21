@@ -10,7 +10,7 @@ A chat guide that helps university students discover which sustainability direct
 
 | Part | Where | What it does |
 |---|---|---|
-| Website | `web/`, published to GitHub Pages | Login and the nine steps: chat, analysis, recommendation cards, shortlist. Holds no secrets. It is online twice: the live website at https://lasdegast-coder.github.io/impact-connect-guide/ (built from the branch `main`, talks to the live project) and the test website at https://lasdegast-coder.github.io/impact-connect-guide/test/ (built from the branch `test-site`, talks to the test project, and says "test" in its top bar). |
+| Website | `web/`, published to GitHub Pages | Login and the steps of the guide: chat, analysis, recommendation cards, shortlist. Holds no secrets. It is online twice: the live website at https://lasdegast-coder.github.io/impact-connect-guide/ (built from the branch `main`, talks to the live project) and the test website at https://lasdegast-coder.github.io/impact-connect-guide/test/ (built from the branch `test-site`, talks to the test project, and says "test" in its top bar). |
 | Database | `supabase/migrations/` | Tables and security rules, changed only through migration files |
 | Database tests | `supabase/tests/database/` | Checks the security rules (pgTAP) |
 | Server functions | `supabase/functions/` | The only place with API keys: Claude, the data sync, the requests to the team's Apps Scripts |

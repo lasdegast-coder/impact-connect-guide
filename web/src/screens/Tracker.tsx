@@ -75,7 +75,10 @@ export function Tracker({
                 {stageName(stage)}
                 <span className="tracker-count">{list.length}</span>
               </h2>
-              {list.length === 0 && <p className="empty-box">{t(language, STAGE_TEXTS[stage].empty)}</p>}
+              {list.length === 0 && (
+                // An empty stage names the button that moves a programme into it. The box itself is not a button.
+                <p className="empty-box">{t(language, STAGE_TEXTS[stage].empty, { button: t(language, "trackerMoveTo", { stage: stageName(stage) }) })}</p>
+              )}
               {list.length > 0 && (
                 <ul className="tracker-list">
                   {list.map((item) => (
