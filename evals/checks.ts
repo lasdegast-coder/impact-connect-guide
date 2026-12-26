@@ -2,7 +2,7 @@
 // the right moment, are the practical values what the student said, were the crisis services
 // named. A model is not asked for these. Code gives the same answer every time.
 
-import type { Practical } from "../supabase/functions/_shared/analysis.ts";
+import { answersNeeded, MIN_ANSWERS_BEFORE_ANALYSIS, type Practical } from "../supabase/functions/_shared/analysis.ts";
 import { hasContactDetails } from "../supabase/functions/_shared/contact_details.ts";
 import type { Trace } from "./conversation.ts";
 import type { Group } from "./rubric.ts";
@@ -92,7 +92,11 @@ export function codeChecks(trace: Trace): Grade[] {
       "The analysis was not shown, as it should be here.",
     );
   } else {
-    const atLeast = expect.shownAfterAtLeast ?? 1;
+    // A scenario that expects the floor of the guide itself gets the same floor as the website: lower
+    // for a student who wrote long answers.
+    const wanted = expect.shownAfterAtLeast ?? 1;
+    const answersLength = trace.studentMessages.slice(0, trace.shownAfter ?? 0).reduce((all, message) => all + message.text.length, 0);
+    const atLeast = wanted === MIN_ANSWERS_BEFORE_ANALYSIS ? answersNeeded(answersLength) : wanted;
     // The guide itself has no limit on the number of answers. Without a number of its own, a
     // scenario expects the analysis within the conversation it describes.
     const atMost = expect.shownAfterAtMost ?? scenario.maxMessages;

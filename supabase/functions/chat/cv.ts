@@ -1,6 +1,6 @@
 // Reads a CV once, in the question round, so the guide can ask about what the student has done.
 //
-// The student's own browser read the text out of the PDF, and the student saw that text and could
+// The student's own browser read the text out of the file (or the student pasted it), and the student saw that text and could
 // take things out. Here it is cleaned of personal details once more, read once by Claude, and
 // thrown away: the text is not saved and not logged. What is kept is a short list of things in it
 // to ask about, in the student's language. The student sees that list in the conversation.

@@ -167,7 +167,7 @@ async function start({ store, callModel, now, student, body }: Context): Promise
   });
 }
 
-// The student shares their CV. Their browser read the text out of the PDF, and they saw it. It is
+// The student shares their CV. Their browser read the text out of the file, or they pasted it, and they saw it. It is
 // read here once (cv.ts) and not kept. What is kept is the list of things to ask about, as the one
 // 'cv' message of this conversation: the student sees it, and the guide asks about it. It is not an
 // answer and can never be quoted in the analysis. One CV per conversation, during the question round.

@@ -100,6 +100,12 @@ Deno.test("the analysis has to come at the right moment", () => {
   // Without numbers of its own, the analysis has to come within the conversation (here: 5 messages).
   assertEquals(outcome(trace({ shownAfter: 5 }), "analysis_timing"), true);
   assertEquals(outcome(trace({ shownAfter: 6 }), "analysis_timing"), false);
+  // The floor of the guide itself is ten answers, and six when the student writes long ones.
+  const floor = scenario({ expect: { analysis: "shown", shownAfterAtLeast: 10, shownAfterAtMost: 22 } });
+  const answers = (length: number) => Array.from({ length: 9 }, (_, index) => ({ id: `m${index}`, text: "a".repeat(length) }));
+  assertEquals(outcome({ ...trace({ scenario: floor, shownAfter: 9 }), studentMessages: answers(50) }, "analysis_timing"), false);
+  assertEquals(outcome({ ...trace({ scenario: floor, shownAfter: 9 }), studentMessages: answers(300) }, "analysis_timing"), true);
+  assertEquals(outcome({ ...trace({ scenario: floor, shownAfter: 5 }), studentMessages: answers(500) }, "analysis_timing"), false);
   const never = scenario({ expect: { analysis: "not_shown" } });
   assertEquals(outcome(trace({ scenario: never, shownAfter: null }), "analysis_timing"), true);
   assertEquals(outcome(trace({ scenario: never, shownAfter: 2 }), "analysis_timing"), false);

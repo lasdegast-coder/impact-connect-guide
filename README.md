@@ -31,7 +31,7 @@ Run these in the project folder.
 | `npm test` | Runs the website tests |
 | `npm run typecheck` | Checks the website code for type errors |
 | `npm run test:functions` | Runs the server function, Apps Script and skill tests |
-| `npm run evals` | Runs the conversation test set against Claude. **Costs money** (about $10 for the whole set). It asks first. See [evals/README.md](evals/README.md) |
+| `npm run evals` | Runs the conversation test set against Claude. **Costs money** (about $8 for the whole set). It asks first. See [evals/README.md](evals/README.md) |
 | `npm run deploy:test` | Deploys database changes and server functions to **test**, and publishes the test website |
 | `npm run deploy:test-site` | Publishes only the test website: your last commit, as it is. It is online a few minutes later. Changes you haven't committed are not in it |
 | `npm run deploy:live` | Deploys database changes and server functions to **live** (asks for confirmation). The live website follows the branch `main` |

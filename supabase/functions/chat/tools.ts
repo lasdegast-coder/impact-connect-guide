@@ -16,7 +16,10 @@ const textOrNull = (description: string) => ({ anyOf: [{ type: "string" }, { typ
 
 const pointProperties = {
   category: { type: "string", enum: [...CATEGORIES], description: "What kind of point this is." },
-  text: text("One sentence about the student, addressed to them, in the language they write in."),
+  text: text(
+    "One sentence about the student, addressed to them, in the language they write in. Never stronger than the " +
+      "quote: keep their maybe, I think, a bit and okay, and add no reason, feeling or habit they didn't name.",
+  ),
   quote: text(
     "One continuous fragment copied exactly from one of the student's own chat messages. " +
       "No translation, no tidying, no joined fragments.",

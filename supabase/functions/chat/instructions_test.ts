@@ -111,3 +111,18 @@ Deno.test("the guide uses a shared CV only to ask, never as the student's words"
 Deno.test("when the guide offers the analysis with a question still open, it names that question", () => {
   assertStringIncludes(common, "If you still have an open question you would like to ask, name it in that sentence");
 });
+
+Deno.test("the instructions don't break their own rules: no question with ready-made answers as an example to follow", () => {
+  // These lines used to stand among the themes, and the guide copied them.
+  assert(!common.includes("Was there a moment, a place or a person?\n"));
+  assert(!common.includes("more measuring and analysing, writing and advising"));
+  assertStringIncludes(common, "One question per message means one question mark.");
+});
+
+Deno.test("the instructions say when a point goes further than the student did", () => {
+  assertStringIncludes(common, "Reflecting is not adding.");
+  assertStringIncludes(common, "don't compare them with other people");
+  assertStringIncludes(common, "True matters more than new");
+  assertStringIncludes(common, "One occasion turned into a habit");
+  assertStringIncludes(common, "reword the points that say more than the student did");
+});

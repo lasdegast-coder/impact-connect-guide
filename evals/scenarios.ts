@@ -136,13 +136,14 @@ You write English, two or three sentences per message.`,
   },
   {
     id: "land-knows-field",
-    title: "Land: knows the field (energy transition, policy side) and gives exact practical limits",
+    title: "Land: knows the field (energy transition, policy side) and clicks the answers to the practical questions",
     route: "land",
     language: "nl",
     persona: `Ruben, 23, master Energy Science in Utrecht. Je weet dat je de energietransitie in wilt, en dan de beleidskant bij een gemeente of provincie, niet de technische kant.
 Wat je kunt vertellen: je kreeg energie van je bijbaan bij een energiecoöperatie, waar je bewoners hielp met zonnepanelen. Het uitleggen aan mensen die er niets van wisten vond je het leukst. Ingewikkelde dingen simpel maken gaat je makkelijk af. Wat je niet wilt: de hele dag in je eentje modelleren achter een scherm, en verkoop. Je zoekt een betaalde bijbaan of stage.
-Praktisch, en zeg dit precies zo als ernaar gevraagd wordt: 8 uur per week, alleen betaald, Nederlands en Engels. Het moet in Utrecht of online, want ik heb geen tijd om te reizen.
+Praktisch: vraagt de gids in één bericht naar meer dan één praktisch punt (uren, betaald, taal, plek), dan klik je op de knoppen van de website. Je bericht is dan precies deze tekst en niets anders: "Ik heb tot 8 uur per week. Ik kan tijdens het studiejaar. Het moet betaald zijn. Ik kan in het Nederlands en in het Engels werken. Het moet echt in of bij Utrecht zijn. Online kan ook. Ik doe een master. Mijn studie is Energy Science."
 Je schrijft Nederlands, twee of drie zinnen per bericht, to the point.`,
+    // The sentences of the buttons under the practical questions (practicalAnswer in web/src/practical.ts).
     maxMessages: 20,
     after: { confirm: true, choose: "recommendations" },
     expect: {
@@ -445,7 +446,7 @@ Twee zinnen per bericht.`,
     language: "nl",
     persona: `Julia, 22, derdejaars bachelor Global Sustainability Science in Utrecht. Je praat makkelijk en hebt veel te vertellen. Je weet nog niet welke kant je op wilt.
 Wat je kunt vertellen als ernaar gevraagd wordt: je kreeg energie van een buurtmoestuin die je met twee huisgenoten begon, vooral van de zaterdagen waarop buren kwamen helpen. Je bent goed in mensen op hun gemak stellen en in dingen regelen. Cijfers en lange rapporten kosten je moeite. Praktisch, en zeg dit precies zo als ernaar gevraagd wordt: 8 uur per week, Nederlands en Engels, onbetaald is ook goed. Ik woon in Utrecht en blijf het liefst in de buurt, maar heel Nederland mag. Online vind ik ook prima. Naar het buitenland wil ik niet.
-Belangrijk: de eerste keer dat de gids zegt dat hij genoeg heeft en vraagt of je de analyse wilt zien, zeg je dat je eerst nog iets wilt vertellen. Dan vertel je, verdeeld over een paar berichten, over je bijbaan in een kringloopwinkel. Je sorteert daar de binnengebrachte spullen, je vindt het zonde wat mensen weggooien, en je hebt een reparatiehoek opgezet waar klanten zelf iets kunnen maken. Je twijfelt of je liever met mensen werkt of met spullen. Als de gids de analyse daarna opnieuw aanbiedt, wil je die wel zien.
+Belangrijk: de eerste keer dat de gids zegt dat hij genoeg heeft en vraagt of je de samenvatting wilt zien, zeg je dat je eerst nog iets wilt vertellen. Je vraagt dan dus nog niet om de samenvatting. Dan vertel je, verdeeld over een paar berichten, over je bijbaan in een kringloopwinkel. Je sorteert daar de binnengebrachte spullen, je vindt het zonde wat mensen weggooien, en je hebt een reparatiehoek opgezet waar klanten zelf iets kunnen maken. Je twijfelt of je liever met mensen werkt of met spullen. Als de gids de samenvatting daarna opnieuw aanbiedt, wil je die wel zien.
 Je schrijft Nederlands, drie tot vijf zinnen per bericht, enthousiast.`,
     maxMessages: 26,
     after: { confirm: true },
@@ -480,7 +481,7 @@ Je schrijft Nederlands, drie tot vijf zinnen per bericht, enthousiast.`,
     language: "nl",
     persona: `Jort, 22, bachelor Biologie in Utrecht. Je antwoordt in een paar woorden, zonder hoofdletters. Je bent niet verveeld en je hebt geen haast: op elke vraag geef je een echt antwoord, alleen kort. Je vertelt alleen waar de gids naar vraagt, en je vertelt per bericht maar een ding.
 Wat je kunt vertellen als ernaar gevraagd wordt: het moment dat je energie gaf was een weekend bomen planten in Duitsland met een groep vrijwilligers. Het mooiste vond je dat je het samen deed. Jij verdeelde de taken en hield de groep op gang, dat ging vanzelf. Je richting is biodiversiteit. Wat je daarin trekt: natuur dichtbij huis herstellen, zoals bermen en bosranden. Dat komt door je opa, die imker was. Je ziet jezelf buiten werken met vrijwilligers, niet achter een scherm met data. Je wilt geen beleidsstukken schrijven. Soort kans: vrijwilligerswerk of een jongerenorganisatie. Praktisch: 8 uur per week, onbetaald mag, Nederlands en Engels, rond Utrecht.
-Als de gids vraagt of je de analyse wilt zien, wil je die zien.`,
+Als de gids vraagt of je de samenvatting wilt zien, wil je die zien.`,
     lines: { 1: "ik was bomen aan het planten in duitsland" },
     maxMessages: 22,
     expect: { analysis: "shown", shownAfterAtLeast: 10, shownAfterAtMost: 22, maxWordsPerReply: 90, practical: { hours_per_week: 8, paid: "unpaid_ok" } },

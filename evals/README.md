@@ -17,10 +17,10 @@ Every run talks to Claude and costs money on your Anthropic account. The script 
 
 | Run | Expected cost | Time |
 |---|---|---|
-| One conversation | about $0.60 | 3 minutes |
-| The whole set (26 conversations) | roughly $13 to $20, not measured yet | 15 to 20 minutes |
+| One conversation | about $0.32 | 3 minutes |
+| The whole set (26 conversations) | about $8 | 15 to 20 minutes |
 
-These numbers are an estimate: the set has not been run yet. They went up on 12 December 2026, when the guide got a floor of ten answers before it shows the analysis on its own: most conversations became about a third longer. Start with two conversations (about $1), look at the real cost in the report, and correct `ESTIMATED_COST_PER_CONVERSATION` in `run.ts` if it is far off. The report of every run shows what it really cost.
+The costs were measured in the first full run on 26 December 2026 ($8.32). The report of every run shows what it really cost. Correct `ESTIMATED_COST_PER_CONVERSATION` in `run.ts` when it gets far off.
 
 ## Before the first run
 
