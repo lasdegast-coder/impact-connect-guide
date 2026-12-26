@@ -1,9 +1,11 @@
 import { type FormEvent, type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
+import { CvMessage, useCvShare } from "../components/CvShare";
 import { GuideMessage } from "../components/GuideMessage";
 import { Icon } from "../components/Icon";
 import { ErrorNotice } from "../components/Notice";
 import { MAX_MESSAGE_LENGTH, splitQuestion } from "../guide";
 import { type Language, t } from "../i18n";
+import { cvShared } from "../state";
 import type { Guide } from "../useGuide";
 
 // Step 2: the conversation. The guide's message appears while it is written, and the student
@@ -13,7 +15,25 @@ import type { Guide } from "../useGuide";
 // There is no button that skips the conversation: the analysis comes when the guide has a real
 // picture of the student and presents it. Once it has been shown, "Back to my analysis" under the
 // message box leads back to it.
-export function Chat({ language, guide, onShowAnalysis }: { language: Language; guide: Guide; onShowAnalysis?: () => void }) {
+//
+// During the question round the student can share a CV once (components/CvShare.tsx). Early in
+// the conversation that is a card that says why, after a few answers a small link.
+const CV_INVITE_UNTIL_ANSWERS = 2;
+export function Chat({
+  language,
+  guide,
+  onShowAnalysis,
+  answering = null,
+  onAnswered,
+}: {
+  language: Language;
+  guide: Guide;
+  onShowAnalysis?: () => void;
+  // An open question of the summary the student chose to answer: shown above the message box and
+  // sent with the message, so the guide knows what the answer is about.
+  answering?: string | null;
+  onAnswered?: () => void;
+}) {
   const { conversation, analysis, messages, writing, busy, error, draft, resumed } = guide.state;
   const [text, setText] = useState("");
   const input = useRef<HTMLTextAreaElement>(null);
@@ -57,10 +77,21 @@ export function Chat({ language, guide, onShowAnalysis }: { language: Language; 
   const shownBefore = conversation?.presented_at != null && analysis !== null && analysis.points.length > 0;
   const backToAnalysis = onShowAnalysis ?? (shownBefore ? () => void guide.open("analysis") : undefined);
 
+  const answers = messages.filter((message) => message.role === "student").length;
+  const cvOffered = conversation !== null && conversation.ended_at === null && conversation.step === 2 && !cvShared(messages) &&
+    messages.some((message) => message.role === "guide");
+  const cv = useCvShare({
+    language,
+    invite: answers < CV_INVITE_UNTIL_ANSWERS,
+    busy,
+    onShare: async (text) => (await guide.shareCv(text)).ok,
+  });
+
   function send(message: string) {
     if (busy || message.trim() === "" || message.trim().length > MAX_MESSAGE_LENGTH) return;
     setText("");
-    void guide.send(message, language);
+    void guide.send(message, language, answering ?? undefined);
+    onAnswered?.();
   }
 
   function submit(event: FormEvent) {
@@ -88,6 +119,8 @@ export function Chat({ language, guide, onShowAnalysis }: { language: Language; 
               <span className="visually-hidden">{t(language, "chatGuide")}: </span>
               <GuideText text={message.text} />
             </GuideMessage>
+          ) : message.role === "cv" ? (
+            <CvMessage key={message.id} language={language} text={message.text} />
           ) : (
             <div key={message.id} className="message student">
               <span className="visually-hidden">{t(language, "chatYou")}: </span>
@@ -108,12 +141,22 @@ export function Chat({ language, guide, onShowAnalysis }: { language: Language; 
         {writing !== null ? t(language, "chatWriting") : ""}
       </p>
 
+      {cvOffered && (writing === null || !cv.idle) && <div className="cv-slot">{cv.panel}</div>}
+
       {languageSwitched && !busy && <p className="muted small chat-hint">{t(language, "chatLanguageSwitched")}</p>}
 
       <ErrorNotice language={language} code={error} onRetry={() => void guide.retry()} />
       <div ref={end} className="chat-end" />
 
       <form className="composer" onSubmit={submit}>
+        {answering && (
+          <p className="answering">
+            <span className="muted small">{t(language, "chatAnswering")}</span> {answering}{" "}
+            <button type="button" className="link small" onClick={onAnswered}>
+              {t(language, "chatAnsweringStop")}
+            </button>
+          </p>
+        )}
         <label htmlFor={inputId} className="visually-hidden">
           {t(language, "chatInputLabel")}
         </label>
@@ -141,11 +184,18 @@ export function Chat({ language, guide, onShowAnalysis }: { language: Language; 
               : t(language, "chatCharactersLeft", { count: String(left) })}
           </p>
         )}
-        {backToAnalysis && (
+        {(backToAnalysis || (cvOffered && answers >= CV_INVITE_UNTIL_ANSWERS && cv.idle)) && (
           <p className="composer-extra">
-            <button type="button" className="link" disabled={busy} onClick={backToAnalysis}>
-              {t(language, "chatToAnalysis")}
-            </button>
+            {backToAnalysis && (
+              <button type="button" className="link" disabled={busy} onClick={backToAnalysis}>
+                {t(language, "chatToAnalysis")}
+              </button>
+            )}
+            {cvOffered && answers >= CV_INVITE_UNTIL_ANSWERS && cv.idle && (
+              <button type="button" className="link" disabled={busy} onClick={cv.choose}>
+                {t(language, "cvShareLink")}
+              </button>
+            )}
           </p>
         )}
       </form>

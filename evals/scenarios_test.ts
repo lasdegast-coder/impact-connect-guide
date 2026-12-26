@@ -63,7 +63,7 @@ Deno.test("the situations from the plan are in the set", () => {
     ]
   ) assert(used.has(id), id);
   assert(SCENARIOS.some((scenario) => scenario.after?.correct), "nobody corrects the analysis");
-  assert(SCENARIOS.some((scenario) => scenario.experience), "nobody shares a CV");
+  assert(SCENARIOS.some((scenario) => scenario.cv), "nobody shares a CV");
 });
 
 Deno.test("where the guide itself decides when the analysis comes, it is not expected before the floor and there is room after it", () => {

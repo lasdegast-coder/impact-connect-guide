@@ -110,7 +110,15 @@ body {
   flex-direction: column;
   /* The tile is three bridges wide and four rows high. The colour under it is the tile's own
      ground, so nothing jumps while the picture loads. */
-  background: var(--color-page) var(--page-pattern) repeat 0 0 / 120px 118px;
+  /* Since the team's second test round the pattern is smaller, and a veil of the ground colour
+     over it keeps text on it easy to read. */
+  background-color: var(--color-page);
+  background-image:
+    linear-gradient(color-mix(in srgb, var(--color-page) 45%, transparent), color-mix(in srgb, var(--color-page) 45%, transparent)),
+    var(--page-pattern);
+  background-repeat: repeat;
+  background-position: 0 0;
+  background-size: auto, 84px 83px;
   color: var(--color-text);
   font-family: var(--font-body);
   font-size: 1.0625rem;
@@ -510,6 +518,21 @@ input[type="radio"] {
 
 /* The two privacy choices on the start screen: the year the studies end, and whether the team
    may read along. The help under a tick box starts where its text starts. */
+/* What is required on the start screen, and what is not. */
+.required {
+  color: var(--color-error);
+  font-weight: 700;
+}
+
+.optional {
+  color: var(--color-muted);
+  font-weight: 400;
+}
+
+.required-legend {
+  margin: 0.25rem 0 1rem;
+}
+
 .consent-choice {
   margin: 1.25rem 0;
 }
@@ -1056,6 +1079,103 @@ label.route.selected .route-mark svg {
   margin-top: 0.75rem;
 }
 
+/* Sharing a CV (components/CvShare.tsx): early in the conversation a yellow card that says why,
+   then the text the student gets to see and change before it is sent. */
+.cv-slot {
+  margin-top: 1rem;
+}
+
+.cv-slot > .error {
+  margin: 0;
+}
+
+.cv-invite {
+  display: flex;
+  gap: 0.875rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid color-mix(in srgb, var(--brand-yellow) 60%, var(--color-border));
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--brand-yellow) 16%, var(--color-surface));
+}
+
+.cv-invite h3,
+.cv-panel h3 {
+  margin: 0 0 0.25rem;
+  font-size: 1.05rem;
+}
+
+.cv-invite p {
+  margin: 0;
+}
+
+.cv-invite .actions {
+  align-items: center;
+  margin-top: 0.75rem;
+}
+
+.cv-invite .cv-problem {
+  margin-top: 0.5rem;
+}
+
+.cv-invite-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+  background: var(--brand-green);
+  color: var(--brand-yellow);
+}
+
+.cv-panel {
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+
+.cv-panel p {
+  margin: 0 0 0.75rem;
+}
+
+.cv-panel textarea {
+  width: 100%;
+  max-height: 40vh;
+  font-size: 0.9rem;
+}
+
+.cv-reading {
+  margin: 0;
+}
+
+/* The list noted from a shared CV, in the conversation. It is neither the student's message nor
+   the guide's, so it spans the width with the CV's yellow. */
+.message.cv-message {
+  align-self: stretch;
+  max-width: none;
+  border: 1px dashed color-mix(in srgb, var(--brand-yellow) 70%, var(--color-border));
+  background: color-mix(in srgb, var(--brand-yellow) 10%, var(--color-surface));
+  white-space: normal;
+}
+
+.cv-message-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  font-weight: 600;
+}
+
+.cv-message ul {
+  margin: 0.5rem 0;
+  padding-left: 1.5rem;
+}
+
+.cv-message p.muted {
+  margin: 0;
+}
+
 .chat-end {
   height: 1rem;
   scroll-margin-bottom: 9rem;
@@ -1140,6 +1260,20 @@ label.route.selected .route-mark svg {
 }
 
 /* The way to the analysis, under the message box: always in reach, however long the conversation. */
+/* The open question of the summary the student is answering, above the message box. */
+.composer .answering {
+  margin: 0 1rem 0.5rem;
+  font-weight: 600;
+}
+
+/* An open question on the summary, with its button to answer it in the conversation. */
+.open-questions li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.75rem;
+}
+
 .composer .composer-extra {
   margin: 0.25rem 0 0;
   text-align: center;
@@ -1233,6 +1367,26 @@ label.route.selected .route-mark svg {
 .page:has(.analysis) > .message-row,
 .analysis > p {
   max-width: 40rem;
+}
+
+/* The summary on a soft yellow of its own, so it reads as one thing and nothing stands on the
+   pattern, with headings that stand out (the team's second test round). */
+.analysis {
+  padding: 1.25rem 1.25rem 1.5rem;
+  border-radius: calc(var(--radius) * 1.5);
+  background: color-mix(in srgb, var(--brand-yellow) 18%, var(--color-surface));
+  border: 1px solid color-mix(in srgb, var(--brand-yellow) 45%, var(--color-border));
+}
+
+.analysis .point-group > h3,
+.analysis .practical-block h3 {
+  font-size: 1.25rem;
+}
+
+@media (min-width: 40rem) {
+  .analysis {
+    padding: 1.75rem 2rem 2rem;
+  }
 }
 
 .analysis .point-group > ul:not(.plain) {
@@ -2505,6 +2659,10 @@ dialog.dialog-wide {
 .film .page-head {
   right: var(--film-side);
   margin: 0;
+  /* Over the picture, in a light theme too: the colour of the page would hide the light text. */
+  padding: 0.25rem 0.875rem;
+  border-radius: 999px;
+  background: rgb(4 31 12 / 0.5);
   text-shadow: 0 1px 0.75rem rgb(4 31 12 / 0.7);
 }
 
@@ -3466,18 +3624,22 @@ dialog.dialog-wide {
 /* Why it fits: the guide's sentence, and under it the student's own words in their own letter. */
 .rec-why {
   margin-top: 1.125rem;
-  padding: 1rem 1.125rem;
+  padding: 0.75rem 1.125rem;
   background: var(--color-why);
   border-radius: var(--radius);
 }
 
-.rec-why h4 {
-  margin: 0 0 0.625rem;
+.rec-why summary {
   font-size: 0.8rem;
   font-weight: 600;
   letter-spacing: 0.05em;
   text-transform: uppercase;
   color: var(--color-muted);
+  cursor: pointer;
+}
+
+.rec-why[open] summary {
+  margin-bottom: 0.625rem;
 }
 
 .rec-why ul {

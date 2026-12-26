@@ -59,7 +59,7 @@ export function memoryStore(now: () => Date = () => new Date()): MemoryStore {
       if ([point.text, point.quote, point.corrected_text ?? ""].some(hasContactDetails)) {
         throw new Error(`Refused: point ${number} holds contact details.`);
       }
-      if (point.source === "cv") return;
+      if (point.source !== "message") throw new Error(`Refused: point ${number} does not rest on a message of the student.`);
       const quoted = messages.find((message) =>
         message.id === point.message_id &&
         message.conversation_id === analysis.conversation_id &&
@@ -131,8 +131,12 @@ export function memoryStore(now: () => Date = () => new Date()): MemoryStore {
       if (!conversations.some((conversation) => conversation.id === row.conversation_id)) {
         return Promise.reject(new Error("Refused: the conversation does not exist."));
       }
-      if (row.role === "student" && row.text === null) {
-        return Promise.reject(new Error("Refused: a student message needs text."));
+      if ((row.role === "student" || row.role === "cv") && row.text === null) {
+        return Promise.reject(new Error("Refused: this message needs text."));
+      }
+      // The same as the unique index messages_one_cv_per_conversation: a CV is read once.
+      if (row.role === "cv" && messages.some((message) => message.conversation_id === row.conversation_id && message.role === "cv")) {
+        return Promise.reject(new Error("Refused: this conversation already has a CV."));
       }
       const { usage: _usage, model: _model, ...rest } = row;
       const message: Message = { id: newId(), seq: messages.length + 1, ...copy(rest), created_at: stamp() };

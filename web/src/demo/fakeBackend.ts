@@ -21,7 +21,7 @@ import { moveTo, readTracked, takeOff, type Tracked } from "../tracker";
 const pause = (milliseconds: number) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 const now = () => new Date().toISOString();
 
-const SCRIPT: Record<Language, { welcome: string; second: string; offer: string; more: string; present: string; thanks: string; again: string }> = {
+const SCRIPT: Record<Language, { welcome: string; second: string; offer: string; more: string; present: string; thanks: string; again: string; cv: string }> = {
   nl: {
     welcome:
       "Welkom op de demopagina. Ik ben een nepversie met een paar vaste zinnen: ik lees niet echt wat je typt. Zo kun je de schermen bekijken zonder dat het iets kost. De echte AI van Impact Connect vraagt veel langer door, tot er een goed beeld van je is.\n\nWelk moment in je studie of bijbaan gaf je het laatst energie?",
@@ -33,6 +33,7 @@ const SCRIPT: Record<Language, { welcome: string; second: string; offer: string;
     more: "Dat heb ik erbij gezet. Vertel gerust verder, of zeg het als je de samenvatting wilt zien.",
     thanks: "Dank je, dat is helder. Ik heb het aangepast zoals jij het zegt.",
     again: "Goed dat je het aanvult. Ik heb het erbij gezet.",
+    cv: "Dank je voor je cv. In de demo lees ik het niet echt, dus hierboven staan voorbeelden. De echte AI haalt er een paar dingen uit en vraagt daar meteen naar.\n\nWat vond je het leukst aan je stage?",
   },
   en: {
     welcome:
@@ -45,7 +46,14 @@ const SCRIPT: Record<Language, { welcome: string; second: string; offer: string;
     more: "I've added that. Feel free to go on, or tell me when you want to see the summary.",
     thanks: "Thank you, that's clear. I've changed it to the way you put it.",
     again: "Good that you add that. I've put it in.",
+    cv: "Thank you for your CV. In the demo I don't really read it, so the list above holds examples. The real AI notes a few things from it and asks about them straight away.\n\nWhat did you enjoy most about your internship?",
   },
+};
+
+// What the pretend guide "noted" from a CV. The demo never reads the CV it is given.
+const PRETEND_CV_TOPICS: Record<Language, string[]> = {
+  nl: ["Voorbeeld: stage bij een waterschap, grondwaterstanden gemeten", "Voorbeeld: penningmeester van de studievereniging", "Voorbeeld: bijbaan in een café"],
+  en: ["Example: internship at a water board, measured groundwater levels", "Example: treasurer of the study association", "Example: side job in a café"],
 };
 
 // Ten pretend programmes for the cards: five for the first cards and five for "show more". They
@@ -302,7 +310,7 @@ export function fakeBackend(): Backend {
       conversation_id: conversation!.id,
       version: (analysis?.version ?? 0) + 1,
       route,
-      points: [...(analysis?.points.filter((existing) => existing.source === "cv") ?? []), ...points],
+      points,
       practical_constraints: second ? { hours_per_week: 8, languages: ["Dutch", "English"], locations: ["Netherlands"], paid: "unpaid_ok" } : {},
       avoid: [],
       open_questions: [dutch ? "Direct effect zien, of werken aan beleid voor de lange termijn?" : "Seeing a direct effect, or working on long-term policy?"],
@@ -365,6 +373,16 @@ export function fakeBackend(): Backend {
       conversation = { ...conversation, step: 3, presented_at: conversation.presented_at ?? now() };
       await write(reply, onProgress, true);
       return { ok: true, text: reply, conversation, analysis };
+    }
+
+    if (body.action === "cv") {
+      if (conversation.step !== 2) return { ok: false, code: "not_in_question_round", conversation };
+      if (messages.some((message) => message.role === "cv")) return { ok: false, code: "cv_already_shared", conversation };
+      const topics = PRETEND_CV_TOPICS[conversation.language];
+      messages.push({ id: id("cv"), role: "cv", text: topics.join("\n") });
+      onProgress?.({ type: "cv", topics });
+      await write(lines().cv, onProgress, true);
+      return { ok: true, text: lines().cv, conversation, analysis };
     }
 
     if (body.action === "open") {

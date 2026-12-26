@@ -175,6 +175,7 @@ function PrivacySection({ language, privacy }: { language: Language; privacy?: P
             </div>
           )}
         </Row>
+        <Row title={t(language, "privacyCvTitle")} text={t(language, "privacyCvText")} />
         <Row title={t(language, "privacySendTitle")} text={t(language, "privacySendText")} />
       </div>
       <p className={status === "failed" ? "error small rows-note" : "muted small rows-note"} role="status">

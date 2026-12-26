@@ -236,8 +236,16 @@ describe("the closing question of a guide message", () => {
     expect(question).toBe("Three? ");
   });
 
-  it("leaves a message of one paragraph as it is", () => {
-    expect(splitQuestion("What were you doing?")).toEqual({ before: "What were you doing?", question: null });
+  it("is bold in a message of one paragraph too, from the end of the last statement", () => {
+    expect(splitQuestion("What were you doing?")).toEqual({ before: "", question: "What were you doing?" });
+    expect(splitQuestion("That sounds good. What were you doing? And why?")).toEqual({
+      before: "That sounds good. ",
+      question: "What were you doing? And why?",
+    });
+    expect(splitQuestion("Thanks!\n\nI see. Which part did you like most?")).toEqual({
+      before: "Thanks!\n\nI see. ",
+      question: "Which part did you like most?",
+    });
   });
 
   it("leaves a message that does not end with a question as it is", () => {

@@ -39,6 +39,7 @@ export type Trace = {
   shownAfter: number | null; // how many student messages came before the analysis first appeared
   corrections: { point_id: string; text: string }[]; // what the student rewrote on the check screen
   studentMessages: StudentMessage[]; // exactly as saved, to check the quotes against
+  cvList?: string; // what was noted from a shared CV, one line each
   spend: { guide: Spend; student: Spend };
   seconds: number;
   problem: Problem | null;
@@ -159,13 +160,24 @@ export async function runScenario(scenario: Scenario, models: Models, options: R
   };
 
   try {
-    await askGuide({
-      action: "start",
-      route: scenario.route,
-      language: scenario.language,
-      ...(scenario.experience ? { experience_text: scenario.experience } : {}),
-    });
+    await askGuide({ action: "start", route: scenario.route, language: scenario.language });
     if (!conversation) throw new Stop({ kind: "broken", detail: "The conversation did not start." });
+
+    // The student shares their CV, as with the button on the website. The website reads the text
+    // out of the PDF. Here the text is given as it is.
+    if (scenario.cv) {
+      const id = (conversation as Conversation).id;
+      const at = trace.entries.push({ who: "website", text: "The student shared their CV." });
+      await askGuide({ action: "cv", conversation_id: id, text: scenario.cv });
+      const noted = store.messages.find((message) => message.conversation_id === id && message.role === "cv")?.text;
+      if (noted !== undefined && noted !== null) {
+        trace.cvList = noted;
+        trace.entries.splice(at, 0, {
+          who: "website",
+          text: noted === "" ? "Nothing could be noted from the CV." : `Noted from the CV to ask about, and shown to the student:\n${noted}`,
+        });
+      }
+    }
 
     // The question round: the student answers until the analysis is shown, the student leaves,
     // or the scenario's number of messages is used up. Literal lines are always sent.

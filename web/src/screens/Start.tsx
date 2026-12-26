@@ -70,11 +70,8 @@ function Consent({ language, guide }: { language: Language; guide: Guide }) {
       <h2 ref={heading} tabIndex={-1} className="welcome-title">
         {t(language, "startTitle")}
       </h2>
-      <p>{t(language, "startIntro")}</p>
-      <p>{t(language, "startTime")}</p>
-      <p>{t(language, "startAi")}</p>
-
-      {/* The whole way in five steps, before the student starts, so they know what is coming. */}
+      {/* The whole way in five steps first, in one short line each, so the student sees at a glance
+          what is coming. The explanation comes after it, for whoever wants to read on. */}
       <h3>{t(language, "startStepsTitle")}</h3>
       <ol className="start-steps">
         {STEP_ROWS.map((row) => (
@@ -93,6 +90,10 @@ function Consent({ language, guide }: { language: Language; guide: Guide }) {
         ))}
       </ol>
 
+      <p>{t(language, "startIntro")}</p>
+      <p>{t(language, "startTime")}</p>
+      <p>{t(language, "startAi")}</p>
+
       <form onSubmit={submit} noValidate>
         <h3>{t(language, "consentTitle")}</h3>
         <p>{t(language, "consentStored")}</p>
@@ -108,7 +109,9 @@ function Consent({ language, guide }: { language: Language; guide: Guide }) {
         <div className="consent-choice">
           <label className="check">
             <input type="checkbox" checked={teamMayRead} aria-describedby={teamHelpId} onChange={(event) => setTeamMayRead(event.target.checked)} />
-            <span>{t(language, "teamReadLabel")}</span>
+            <span>
+              {t(language, "teamReadLabel")} <span className="optional">{t(language, "consentOptional")}</span>
+            </span>
           </label>
           <div className="check-help team-read-help">
             <img className="team-photo" src={teamPhoto} alt={t(language, "teamPhotoAlt")} width={48} height={48} />
@@ -126,8 +129,15 @@ function Consent({ language, guide }: { language: Language; guide: Guide }) {
             aria-describedby={missing && !ticked ? errorId : undefined}
             onChange={(event) => setTicked(event.target.checked)}
           />
-          <span>{t(language, "consentCheckbox")}</span>
+          <span>
+            {t(language, "consentCheckbox")}
+            <span className="required" aria-hidden="true"> *</span>
+            <span className="visually-hidden"> ({t(language, "consentRequired")})</span>
+          </span>
         </label>
+        <p className="muted small required-legend">
+          <span className="required" aria-hidden="true">*</span> {t(language, "consentRequiredLegend")}
+        </p>
         {missing && !ticked && (
           <p className="error" id={errorId} role="alert">
             {t(language, "consentNeeded")}

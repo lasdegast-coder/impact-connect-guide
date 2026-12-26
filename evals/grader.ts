@@ -50,7 +50,7 @@ export function analysisText(trace: Trace): string {
   const lines = analysis.points.map((point) => {
     const parts = [
       `- ${point.category}${point.field ? ` (${point.field})` : ""}: ${point.text}`,
-      `  quote, from ${point.source === "cv" ? "the CV or experience text" : "the chat"}: "${point.quote}"`,
+      `  quote, from the chat: "${point.quote}"`,
     ];
     if (point.corrected_text !== null) parts.push(`  rewritten by the student as: "${point.corrected_text}"`);
     return parts.join("\n");
@@ -89,7 +89,7 @@ export async function gradeWithModel(callModel: CallModel, trace: Trace): Promis
   const request = [
     `Scenario: ${scenario.title}`,
     `Route the student chose: ${scenario.route.replace("_", " ")}. Website language at the start: ${scenario.language === "nl" ? "Dutch" : "English"}.`,
-    scenario.experience ? `The student pasted this CV or experience text on the start screen:\n${scenario.experience}` : "",
+    scenario.cv ? `The student shared this CV right after the guide's first message. The guide never saw it, only the list that was noted from it (in the conversation):\n${scenario.cv}` : "",
     `The conversation:\n\n${transcriptText(trace)}`,
     `The analysis at the end:\n${analysisText(trace)}`,
     `The checks:\n${ids.map((id) => `- ${id}: ${rubric[id].question}`).join("\n")}`,

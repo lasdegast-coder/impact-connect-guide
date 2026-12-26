@@ -26,3 +26,8 @@ Deno.test("a CV is cleaned of contact details and other personal data before the
   assert(cleaned.includes("2023 - 2024  Stage Waterschap Rijnland"));
   assertEquals(hasContactDetails(cleaned.split("\n").slice(0, 4).join(" ")), false);
 });
+
+Deno.test("the website cleans with a word in the student's own language", () => {
+  const cleaned = removePersonalDetails("Mail: anna@example.org\nStage Waterschap Rijnland", "[weggehaald]");
+  assertEquals(cleaned, "Mail: [weggehaald]\nStage Waterschap Rijnland");
+});

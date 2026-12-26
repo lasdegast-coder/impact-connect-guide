@@ -54,8 +54,10 @@ export type Point = {
   category: Category;
   text: string; // one sentence, written by the guide
   quote: string; // the student's literal words
-  source: "message" | "cv";
-  message_id: string | null; // the chat message the quote comes from (null for a CV quote)
+  // Always a message of the student. Nothing from a CV becomes a point (chat/cv.ts), and the
+  // database refuses any other source.
+  source: "message";
+  message_id: string | null; // the chat message the quote comes from
   field: string | null; // for "sectors": which of the 13 fields
   corrected_text: string | null; // the student's own wording, if they corrected the point
   corrected_at: string | null;
@@ -320,7 +322,6 @@ export function applyUpdate(
   const drop = (what: string, reason: DropReason) => {
     report.dropped.push({ what, reason, explanation: DROP_EXPLANATIONS[reason] });
   };
-  const cvQuotes = current.points.filter((point) => point.source === "cv").map((point) => point.quote);
 
   // Checks one point from the guide. Returns the point as it may be saved, or the reason it is dropped.
   const check = (given: PointInput, others: Point[]): Omit<Point, "id"> | DropReason => {
@@ -332,20 +333,9 @@ export function applyUpdate(
     if (given.quote.trim() === "") return "empty_quote";
     if (given.quote.length > MAX_QUOTE_LENGTH) return "quote_too_long";
 
-    let source: Point["source"] = "message";
-    let messageId: string | null = null;
-    let quote: string;
     const found = findQuote(given.quote, messages);
-    if (found) {
-      quote = found.quote;
-      messageId = found.message_id;
-    } else {
-      // A point may keep resting on the words of an earlier CV point.
-      const fromCv = cvQuotes.find((cvQuote) => sameWords(cvQuote, given.quote));
-      if (!fromCv) return "quote_not_found";
-      quote = fromCv;
-      source = "cv";
-    }
+    if (!found) return "quote_not_found";
+    const quote = found.quote;
     if (hasContactDetails(text) || hasContactDetails(quote)) return "contact_details";
 
     let field: string | null = null;
@@ -355,7 +345,7 @@ export function applyUpdate(
       if (others.filter((point) => point.category === "sectors").length >= MAX_SECTORS) return "too_many_sectors";
     }
     if (others.some((point) => point.category === category && sameWords(point.text, text))) return "duplicate";
-    return { category, text, quote, source, message_id: messageId, field, corrected_text: null, corrected_at: null };
+    return { category, text, quote, source: "message", message_id: found.message_id, field, corrected_text: null, corrected_at: null };
   };
 
   for (const id of input.remove_point_ids) {
@@ -632,40 +622,6 @@ export function applyCorrection(
       open_questions: [...current.open_questions],
     },
   };
-}
-
-
-// Experience from a CV -------------------------------------------------------------------------------
-
-export type ExperienceCandidate = { text: string; quote: string };
-
-// Points the guide took from a CV or pasted experience. The same rules as in the chat: the quote
-// must be word for word in the text the student gave, and no point holds contact details.
-// `experienceText` is used here and then thrown away. It is never saved.
-export function checkExperiencePoints(candidates: ExperienceCandidate[], experienceText: string): Point[] {
-  const source: StudentMessage[] = [{ id: "experience", text: experienceText }];
-  const points: Point[] = [];
-  for (const candidate of candidates) {
-    if (points.length >= 8) break;
-    const text = candidate.text.trim();
-    if (text === "" || text.length > MAX_POINT_LENGTH || candidate.quote.length > MAX_QUOTE_LENGTH) continue;
-    const found = findQuote(candidate.quote, source);
-    if (!found) continue;
-    if (hasContactDetails(text) || hasContactDetails(found.quote)) continue;
-    if (points.some((point) => sameWords(point.text, text))) continue;
-    points.push({
-      id: `v1p${points.length + 1}`,
-      category: "experience",
-      text,
-      quote: found.quote,
-      source: "cv",
-      message_id: null,
-      field: null,
-      corrected_text: null,
-      corrected_at: null,
-    });
-  }
-  return points;
 }
 
 

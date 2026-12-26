@@ -63,7 +63,8 @@ export function AnalysisScreen({
 }: {
   language: Language;
   guide: Guide;
-  onAddSomething: () => void; // back to the conversation, to tell more
+  // Back to the conversation, to tell more, or to answer one of the open questions.
+  onAddSomething: (question?: string) => void;
   onTalk: () => void; // the form for a conversation with an adviser
   onConfirm: () => void;
 }) {
@@ -96,6 +97,7 @@ export function AnalysisScreen({
             error={error}
             mergePractical
             swipe
+            onAnswer={busy ? undefined : onAddSomething}
             onPreferences={guide.setPreferences}
             onEdit={setEditing}
             onCorrect={async (pointId, text) => {
@@ -121,7 +123,7 @@ export function AnalysisScreen({
           <div className="analysis-incomplete">
             <p>{t(language, "analysisIncompleteHelp")}</p>
             <div className="actions">
-              <button type="button" className="secondary" disabled={busy} onClick={onAddSomething}>
+              <button type="button" className="secondary" disabled={busy} onClick={() => onAddSomething()}>
                 {t(language, "analysisTalkOn")}
               </button>
               <button type="button" className="secondary" disabled={busy} onClick={onTalk}>
@@ -155,6 +157,7 @@ export function AnalysisPoints({
   mergePractical = false,
   swipe = false,
   onPreferences,
+  onAnswer,
 }: {
   language: Language;
   analysis: Analysis;
@@ -170,6 +173,8 @@ export function AnalysisPoints({
   swipe?: boolean;
   // Given on the analysis screen: there the student can set the search preferences by hand.
   onPreferences?: (preferences: Preferences) => Promise<GuideResult>;
+  // Given on the analysis screen: a button next to each open question answers it in the conversation.
+  onAnswer?: (question: string) => void;
 }) {
   const groups = groupPoints(analysis.points);
   const isPractical = (category: Category) => mergePractical && PRACTICAL_CATEGORIES.includes(category);
@@ -216,8 +221,17 @@ export function AnalysisPoints({
       {analysis.open_questions.length > 0 && (
         <section className="point-group">
           <h3>{t(language, "analysisOpenQuestions")}</h3>
-          <ul className="plain">
-            {analysis.open_questions.map((question) => <li key={question}>{question}</li>)}
+          <ul className="plain open-questions">
+            {analysis.open_questions.map((question) => (
+              <li key={question}>
+                <span>{question}</span>
+                {onAnswer && (
+                  <button type="button" className="link" aria-label={`${t(language, "analysisAnswer")}: ${question}`} onClick={() => onAnswer(question)}>
+                    {t(language, "analysisAnswer")}
+                  </button>
+                )}
+              </li>
+            ))}
           </ul>
         </section>
       )}
@@ -299,7 +313,7 @@ function PointText({ language, point }: { language: Language; point: Point }) {
         {corrected && <span className="tag tag-corrected">{t(language, "analysisCorrected")}</span>}
       </p>
       <blockquote>
-        <span className="muted small">{t(language, point.source === "cv" ? "analysisFromCv" : "analysisYouSaid")}</span> “{point.quote}”
+        <span className="muted small">{t(language, "analysisYouSaid")}</span> “{point.quote}”
       </blockquote>
       {corrected && <p className="muted small">{t(language, "analysisGuideWrote", { text: point.text })}</p>}
     </>

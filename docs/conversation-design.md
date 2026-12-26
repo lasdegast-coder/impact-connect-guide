@@ -32,7 +32,7 @@ The student goes through nine steps (`PLAN.md`, section 1). The guide talks in s
   - **Island (eiland, on the website this one is called Lost, in Dutch Verdwaald):** "I don't know what I want yet. My interests are unclear or too broad."
   - **Land (on the website this one is called Crossroads, in Dutch Kruispunt):** "I roughly know what I want. Show me which paths exist in my field."
   - **On track (op koers):** "I know what I'm looking for. Take me to the programmes."
-- No field for experience or a CV. The guide asks about experience in the conversation, so it reaches the analysis in the student's own words (`PLAN.md`, section 10, decision 2).
+- No field for experience or a CV on the start screen. During the question round the website invites the student to share their CV as a PDF. It is read once and not kept, and the guide gets a short list of things in it to ask about, which the student sees too. The guide uses that list to ask about concrete moments, never to conclude what the student likes or is good at, and never quotes it: what reaches the analysis is what the student then tells, in their own words (`PLAN.md`, section 10, decision 2).
 - Language: the screens follow the student's choice (Dutch or English), and the guide opens in that language. In the chat the guide mirrors the student and switches whenever they switch. When the student switches the website to the other language during the conversation, the guide continues in that language from its next message and keeps to it. What was already said stays as it was written: nothing is translated, because the quotes in the analysis must stay literal.
 
 ### Step 2: Question round (chat)

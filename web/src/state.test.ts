@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Analysis, Conversation, Student } from "./guide";
-import { type GuideAction, type GuideState, initialState, lastGuideText, reduce, waitsForGuide } from "./state";
+import { cvShared, type GuideAction, type GuideState, initialState, lastGuideText, reduce, waitsForGuide } from "./state";
 
 const student: Student = {
   id: "s1",
@@ -163,5 +163,30 @@ describe("waitsForGuide", () => {
     expect(waitsForGuide([])).toBe(true);
     expect(waitsForGuide([{ id: "1", role: "student", text: "hoi" }])).toBe(true);
     expect(waitsForGuide([{ id: "1", role: "student", text: "hoi" }, { id: "2", role: "guide", text: "Hoi!" }])).toBe(false);
+  });
+});
+
+describe("sharing a CV", () => {
+  it("shows the list noted from the CV as soon as it arrives, before the guide's answer", () => {
+    const state = walk([
+      { type: "asking", writing: true },
+      { type: "progress", progress: { type: "cv", topics: ["Stage bij een waterschap", "Penningmeester"] } },
+      { type: "progress", progress: { type: "text", delta: "Wat vond je " } },
+      { type: "answered", result: { ok: true, text: "Wat vond je het leukst aan je stage?" } },
+    ], ready);
+    expect(texts(state)).toEqual(["guide: Welkom!", "cv: Stage bij een waterschap\nPenningmeester", "guide: Wat vond je het leukst aan je stage?"]);
+    expect(cvShared(state.messages)).toBe(true);
+    expect(cvShared(ready.messages)).toBe(false);
+  });
+
+  it("a CV that couldn't be read puts nothing in the conversation and nothing in the message box", () => {
+    const state = walk([{ type: "asking", writing: true }, { type: "answered", result: { ok: false, code: "cv_not_read" } }], ready);
+    expect(texts(state)).toEqual(["guide: Welkom!"]);
+    expect(state.draft).toBe("");
+    expect(state.error).toBe("cv_not_read");
+  });
+
+  it("when the guide's answer to the CV didn't come, the conversation waits for it", () => {
+    expect(waitsForGuide([{ id: "1", role: "guide", text: "Welkom!" }, { id: "2", role: "cv", text: "Stage" }])).toBe(true);
   });
 });

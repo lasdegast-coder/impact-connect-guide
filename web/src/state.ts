@@ -98,6 +98,9 @@ export function reduce(state: GuideState, action: GuideAction): GuideState {
       const { progress } = action;
       if (progress.type === "text") return { ...state, writing: (state.writing ?? "") + progress.delta };
       if (progress.type === "reset") return { ...state, writing: "" };
+      if (progress.type === "cv") {
+        return { ...state, messages: [...state.messages, { id: localId("cv"), role: "cv", text: progress.topics.join("\n") }] };
+      }
       // A new conversation was opened: the earlier one is closed, so its messages go.
       if (state.conversation?.id === progress.conversation.id) return { ...state, conversation: progress.conversation };
       return {
@@ -164,7 +167,13 @@ export function lastGuideText(state: GuideState): string | null {
   return null;
 }
 
-// True when the last message is the student's and the guide hasn't answered it.
+// True when the last message is the student's, or the list from their CV, and the guide hasn't
+// answered it.
 export function waitsForGuide(messages: ShownMessage[]): boolean {
-  return messages.length === 0 || messages[messages.length - 1].role === "student";
+  return messages.length === 0 || messages[messages.length - 1].role !== "guide";
+}
+
+// Whether the student already shared a CV in this conversation. One CV per conversation.
+export function cvShared(messages: ShownMessage[]): boolean {
+  return messages.some((message) => message.role === "cv");
 }

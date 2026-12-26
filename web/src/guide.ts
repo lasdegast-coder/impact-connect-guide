@@ -39,7 +39,7 @@ export type Point = {
   category: Category;
   text: string; // the guide's sentence
   quote: string; // the student's literal words
-  source: "message" | "cv";
+  source: "message"; // since 26 December 2026 nothing from a CV becomes a point
   message_id: string | null;
   field: string | null;
   corrected_text: string | null; // the student's own version, when they corrected the point
@@ -128,7 +128,8 @@ export type Conversation = {
   ended_at: string | null;
 };
 
-export type ChatMessage = { id: string; role: "student" | "guide"; text: string };
+// cv: what was noted from a CV the student shared, one line each, to ask about. Not the CV itself.
+export type ChatMessage = { id: string; role: "student" | "guide" | "cv"; text: string };
 
 // A student's row. `team_may_read` and `study_end_year` are the two privacy choices (privacy.ts).
 export type Student = {
@@ -146,7 +147,8 @@ export type Student = {
 export type Progress =
   | { type: "text"; delta: string } // the next piece of the message
   | { type: "reset" } // forget the text so far: the guide starts its message again
-  | { type: "conversation"; conversation: Conversation }; // a new conversation was opened
+  | { type: "conversation"; conversation: Conversation } // a new conversation was opened
+  | { type: "cv"; topics: string[] }; // a shared CV was read: what the guide will ask about
 
 // How a request to the guide ended. `analysis` is left out when the request didn't touch it.
 export type GuideResult =
@@ -217,6 +219,8 @@ export async function readGuideResponse(
       onProgress({ type: "reset" });
     } else if (event.type === "conversation" && event.conversation) {
       onProgress({ type: "conversation", conversation: event.conversation as Conversation });
+    } else if (event.type === "cv" && Array.isArray(event.topics)) {
+      onProgress({ type: "cv", topics: event.topics.filter((topic): topic is string => typeof topic === "string") });
     }
   });
 
@@ -243,15 +247,21 @@ export function groupPoints(points: Point[]): { category: Category; points: Poin
     .filter((group) => group.points.length > 0);
 }
 
-// The guide ends most messages with one question in a paragraph of its own. The screen shows
-// that paragraph in bold, so the question is easy to find again. A message of one paragraph, or
-// one that doesn't end with a question, stays as it is.
+// The guide ends most messages with a question. The screen shows it in bold, every time, so it is
+// easy to find again: the question sentences at the end of the last paragraph, whether they stand
+// on their own line or not. A message that doesn't end with a question stays as it is.
 export function splitQuestion(text: string): { before: string; question: string | null } {
-  const at = text.lastIndexOf("\n\n");
-  if (at === -1) return { before: text, question: null };
-  const last = text.slice(at + 2);
-  if (!last.trim().endsWith("?")) return { before: text, question: null };
-  return { before: text.slice(0, at + 2), question: last };
+  if (!text.trimEnd().endsWith("?")) return { before: text, question: null };
+  const paragraph = text.lastIndexOf("\n\n");
+  let start = paragraph === -1 ? 0 : paragraph + 2;
+  // The question starts after the last sentence of the paragraph that is not a question.
+  const statementEnd = /[.!:…]["'”’)]*\s+/g;
+  const last = text.slice(start);
+  let found: RegExpExecArray | null;
+  let after = 0;
+  while ((found = statementEnd.exec(last)) !== null) after = found.index + found[0].length;
+  start += after;
+  return { before: text.slice(0, start), question: text.slice(start) };
 }
 
 // The two kinds of practical point. The analysis screen shows them as one block.
@@ -300,6 +310,9 @@ const ERROR_TEXTS: Record<string, TextKey> = {
   contact_details: "errorContactDetails",
   nothing_to_share: "errorNothingToShare",
   delivery_failed: "errorDeliveryFailed",
+  cv_not_read: "errorCvNotRead",
+  cv_already_shared: "errorCvAlreadyShared",
+  not_in_question_round: "errorNotInQuestionRound",
 };
 
 export function errorTextKey(code: string): TextKey {

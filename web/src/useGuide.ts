@@ -19,7 +19,10 @@ export type Guide = {
   setPrivacy(changes: Partial<PrivacyChoices>): Promise<boolean>;
   start(route: Route, language: Language): Promise<GuideResult>;
   // `language` is the language the website is in now: the guide follows it when it changed.
-  send(text: string, language: Language): Promise<void>;
+  // `answering` is the open question of the analysis the student answers, when they chose one.
+  send(text: string, language: Language, answering?: string): Promise<void>;
+  // The text of a CV the student saw and chose to share. It is read once and not kept.
+  shareCv(text: string): Promise<GuideResult>;
   retry(): Promise<void>;
   open(screen: "analysis" | "check"): Promise<void>;
   correct(pointId: string, text: string): Promise<GuideResult>;
@@ -119,10 +122,19 @@ export function useGuide(userId: string | null, backend: Backend): Guide {
       return ask({ action: "start", route, language }, { writing: true });
     },
 
-    async send(text, language) {
+    async send(text, language, answering) {
       const message = text.trim();
       if (message === "" || !conversationId()) return;
-      await ask({ action: "message", conversation_id: conversationId(), text: message, language }, { studentText: message, writing: true });
+      await ask(
+        { action: "message", conversation_id: conversationId(), text: message, language, ...(answering ? { answering } : {}) },
+        { studentText: message, writing: true },
+      );
+    },
+
+    shareCv(text) {
+      const cv = text.trim();
+      if (cv === "" || !conversationId()) return Promise.resolve({ ok: false, code: "invalid_request" });
+      return ask({ action: "cv", conversation_id: conversationId(), text: cv }, { writing: true });
     },
 
     // "Try again" after a failure. First look at what was really saved: the answer may have

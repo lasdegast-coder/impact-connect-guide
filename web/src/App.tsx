@@ -555,12 +555,33 @@ function CurrentScreen({
       setContinuing(false);
     }
   };
+  // The open question of the summary the student chose to answer, shown above the message box.
+  const [answering, setAnswering] = useState<string | null>(null);
   const screen = inChat ? "chat" : continuing ? "analysis" : screenForStep(step);
   switch (screen) {
     case "chat":
-      return <Chat language={language} guide={guide} onShowAnalysis={inChat ? () => setInChat(false) : undefined} />;
+      return (
+        <Chat
+          language={language}
+          guide={guide}
+          answering={answering}
+          onAnswered={() => setAnswering(null)}
+          onShowAnalysis={inChat ? () => (setAnswering(null), setInChat(false)) : undefined}
+        />
+      );
     case "analysis":
-      return <AnalysisScreen language={language} guide={guide} onAddSomething={() => setInChat(true)} onTalk={onTalk} onConfirm={() => void confirm()} />;
+      return (
+        <AnalysisScreen
+          language={language}
+          guide={guide}
+          onAddSomething={(question) => {
+            setAnswering(question ?? null);
+            setInChat(true);
+          }}
+          onTalk={onTalk}
+          onConfirm={() => void confirm()}
+        />
+      );
     case "choice":
       return <Choice language={language} guide={guide} reaction={guide.state.reaction} onReply={() => setInChat(true)} />;
     case "recommendations":

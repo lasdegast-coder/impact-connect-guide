@@ -44,9 +44,9 @@ export async function loadEverything(userId: string): Promise<Loaded> {
 
   const id = (conversation.data as Conversation).id;
   const [messages, analysis] = await Promise.all([
-    // Only what was said: the student's messages and the guide's. Rows without text are the
-    // guide's bookkeeping.
-    supabase.from("messages").select("id, role, text").eq("conversation_id", id).in("role", ["student", "guide"]).not("text", "is", null).order("seq"),
+    // Only what was said: the student's messages and the guide's, and the list noted from a CV
+    // the student shared. Rows without text are the guide's bookkeeping.
+    supabase.from("messages").select("id, role, text").eq("conversation_id", id).in("role", ["student", "guide", "cv"]).not("text", "is", null).order("seq"),
     supabase.from("analyses").select("*").eq("conversation_id", id).order("version", { ascending: false }).limit(1).maybeSingle(),
   ]);
   if (messages.error) throw messages.error;

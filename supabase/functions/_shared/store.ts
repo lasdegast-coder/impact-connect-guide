@@ -34,8 +34,9 @@ export type Conversation = {
 };
 
 // student: typed by the student. guide: written by Claude. tool_result: the answer to a tool
-// call. note: something the website tells the guide.
-export type MessageRole = "student" | "guide" | "tool_result" | "note";
+// call. note: something the website tells the guide. cv: what was noted from a CV the student
+// shared, to ask about (chat/cv.ts). It is never an answer and never quoted.
+export type MessageRole = "student" | "guide" | "tool_result" | "note" | "cv";
 
 export type Message = {
   id: string;

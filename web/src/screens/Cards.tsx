@@ -1186,8 +1186,9 @@ function CardBody({
         </p>
       )}
 
-      <div className="rec-why">
-        <h4>{t(language, "cardsWhy")}</h4>
+      {/* Folded away: not every student wants to read it, and it is one click away. */}
+      <details className="rec-why">
+        <summary>{t(language, "cardsWhy")}</summary>
         <ul>
           {card.why.map((line) => (
             <li key={line.point_id}>
@@ -1200,7 +1201,7 @@ function CardBody({
             </li>
           ))}
         </ul>
-      </div>
+      </details>
 
       <dl className="rec-facts">
         {facts.map((fact) => (

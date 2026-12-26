@@ -1,14 +1,15 @@
 // The chat function: everything the website asks of the guide.
 //
-//   start       a new conversation: route, language and (optionally) a CV or experience text
+//   start       a new conversation: route and language
 //   message     the student says something, the guide answers
+//   cv          the student shares their CV in the question round, the guide asks about it (cv.ts)
 //   retry       the guide's answer failed, try that turn again
 //   open        go to the analysis screen (step 3) or the check screen (step 4)
 //   correct     the student rewrites one point of the analysis in their own words
 //   confirm     the student confirms the analysis (step 5)
 //   choose      "show my recommendations" (step 6) or "I still don't know where I stand" (step 9)
 //
-// start, message, retry and confirm answer as a stream, so the guide's text appears while
+// start, message, cv, retry and confirm answer as a stream, so the guide's text appears while
 // it is written. The others answer with JSON.
 //
 // Rules that are checked here, in code:
@@ -29,9 +30,7 @@ import {
   applyCorrection,
   applyPreferences,
   parsePreferences,
-  emptyDraft,
   MAX_CORRECTION_LENGTH,
-  type Point,
   type Route,
   ROUTES,
 } from "../_shared/analysis.ts";
@@ -41,7 +40,7 @@ import { corsHeaders } from "../_shared/cors.ts";
 import { type Send, streamResponse } from "../_shared/sse.ts";
 import type { Conversation, Language, Store, Student } from "../_shared/store.ts";
 import { loadHistory, runGuideTurn, websiteNote } from "./conversation.ts";
-import { readExperience } from "./experience.ts";
+import { cvNote, MAX_CV_LENGTH, readCv } from "./cv.ts";
 import { languageName } from "./instructions.ts";
 
 export type ChatDependencies = {
@@ -58,7 +57,6 @@ export const DAILY_REPLY_LIMIT = 200; // answers from Claude to one student (mes
 export const DAILY_CONVERSATION_LIMIT = 5; // new conversations by one student
 export const CONVERSATION_MESSAGE_LIMIT = 80; // messages from the student in one conversation
 export const MAX_MESSAGE_LENGTH = 4_000;
-export const MAX_EXPERIENCE_LENGTH = 20_000;
 const MAX_REQUEST_LENGTH = 100_000;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -117,6 +115,8 @@ async function handle(request: Request, dependencies: ChatDependencies): Promise
       return start(context);
     case "message":
       return message(context);
+    case "cv":
+      return cv(context);
     case "retry":
       return retry(context);
     case "open":
@@ -141,9 +141,6 @@ async function start({ store, callModel, now, student, body }: Context): Promise
   const route = ROUTES.find((known) => known === body.route);
   const language = (["nl", "en"] as const).find((known) => known === body.language);
   if (!route || !language) return refuse(400, "invalid_request");
-  const experience = body.experience_text === undefined ? "" : cleanText(body.experience_text);
-  if (experience === null) return refuse(400, "invalid_request");
-  if (experience.length > MAX_EXPERIENCE_LENGTH) return refuse(400, "too_long");
 
   if (
     await store.countConversationsSince(student.id, dayAgo(now)) >= DAILY_CONVERSATION_LIMIT ||
@@ -157,46 +154,58 @@ async function start({ store, callModel, now, student, body }: Context): Promise
     const conversation = await store.createConversation({ student_id: student.id, route, language });
     send({ type: "conversation", conversation });
 
-    // The CV or experience text is read once, here, and not kept.
-    let experienceRead: Awaited<ReturnType<typeof readExperience>> | null = null;
-    let experienceFailed = false;
-    if (experience !== "") {
-      try {
-        experienceRead = await readExperience(callModel, experience, language);
-        if (experienceRead.points.length > 0) {
-          await store.addAnalysis({
-            ...emptyDraft(),
-            points: experienceRead.points,
-            conversation_id: conversation.id,
-            version: 1,
-            route,
-            written_by: "guide",
-            confirmed_at: null,
-          });
-        }
-      } catch (error) {
-        // The conversation starts anyway. The student can tell their experience in the chat.
-        if (!(error instanceof ModelError)) {
-          console.error(`chat: reading the experience failed: ${error instanceof Error ? error.message : String(error)}`);
-        }
-        experienceRead = null;
-        experienceFailed = true;
-      }
-    }
-
-    const note = firstNote(conversation, experience === "" ? null : experienceRead?.points ?? []);
+    const note = firstNote(conversation);
     await store.addMessage({
       conversation_id: conversation.id,
       role: "note",
       text: note,
       blocks: websiteNote(note),
       step: conversation.step,
-      // What reading the CV cost is kept with this note, so the cost per conversation is complete.
-      model: experienceRead?.model,
-      usage: experienceRead?.usage,
     });
 
-    await guideTurn({ store, callModel, now, send, conversation }, { experience_read: experience === "" ? null : !experienceFailed });
+    await guideTurn({ store, callModel, now, send, conversation });
+  });
+}
+
+// The student shares their CV. Their browser read the text out of the PDF, and they saw it. It is
+// read here once (cv.ts) and not kept. What is kept is the list of things to ask about, as the one
+// 'cv' message of this conversation: the student sees it, and the guide asks about it. It is not an
+// answer and can never be quoted in the analysis. One CV per conversation, during the question round.
+async function cv({ store, callModel, now, student, body }: Context): Promise<Response> {
+  const text = cleanText(body.text);
+  if (text === null || text === "") return refuse(400, "invalid_request");
+  if (text.length > MAX_CV_LENGTH) return refuse(400, "too_long");
+  const found = await ownConversation(store, student, body.conversation_id);
+  if (found instanceof Response) return found;
+  const conversation = found;
+  if (conversation.step !== 2) return refuse(409, "not_in_question_round");
+  if (await overDailyLimit(store, student, now)) return refuse(429, "daily_limit");
+  const rows = await loadHistory(store, conversation);
+  if (rows.some((row) => row.role === "cv")) return refuse(409, "cv_already_shared");
+
+  return streamResponse(async (send) => {
+    let read: Awaited<ReturnType<typeof readCv>>;
+    try {
+      read = await readCv(callModel, text, conversation.language);
+    } catch (error) {
+      if (!(error instanceof ModelError)) throw error;
+      // Nothing was kept, so the student can try again.
+      send({ type: "error", code: "cv_not_read", conversation });
+      return;
+    }
+    await store.addMessage({
+      conversation_id: conversation.id,
+      role: "cv",
+      text: read.topics.join("\n"),
+      blocks: websiteNote(cvNote(read.topics)),
+      step: conversation.step,
+      // What reading the CV cost is kept with this message, so the cost per conversation is complete.
+      model: read.model,
+      usage: read.usage,
+    });
+    // The student sees the list straight away, while the guide writes.
+    send({ type: "cv", topics: read.topics });
+    await guideTurn({ store, callModel, now, send, conversation }, { cv_topics: read.topics });
   });
 }
 
@@ -211,14 +220,31 @@ async function message({ store, callModel, now, student, body }: Context): Promi
   if (found instanceof Response) return found;
   let conversation = found;
 
+  // The open question of the analysis this message answers, when the student clicked "Answer" next
+  // to it. Only a question that is in the analysis counts, so nothing else reaches the guide this way.
+  if (body.answering !== undefined && typeof body.answering !== "string") return refuse(400, "invalid_request");
+
   if (await overDailyLimit(store, student, now)) return refuse(429, "daily_limit");
   const rows = await loadHistory(store, conversation);
   const answersGiven = rows.filter((row) => row.role === "student").length + 1;
   if (answersGiven > CONVERSATION_MESSAGE_LIMIT) return refuse(429, "conversation_limit");
+  const answering = typeof body.answering === "string"
+    ? (await store.latestAnalysis(conversation.id))?.open_questions.find((question) => question === body.answering) ?? null
+    : null;
 
   return streamResponse(async (send) => {
     // A new message always continues the conversation, also from the analysis or a later screen.
     if (conversation.step !== 2) conversation = await store.updateConversation(conversation.id, { step: 2 });
+    if (answering !== null) {
+      const note = `The student answers this open question of their analysis with the next message: "${answering}"`;
+      await store.addMessage({
+        conversation_id: conversation.id,
+        role: "note",
+        text: note,
+        blocks: websiteNote(note),
+        step: conversation.step,
+      });
+    }
     await store.addMessage({
       conversation_id: conversation.id,
       role: "student",
@@ -289,7 +315,7 @@ async function retry({ store, callModel, now, student, body }: Context): Promise
     }
     if (rows.length === 0) {
       // The start itself broke off before anything was written.
-      const note = firstNote(conversation, null);
+      const note = firstNote(conversation);
       await store.addMessage({
         conversation_id: conversation.id,
         role: "note",
@@ -403,27 +429,13 @@ async function choose({ store, student, body }: Context): Promise<Response> {
 
 // Helpers ---------------------------------------------------------------------------------------------
 
-// What the guide is told when a conversation starts. `experiencePoints` is null when the student
-// shared no CV or experience text, and an empty list when nothing could be recorded from it.
-function firstNote(conversation: Conversation, experiencePoints: Point[] | null): string {
-  const lines = [
+// What the guide is told when a conversation starts.
+function firstNote(conversation: Conversation): string {
+  return [
     `A new conversation starts. Route chosen by the student: ${conversation.route.replace("_", " ")}. ` +
     `Website language: ${languageName(conversation.language)}.`,
-  ];
-  if (experiencePoints && experiencePoints.length > 0) {
-    lines.push(
-      "The student shared a CV or experience text on the start screen. The text itself is not kept. " +
-        "These points were recorded from it and are in the analysis:",
-      ...experiencePoints.map((point) => `- ${point.id} (${point.category}): ${point.text}`),
-    );
-  } else if (experiencePoints) {
-    lines.push(
-      "The student shared a CV or experience text on the start screen, but nothing could be recorded from " +
-        "it. Tell them so in one sentence and ask about their experience in the chat when it fits.",
-    );
-  }
-  lines.push("Write your first message now.");
-  return lines.join("\n");
+    "Write your first message now.",
+  ].join("\n");
 }
 
 // Runs the guide's turn inside a stream and ends it with a "done" event (or an "error" event when

@@ -7,7 +7,7 @@
 // Every run talks to Claude and costs money. The script says how much it expects and asks first.
 
 import { type CallModel, GUIDE_MODEL, localClaudeCaller, SMALL_MODEL } from "../supabase/functions/_shared/claude.ts";
-import { EXPERIENCE_RULES, systemPrompt } from "../supabase/functions/chat/instructions.ts";
+import { CV_RULES, systemPrompt } from "../supabase/functions/chat/instructions.ts";
 import { ROUTES } from "../supabase/functions/_shared/analysis.ts";
 import { codeChecks } from "./checks.ts";
 import { metered, runScenario } from "./conversation.ts";
@@ -71,7 +71,7 @@ export async function runAll(
 
 // A short code that changes whenever the guide's instructions change, so scores can be compared.
 export async function instructionsVersion(): Promise<string> {
-  const text = JSON.stringify([ROUTES.map((route) => systemPrompt(route)), EXPERIENCE_RULES]);
+  const text = JSON.stringify([ROUTES.map((route) => systemPrompt(route)), CV_RULES]);
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
   return [...new Uint8Array(digest)].slice(0, 4).map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
