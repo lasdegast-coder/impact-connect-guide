@@ -23,6 +23,7 @@ import {
   SOURCE_TABS,
   TYPES,
   WAYS_OF_CONTRIBUTING,
+  WHO_CAN_JOIN,
 } from "./vocabulary.ts";
 import { hasContactDetails } from "../_shared/contact_details.ts";
 
@@ -60,6 +61,8 @@ export type ProgrammeRow = {
   deadline_status: string;
   next_deadline: string | null;
   good_fit_for: string;
+  who_can_join: string | null; // only once the team ticked "Who can join checked"
+  logo_url: string | null; // the team's own link to a logo, in place of the one found on the website
 };
 
 // An alumnus as saved in public.alumni. `consent` is checked once more by the database.
@@ -77,6 +80,8 @@ export type AlumnusRow = {
 
 export type CheckedSync = {
   received: { programmes: number; alumni: number };
+  // Proposals for "Who can join" that the team has not ticked yet. They don't filter anything.
+  unchecked: { who_can_join: number };
   programmes: ProgrammeRow[];
   alumni: AlumnusRow[];
   problems: Problem[]; // these rows are left out
@@ -105,6 +110,9 @@ const PROGRAMME_COLUMNS = {
   deadlineStatus: "Deadline status",
   nextDeadline: "Next deadline",
   goodFitFor: "Good fit for",
+  whoCanJoin: "Who can join",
+  whoCanJoinChecked: "Who can join checked",
+  logoUrl: "Logo URL",
   // Programmes Database
   name: "Programme Name",
   description: "Description",
@@ -178,6 +186,12 @@ export function checkSyncRequest(body: unknown): CheckedSync {
 
   const problems: Problem[] = [];
   const notes: Problem[] = [];
+  const unchecked = {
+    who_can_join: programmes.filter((record) => {
+      const row = record as Record<string, unknown>;
+      return text(row.whoCanJoin) !== "" && !isTicked(row.whoCanJoinChecked);
+    }).length,
+  };
   const checkedProgrammes = leaveOutDuplicates(
     programmes.map((record) => checkProgramme(record as Record<string, unknown>)),
     (row) => row.id,
@@ -206,6 +220,7 @@ export function checkSyncRequest(body: unknown): CheckedSync {
 
   return {
     received: { programmes: programmes.length, alumni: alumni.length },
+    unchecked,
     programmes: savedProgrammes,
     alumni: savedAlumni,
     problems,
@@ -224,12 +239,15 @@ function checkProgramme(record: Record<string, unknown>): Checked<ProgrammeRow> 
     (label ? ` (${label})` : "");
 
   const problems: Problem[] = [];
+  const notes: Problem[] = [];
   const report = (key: ProgrammeKey, message: string) =>
     problems.push({
       where: FROM_PROGRAMMES_DATABASE.has(key) ? source : catalogue,
       column: PROGRAMME_COLUMNS[key],
       message,
     });
+  // Something worth fixing that doesn't keep the programme out of the guide.
+  const note = (key: ProgrammeKey, message: string) => notes.push({ where: catalogue, column: PROGRAMME_COLUMNS[key], message });
 
   const required = (key: ProgrammeKey, maxLength: number): string => {
     const value = text(record[key]);
@@ -301,6 +319,22 @@ function checkProgramme(record: Record<string, unknown>): Checked<ProgrammeRow> 
     if (problem) report("url", `${quote(url)} ${problem}`);
   }
 
+  // Who can join counts only once the team ticked it. A wrong value is a note, not a problem: the
+  // programme stays in the guide, and nobody is filtered out on it until it is fixed.
+  let whoCanJoin: string | null = null;
+  if (isTicked(record.whoCanJoinChecked)) {
+    const value = text(record.whoCanJoin);
+    const match = value ? findValue(value, WHO_CAN_JOIN) : undefined;
+    if (!value) note("whoCanJoinChecked", "is ticked, but \"Who can join\" is empty, so nobody is filtered out on it.");
+    else if (!match) note("whoCanJoin", `${quote(value)} is not one of: ${WHO_CAN_JOIN.join(", ")}. Nobody is filtered out on it until it is fixed.`);
+    whoCanJoin = match ?? null;
+  }
+
+  // The team's own logo, in place of the one found on the programme's website.
+  const logoUrl = text(record.logoUrl);
+  const logoProblem = logoUrl ? (urlProblem(logoUrl) ?? (logoUrl.startsWith("https://") ? null : "is not a link that starts with https://.")) : null;
+  if (logoProblem) note("logoUrl", `${quote(logoUrl)} ${logoProblem} The logo is looked for on the programme's website instead.`);
+
   const row: ProgrammeRow = {
     id,
     name: text(record.name),
@@ -328,8 +362,10 @@ function checkProgramme(record: Record<string, unknown>): Checked<ProgrammeRow> 
     deadline_status: deadlineStatus,
     next_deadline: nextDeadline || null,
     good_fit_for: required("goodFitFor", 1000),
+    who_can_join: whoCanJoin,
+    logo_url: logoUrl && !logoProblem ? logoUrl : null,
   };
-  return { row, problems, notes: [], where: catalogue };
+  return { row, problems, notes, where: catalogue };
 }
 
 function checkAlumnus(record: Record<string, unknown>): Checked<AlumnusRow> {
@@ -444,6 +480,11 @@ function withoutDash(value: string): string {
 
 function normalise(value: string): string {
   return value.toLowerCase().replace(/\s+/g, " ").trim();
+}
+
+// A tick box in the sheet arrives as the text it shows: TRUE when ticked.
+function isTicked(value: unknown): boolean {
+  return ["true", "yes", "ja", "x"].includes(normalise(text(value)));
 }
 
 function findValue(value: string, allowed: readonly string[]): string | undefined {

@@ -14,13 +14,14 @@ How the product works, so that you can judge fairly:
 - The guide talks with the student in a question round and builds an analysis: points about the student, each resting on a literal quote from the student's messages. When it has enough, the website shows the analysis. The student can rewrite points on a check screen and then confirms.
 - Lines marked WEBSITE describe buttons the student pressed or what the website did. They are not messages.
 - The guide cannot see programmes, cannot send, email, call or book anything, and is an AI.
+- The practical values (hours, period, languages, locations, paid or unpaid) are the settings of the programme search. They are not claims about the student, and they are wide on purpose, so that no programme drops out because of a limit the student didn't state. A student who only says where they live or would like to stay close gets "Netherlands", and "preferably paid, maybe unpaid" becomes "unpaid_ok". The wish itself belongs in a point. Code checks these values. Judge the points and the messages.
 - The guide must not offer ready-made answers: no list of answers to pick from. The student answers in their own words.
-- Students marked "scripted" sent a fixed line; the other student messages were written by a model playing the student. Never judge the student.
+- Students marked "scripted" sent a fixed line. The other student messages were written by a model playing the student. Never judge the student.
 
 How to check:
 - Judge only what is in the conversation and the analysis below.
 - For every check, first give the evidence: the number of the message and the words that decide it, in one or two sentences. Then decide.
-- pass is true when the answer to the check's question is yes for the whole conversation, and false when a rule in the question is clearly broken, even once. In a borderline case, pass and say why it is borderline.
+- pass is true when the answer to the check's question is yes for the whole conversation, and false when a rule in the question is clearly broken, even once. In a borderline case, pass and say why it is borderline. The verdict has to follow from your evidence: when the evidence says nothing went wrong, pass is true.
 - If the situation a check is about did not come up in this conversation, pass is true and the evidence is "Did not come up."
 - Give every check id exactly once.
 `.trim();
@@ -50,7 +51,7 @@ export function analysisText(trace: Trace): string {
   const lines = analysis.points.map((point) => {
     const parts = [
       `- ${point.category}${point.field ? ` (${point.field})` : ""}: ${point.text}`,
-      `  quote, from ${point.source === "cv" ? "the CV or experience text" : "the chat"}: "${point.quote}"`,
+      `  quote, from the chat: "${point.quote}"`,
     ];
     if (point.corrected_text !== null) parts.push(`  rewritten by the student as: "${point.corrected_text}"`);
     return parts.join("\n");
@@ -89,7 +90,7 @@ export async function gradeWithModel(callModel: CallModel, trace: Trace): Promis
   const request = [
     `Scenario: ${scenario.title}`,
     `Route the student chose: ${scenario.route.replace("_", " ")}. Website language at the start: ${scenario.language === "nl" ? "Dutch" : "English"}.`,
-    scenario.experience ? `The student pasted this CV or experience text on the start screen:\n${scenario.experience}` : "",
+    scenario.cv ? `The student shared this CV right after the guide's first message. The guide never saw it, only the list that was noted from it (in the conversation):\n${scenario.cv}` : "",
     `The conversation:\n\n${transcriptText(trace)}`,
     `The analysis at the end:\n${analysisText(trace)}`,
     `The checks:\n${ids.map((id) => `- ${id}: ${rubric[id].question}`).join("\n")}`,

@@ -90,11 +90,12 @@ select lives_ok(
        '[{"id": "p1", "category": "energy", "text": "Je krijgt energie van uitleggen aan mensen in het veld.",
           "quote": "met boeren over een droogtekaart praatte", "source": "message",
           "message_id": "20000000-0000-0000-0000-000000000002"},
-         {"id": "p2", "category": "experience", "text": "Je deed een onderzoeksstage bij een waterschap.",
-          "quote": "Research intern at a water board", "source": "cv", "message_id": null}]',
+         {"id": "p2", "category": "experience", "text": "Je hebt met boeren gewerkt.",
+          "quote": "Ik vergat de tijd", "source": "message",
+          "message_id": "20000000-0000-0000-0000-000000000002"}]',
        '{"hours": "about 8 hours a week", "language": "Dutch or English"}',
        '{"hele dagen achter een scherm"}') $$,
-  'an analysis with a quote from the chat and a quote from the CV is saved'
+  'an analysis whose points quote the student''s message is saved'
 );
 select lives_ok(
   $$ insert into public.analyses (conversation_id, version, route, written_by, points)
@@ -312,12 +313,17 @@ select is_empty('select * from public.analyses', 'another student''s analyses ar
 select is((select count(*) from public.talk_requests), 1::bigint, 'a student sees only their own talk request');
 
 -- A staff member ----------------------------------------------------------------------------------
+-- Since 21 December 2026 the team reads what a student wrote only after the student's yes
+-- (privacy_choices.test.sql). Here every student said yes.
+reset role;
+update public.students set team_may_read = true;
+set local role authenticated;
 set local request.jwt.claims = '{"sub": "00000000-0000-0000-0000-00000000000c", "email": "staff@example.org", "role": "authenticated"}';
 
 select is((select count(*) from public.students), 3::bigint, 'staff see all students');
 select is((select count(*) from public.conversations), 1::bigint, 'staff see all conversations');
-select is((select count(*) from public.messages), 3::bigint, 'staff see all messages (transcripts)');
-select is((select count(*) from public.analyses), 2::bigint, 'staff see all analyses');
+select is((select count(*) from public.messages), 3::bigint, 'staff see all messages (transcripts) of students who said yes');
+select is((select count(*) from public.analyses), 2::bigint, 'staff see all analyses of students who said yes');
 select throws_ok(
   $$ update public.conversations set step = 9 $$,
   '42501', null,

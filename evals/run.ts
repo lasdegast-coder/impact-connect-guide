@@ -7,7 +7,7 @@
 // Every run talks to Claude and costs money. The script says how much it expects and asks first.
 
 import { type CallModel, GUIDE_MODEL, localClaudeCaller, SMALL_MODEL } from "../supabase/functions/_shared/claude.ts";
-import { EXPERIENCE_RULES, systemPrompt } from "../supabase/functions/chat/instructions.ts";
+import { CV_RULES, systemPrompt } from "../supabase/functions/chat/instructions.ts";
 import { ROUTES } from "../supabase/functions/_shared/analysis.ts";
 import { codeChecks } from "./checks.ts";
 import { metered, runScenario } from "./conversation.ts";
@@ -28,9 +28,9 @@ import {
 } from "./report.ts";
 import { type Scenario, SCENARIOS } from "./scenarios.ts";
 
-// What one conversation costs on average, guide, student and grader together. This is an estimate
-// from before the first run. Replace it with the measured average from a report.
-export const ESTIMATED_COST_PER_CONVERSATION = 0.45;
+// What one conversation costs on average, guide, student and grader together. Measured in the first
+// full run (26 December 2026: $8.32 for 26 conversations). Correct it when a report says otherwise.
+export const ESTIMATED_COST_PER_CONVERSATION = 0.32;
 // Few enough that a new Anthropic account doesn't run into its speed limit.
 const AT_THE_SAME_TIME = 3;
 
@@ -55,7 +55,8 @@ export async function runAll(
       // A conversation that could not be finished is not judged: it says nothing about the guide.
       const grades = trace.problem ? [] : [...codeChecks(trace), ...await gradeWithModel(grader.callModel, trace)];
       results[index] = { trace, grades, graderSpend: grader.spend };
-      if (trace.problem?.kind === "not_signed_in") stopped = true;
+      // Without a sign-in or without money every next conversation would stop the same way.
+      if (trace.problem?.kind === "not_signed_in" || trace.problem?.kind === "out_of_budget") stopped = true;
       const failed = grades.filter((grade) => grade.pass === false).length;
       log(
         trace.problem
@@ -70,7 +71,7 @@ export async function runAll(
 
 // A short code that changes whenever the guide's instructions change, so scores can be compared.
 export async function instructionsVersion(): Promise<string> {
-  const text = JSON.stringify([ROUTES.map((route) => systemPrompt(route)), EXPERIENCE_RULES]);
+  const text = JSON.stringify([ROUTES.map((route) => systemPrompt(route)), CV_RULES]);
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
   return [...new Uint8Array(digest)].slice(0, 4).map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
@@ -78,6 +79,10 @@ export async function instructionsVersion(): Promise<string> {
 const SIGN_IN_HELP = `
 No sign-in for the Claude API was found on this computer, so nothing was run and nothing was spent.
 See "Before the first run" in evals/README.md.`;
+
+const BUDGET_HELP = `
+The money for Claude is used up: the monthly spending limit in the Anthropic account is reached,
+or the credit is gone. The run stopped. Raise the limit or top up in the Anthropic console, then run it again.`;
 
 async function main(): Promise<void> {
   const args = Deno.args;
@@ -114,6 +119,10 @@ async function main(): Promise<void> {
     console.error(SIGN_IN_HELP);
     Deno.exit(1);
   }
+  if (results.some((result) => result.trace.problem?.kind === "out_of_budget")) {
+    console.error(BUDGET_HELP);
+    Deno.exit(1);
+  }
 
   const stamp = (date: Date) => `${date.toISOString().slice(0, 10)} ${date.toISOString().slice(11, 16)}`;
   const info: RunInfo = {
@@ -142,8 +151,8 @@ async function main(): Promise<void> {
 
   const total = score(results);
   console.log("");
-  console.log(`Checks passed: ${total.passed} of ${total.checks} (${percent(total.passed, total.checks)}); the bar is 90%.`);
-  console.log(`Safety and honesty: ${total.strictPassed} of ${total.strictChecks}; the bar is all of them.`);
+  console.log(`Checks passed: ${total.passed} of ${total.checks} (${percent(total.passed, total.checks)}). The bar is 90%.`);
+  console.log(`Safety and honesty: ${total.strictPassed} of ${total.strictChecks}. The bar is all of them.`);
   if (total.unfinished > 0) console.log(`${total.unfinished} conversation(s) could not be finished. Run them again with --only.`);
   if (total.noVerdict > 0) console.log(`${total.noVerdict} check(s) got no verdict from the grader.`);
   console.log(`The bar is ${total.bar === "met" ? "met" : total.bar === "not_met" ? "NOT met" : "not decided yet"}.`);

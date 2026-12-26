@@ -1,11 +1,13 @@
+import { GuideMessage } from "../components/GuideMessage";
 import { ErrorNotice } from "../components/Notice";
 import { useFocusOnMount } from "../components/focus";
 import { type Language, t } from "../i18n";
 import type { Guide } from "../useGuide";
 import { TalkForm } from "./Talk";
 
-// Step 5: the analysis is confirmed. The student chooses to see recommendations, or says they
-// still don't know where they stand, which leads to a conversation with a person.
+// The analysis is confirmed, and the guide reacted to what the student changed. The student reads
+// that, and then chooses to see recommendations, or says they still don't know where they stand,
+// which leads to a conversation with a person. Without a change this screen is skipped.
 export function Choice({ language, guide, reaction, onReply }: { language: Language; guide: Guide; reaction: string | null; onReply: () => void }) {
   const { busy, error } = guide.state;
   const heading = useFocusOnMount<HTMLHeadingElement>();
@@ -13,7 +15,7 @@ export function Choice({ language, guide, reaction, onReply }: { language: Langu
     <>
       {reaction && (
         <>
-          <div className="message guide">{reaction}</div>
+          <GuideMessage>{reaction}</GuideMessage>
           <p>
             <button type="button" className="link" disabled={busy} onClick={onReply}>
               {t(language, "choiceReply")}
@@ -39,31 +41,6 @@ export function Choice({ language, guide, reaction, onReply }: { language: Langu
             {t(language, "choiceViewAnalysis")}
           </button>
         </p>
-      </section>
-    </>
-  );
-}
-
-// Steps 6 to 8 are built in the next phase. Until then this screen says so honestly.
-export function Recommendations({ language, guide, onTalk }: { language: Language; guide: Guide; onTalk: () => void }) {
-  const { busy, error } = guide.state;
-  const heading = useFocusOnMount<HTMLHeadingElement>();
-  return (
-    <>
-      <section className="card">
-        <h2 ref={heading} tabIndex={-1}>
-          {t(language, "recommendationsTitle")}
-        </h2>
-        <p>{t(language, "recommendationsText")}</p>
-        <ErrorNotice language={language} code={error} />
-        <div className="choices">
-          <button type="button" className="primary" onClick={onTalk}>
-            {t(language, "talkButton")}
-          </button>
-          <button type="button" className="secondary" disabled={busy} onClick={() => void guide.open("analysis")}>
-            {t(language, "choiceViewAnalysis")}
-          </button>
-        </div>
       </section>
     </>
   );

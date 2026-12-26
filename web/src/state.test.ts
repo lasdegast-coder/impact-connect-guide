@@ -1,8 +1,15 @@
 import { describe, expect, it } from "vitest";
 import type { Analysis, Conversation, Student } from "./guide";
-import { type GuideAction, type GuideState, initialState, lastGuideText, reduce, waitsForGuide } from "./state";
+import { cvShared, type GuideAction, type GuideState, initialState, lastGuideText, reduce, waitsForGuide } from "./state";
 
-const student: Student = { id: "s1", email: "anna@example.org", language: "nl", consent_given_at: "2026-12-10T10:00:00Z" };
+const student: Student = {
+  id: "s1",
+  email: "anna@example.org",
+  language: "nl",
+  consent_given_at: "2026-12-10T10:00:00Z",
+  team_may_read: false,
+  study_end_year: null,
+};
 const conversation: Conversation = { id: "c1", route: "island", language: "nl", step: 2, presented_at: null, created_at: "", ended_at: null };
 const analysis = { id: "a1", version: 1, points: [] } as unknown as Analysis;
 
@@ -24,7 +31,14 @@ describe("opening the page", () => {
 
   it("records the consent", () => {
     const before = walk([{ type: "loaded", student: { ...student, consent_given_at: null }, conversation: null, messages: [], analysis: null, resumed: false }]);
-    expect(reduce(before, { type: "consented", at: "2026-12-10T11:00:00Z" }).student?.consent_given_at).toBe("2026-12-10T11:00:00Z");
+    const after = reduce(before, { type: "consented", at: "2026-12-10T11:00:00Z", choices: { team_may_read: true, study_end_year: 2028 } });
+    expect(after.student).toMatchObject({ consent_given_at: "2026-12-10T11:00:00Z", team_may_read: true, study_end_year: 2028 });
+  });
+
+  it("records a privacy choice changed later, and leaves the other one", () => {
+    const before = walk([{ type: "loaded", student: { ...student, team_may_read: true, study_end_year: 2028 }, conversation: null, messages: [], analysis: null, resumed: false }]);
+    const after = reduce(before, { type: "privacy", changes: { team_may_read: false } });
+    expect(after.student).toMatchObject({ team_may_read: false, study_end_year: 2028 });
   });
 
   it("forgets everything when the student signs out", () => {
@@ -101,6 +115,15 @@ describe("when something goes wrong", () => {
     expect(reduce(state, { type: "draft", text: "" }).draft).toBe("");
   });
 
+  it("keeps the message in the conversation when the budget for the AI is used up (the server saved it)", () => {
+    const state = walk([
+      { type: "asking", studentText: "Nog een vraag.", writing: true },
+      { type: "answered", result: { ok: false, code: "out_of_budget" } },
+    ], ready);
+    expect(texts(state)).toEqual(["guide: Welkom!", "student: Nog een vraag."]);
+    expect([state.error, state.draft]).toEqual(["out_of_budget", ""]);
+  });
+
   it("clears the error when the student tries something else", () => {
     const failed = walk([{ type: "asking", writing: false }, { type: "answered", result: { ok: false, code: "failed" } }], ready);
     expect(reduce(failed, { type: "errorCleared" }).error).toBe(null);
@@ -140,5 +163,30 @@ describe("waitsForGuide", () => {
     expect(waitsForGuide([])).toBe(true);
     expect(waitsForGuide([{ id: "1", role: "student", text: "hoi" }])).toBe(true);
     expect(waitsForGuide([{ id: "1", role: "student", text: "hoi" }, { id: "2", role: "guide", text: "Hoi!" }])).toBe(false);
+  });
+});
+
+describe("sharing a CV", () => {
+  it("shows the list noted from the CV as soon as it arrives, before the guide's answer", () => {
+    const state = walk([
+      { type: "asking", writing: true },
+      { type: "progress", progress: { type: "cv", topics: ["Stage bij een waterschap", "Penningmeester"] } },
+      { type: "progress", progress: { type: "text", delta: "Wat vond je " } },
+      { type: "answered", result: { ok: true, text: "Wat vond je het leukst aan je stage?" } },
+    ], ready);
+    expect(texts(state)).toEqual(["guide: Welkom!", "cv: Stage bij een waterschap\nPenningmeester", "guide: Wat vond je het leukst aan je stage?"]);
+    expect(cvShared(state.messages)).toBe(true);
+    expect(cvShared(ready.messages)).toBe(false);
+  });
+
+  it("a CV that couldn't be read puts nothing in the conversation and nothing in the message box", () => {
+    const state = walk([{ type: "asking", writing: true }, { type: "answered", result: { ok: false, code: "cv_not_read" } }], ready);
+    expect(texts(state)).toEqual(["guide: Welkom!"]);
+    expect(state.draft).toBe("");
+    expect(state.error).toBe("cv_not_read");
+  });
+
+  it("when the guide's answer to the CV didn't come, the conversation waits for it", () => {
+    expect(waitsForGuide([{ id: "1", role: "guide", text: "Welkom!" }, { id: "2", role: "cv", text: "Stage" }])).toBe(true);
   });
 });

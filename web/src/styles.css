@@ -1,12 +1,12 @@
 @import "@fontsource-variable/familjen-grotesk/wght.css";
-@import "@fontsource-variable/fraunces/wght-italic.css";
 
 /* The look follows Impact Connect's brand board: green and yellow, the bridge mark, and the
    arch of that bridge as the shape that comes back (profile strength, buttons). The cream of
-   the board is used for letters on green, the page itself is a calm off-white.
-   The letters are Familjen Grotesk, as on the main website. The student's own words are set in
-   Fraunces italic, so they always look different from what the guide says.
-   Both fonts are served by this website itself: nothing is fetched from another company.
+   the board is used for letters on green and for the page itself, which carries the brand's
+   own pattern of small bridges (one small tile cut from the team's pattern picture, repeated).
+   The letters are Familjen Grotesk, as on the main website. The student's own words have their
+   own colour and a yellow line beside them, so they always look different from what the guide
+   says. The font is served by this website itself: nothing is fetched from another company.
    The green bar with a yellow line under it is at the top. Under it a menu stands at the side
    (the guide, the profile, the settings), and next to it the screen.
    The page is kept calm on purpose: thin lines or none, white boxes on the off-white page,
@@ -19,6 +19,8 @@
   --brand-cream: #fff7d6;
 
   --color-background: #f6f4ee;
+  --color-page: #fff7d6;
+  --page-pattern: url("./assets/patterns/bridges-cream.png");
   --color-surface: #ffffff;
   --color-text: #10291a;
   --color-muted: #4c5e50;
@@ -30,12 +32,14 @@
   --color-border: #e9e5da;
   --color-field-border: #7f917b;
   --color-bubble: #034d18;
+  --color-quote: #034d18;
+  --color-why: #fff7d6;
+  --color-summary: #ffe68a;
   --color-step-done: #034d18;
   --color-step-current: #ffcd00;
   --color-error: #a32a1b;
   --color-focus: #034d18;
   --font-body: "Familjen Grotesk Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-quote: "Fraunces Variable", Georgia, "Times New Roman", serif;
   --radius: 1rem;
   --shadow: 0 12px 32px -8px rgb(3 77 24 / 0.25);
   color-scheme: light dark;
@@ -45,6 +49,8 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --color-background: #041f0c;
+    --color-page: #001005;
+    --page-pattern: url("./assets/patterns/bridges-ink.png");
     --color-surface: #0a3316;
     --color-text: #fff7d6;
     --color-muted: #b7c3a5;
@@ -54,6 +60,9 @@
     --color-border: #1f4a2a;
     --color-field-border: #5f7a5c;
     --color-bubble: #0f5a25;
+    --color-quote: #ffe07a;
+    --color-why: #123f1e;
+    --color-summary: #33440f;
     --color-step-done: #3f8f4f;
     --color-error: #ffb4a6;
     --color-focus: #ffcd00;
@@ -63,6 +72,11 @@
 
 /* The same dark colours when the student chose dark in the settings. */
 :root[data-theme="dark"] {
+  --color-page: #001005;
+  --page-pattern: url("./assets/patterns/bridges-ink.png");
+  --color-quote: #ffe07a;
+  --color-why: #123f1e;
+  --color-summary: #33440f;
   --color-background: #041f0c;
   --color-surface: #0a3316;
   --color-text: #fff7d6;
@@ -97,7 +111,17 @@ body {
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
-  background: var(--color-background);
+  /* The tile is three bridges wide and four rows high. The colour under it is the tile's own
+     ground, so nothing jumps while the picture loads. */
+  /* Since the team's second test round the pattern is smaller, with a veil of the ground colour
+     over it. */
+  background-color: var(--color-page);
+  background-image:
+    linear-gradient(color-mix(in srgb, var(--color-page) 45%, transparent), color-mix(in srgb, var(--color-page) 45%, transparent)),
+    var(--page-pattern);
+  background-repeat: repeat;
+  background-position: 0 0;
+  background-size: auto, 84px 83px;
   color: var(--color-text);
   font-family: var(--font-body);
   font-size: 1.0625rem;
@@ -126,7 +150,8 @@ h2 {
 
 h3 {
   margin: 2rem 0 0.625rem;
-  font-size: 1.0625rem;
+  font-size: 1.25rem;
+  line-height: 1.25;
   font-weight: 600;
   letter-spacing: -0.01em;
   color: var(--color-accent);
@@ -210,11 +235,17 @@ a {
   vertical-align: -0.06em;
 }
 
-.brand-kind {
-  font-size: 0.8em;
-  font-weight: 500;
-  letter-spacing: 0;
-  color: var(--brand-cream);
+/* The label "test" after the name, when the website talks to the test project. */
+.brand-test {
+  align-self: center;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  background: var(--brand-yellow);
+  color: var(--brand-green);
+  font-size: 0.7em;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
 .top-bar button.secondary {
@@ -251,6 +282,10 @@ a {
   max-width: 40rem;
   margin: 0 auto;
   padding: 1.5rem 1rem 2.5rem;
+  /* The column with the text has the plain colour of the page, with a soft edge. So the pattern
+     stands next to the text and never behind it (the team's second test round). */
+  background: var(--color-page);
+  box-shadow: 0 0 1.5rem 1.5rem var(--color-page);
 }
 
 .card {
@@ -428,7 +463,7 @@ button.small-button {
 
 /* The yellow line under the green bar, across the whole screen: the deck of the bridge in the
    logo. It is on every page. Where the student is, is said in words next to the title
-   ("Step 2 of 9"). There was a row of arches under this line, one or more for each step. It
+   ("Step 2 of 5"). There was a row of arches under this line, one or more for each step. It
    took too much of the screen and is gone. */
 .top-line {
   flex: none;
@@ -487,6 +522,81 @@ input[type="radio"] {
   height: 1.375rem;
   margin: 0.1rem 0 0;
   accent-color: var(--color-accent);
+}
+
+/* The two privacy choices on the start screen: the year the studies end, and whether the team
+   may read along. The help under a tick box starts where its text starts. */
+/* What is required on the start screen, and what is not. */
+.required {
+  color: var(--color-error);
+  font-weight: 700;
+}
+
+.optional {
+  color: var(--color-muted);
+  font-weight: 400;
+}
+
+.required-legend {
+  margin: 0.25rem 0 1rem;
+}
+
+.consent-choice {
+  margin: 1.25rem 0;
+}
+
+.consent-choice label.check {
+  margin: 0 0 0.375rem;
+}
+
+.consent-choice p {
+  margin: 0.375rem 0 0;
+}
+
+.check-help {
+  padding-left: 2.125rem;
+}
+
+/* Someone from the team, small and round, in front of the text about reading along. */
+.team-read-help {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.consent-choice .team-read-help p {
+  margin: 0;
+}
+
+.team-photo {
+  flex: none;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.year-select,
+.practical-card select {
+  min-height: 3rem;
+  max-width: 100%;
+  padding: 0.75rem 2.5rem 0.75rem 0.75rem;
+  border: 1.5px solid var(--color-field-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+}
+
+/* In the settings rows the tick box sits on the right, like the buttons there. A field there
+   never gets wider than the row, also on a phone. */
+.row label.check {
+  margin: 0;
+}
+
+.row-field {
+  min-width: 0;
+  max-width: 100%;
 }
 
 /* The route choice: one landscape with the three places in it, and under it what each place
@@ -552,14 +662,18 @@ fieldset.routes h2 .muted {
    the chosen walker stands, from the left. --zoom is how much bigger the picture gets. */
 .panorama.island {
   --place: 21%;
+  --sun: 0.222;
+  --reach: 24%; /* how far the light goes on both sides, a little less over the open sea */
 }
 
 .panorama.land {
   --place: 50%;
+  --sun: 0.5;
 }
 
 .panorama.on-track {
   --place: 81%;
+  --sun: 0.8144;
 }
 
 .panorama-view {
@@ -589,21 +703,105 @@ fieldset.routes h2 .muted {
   }
 }
 
-/* The rest of the landscape also gets a little darker, like a lamp on the chosen place.
-   --spot is where that lamp is, from the left. */
-@property --spot {
-  syntax: "<percentage>";
-  inherits: false;
-  initial-value: 50%;
+/* The sun. It is not part of the picture, so it can go along with the choice: it moves along the
+   sky to the chosen place, and its light falls there while the rest gets a little darker.
+   --sun is where it is from the left, from 0 to 1. How high it is follows from that: high above
+   the crossroads, low above the island (over the light that is painted in the sea) and low
+   behind the hill, which is where the painter had put it. --sun-high is its highest point,
+   --sun-bow how round its way is. In the film it can go higher: there the picture never grows, so
+   no sky falls off at the top. Before a choice it stands in between
+   the crossroads and the hill, so it moves whatever the student picks. */
+@property --sun {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0.66;
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .panorama {
+    transition: --sun 1.1s cubic-bezier(0.45, 0.05, 0.3, 1);
+  }
+}
+
+.panorama,
+.route-picture {
+  --sun-left: calc(var(--sun) * 100%);
+  --sun-top: calc(var(--sun-high, 15%) + (var(--sun) - 0.515) * (var(--sun) - 0.515) * var(--sun-bow, 91%));
+}
+
+/* The sky without the land: what is in here disappears behind the hills, the trees and the sea. */
+.panorama-sky {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  -webkit-mask: url("./assets/routes/sky.webp") 0 0 / 100% 100% no-repeat;
+  mask: url("./assets/routes/sky.webp") 0 0 / 100% 100% no-repeat;
+}
+
+/* The size and the colours of the sun and its glow come from the original picture. */
+.sun,
+.sun-glow {
+  position: absolute;
+  left: var(--sun-left);
+  top: var(--sun-top);
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border-radius: 50%;
+}
+
+.sun {
+  width: 4.24%;
+}
+
+/* First the light right around the sun, so it is a sun and not a moon where the sky is darker,
+   and on top of that the sun itself. */
+.sun::before,
+.sun::after {
+  content: "";
+  position: absolute;
+  border-radius: 50%;
+}
+
+.sun::before {
+  inset: -115%;
+  background: radial-gradient(closest-side, rgb(255 206 92 / 0.85) 28%, rgb(255 209 104 / 0.45) 45%, rgb(255 214 120 / 0.16) 70%, rgb(255 218 132 / 0));
+}
+
+.sun::after {
+  inset: 0;
+  background: radial-gradient(closest-side, #fff3cb 30%, #ffe9ad 80%, #ffdf8c 96%, rgb(255 223 140 / 0));
+}
+
+.sun-glow {
+  width: 55%;
+  background: radial-gradient(
+    closest-side,
+    rgb(250 216 132 / 0.92) 7%,
+    rgb(250 216 132 / 0.78) 13%,
+    rgb(250 217 136 / 0.58) 18%,
+    rgb(250 218 140 / 0.44) 24%,
+    rgb(250 220 146 / 0.34) 32%,
+    rgb(250 222 152 / 0.21) 42%,
+    rgb(250 224 160 / 0.09) 60%,
+    rgb(250 226 165 / 0)
+  );
+}
+
+.panorama-light,
 .panorama-shade {
   position: absolute;
   inset: 0;
-  --spot: var(--place, 50%);
-  background: radial-gradient(ellipse 30% 85% at var(--spot) 58%, rgb(8 22 16 / 0) 50%, rgb(8 22 16 / 0.5) 120%);
-  opacity: 0;
   pointer-events: none;
+}
+
+.panorama-light {
+  background: radial-gradient(ellipse 34% 95% at var(--sun-left) var(--sun-top), rgb(255 208 92 / 0.75), rgb(255 214 120 / 0.4) 45%, rgb(255 220 140 / 0));
+  mix-blend-mode: soft-light;
+}
+
+.panorama-shade {
+  background: radial-gradient(ellipse var(--reach, 30%) 85% at var(--sun-left) 58%, rgb(8 22 16 / 0) 50%, rgb(8 22 16 / 0.5) 120%);
+  opacity: 0;
 }
 
 .panorama.chosen .panorama-shade {
@@ -612,9 +810,7 @@ fieldset.routes h2 .muted {
 
 @media (prefers-reduced-motion: no-preference) {
   .panorama-shade {
-    transition:
-      opacity 0.3s,
-      --spot 0.45s ease;
+    transition: opacity 0.5s;
   }
 }
 
@@ -820,6 +1016,7 @@ label.route.selected .route-mark svg {
 /* One place from the landscape as a small round picture (the profile). The picture is the
    whole landscape, moved so that the place of the chosen starting point is in the circle. */
 .route-picture {
+  position: relative;
   display: block;
   flex: none;
   width: 5.5rem;
@@ -829,27 +1026,47 @@ label.route.selected .route-mark svg {
   background: var(--color-accent-soft);
 }
 
+.route-picture-view {
+  position: absolute;
+  top: 0;
+  left: var(--from-left);
+  height: 100%;
+  aspect-ratio: 2000 / 857;
+  translate: calc(-1 * var(--from-left)) 0;
+  scale: 1.35;
+}
+
 .route-picture img {
   display: block;
   width: 100%;
   height: 100%;
-  object-fit: cover;
-  scale: 1.35;
 }
 
-.route-picture.island img {
-  object-position: 0% 50%;
-  transform-origin: 49% 62%;
+.route-picture.island {
+  --from-left: 0%;
+  --sun: 0.222;
 }
 
-.route-picture.land img {
-  object-position: 50% 50%;
+.route-picture.island .route-picture-view {
+  transform-origin: 21% 62%;
+}
+
+.route-picture.land {
+  --from-left: 50%;
+  --sun: 0.5;
+}
+
+.route-picture.land .route-picture-view {
   transform-origin: 50% 66%;
 }
 
-.route-picture.on-track img {
-  object-position: 100% 50%;
-  transform-origin: 58% 45%;
+.route-picture.on-track {
+  --from-left: 100%;
+  --sun: 0.8144;
+}
+
+.route-picture.on-track .route-picture-view {
+  transform-origin: 82% 45%;
 }
 
 /* Under the three choices: the start button, in a narrow column. */
@@ -891,6 +1108,41 @@ label.route.selected .route-mark svg {
   border-bottom-left-radius: 0.25rem;
 }
 
+/* A message of Impact Connect with its face: the bridge of the logo in a green circle, at the
+   bottom left of the message, where the message's corner points to it. */
+.message-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5rem;
+  max-width: 92%;
+}
+
+.message-row.guide {
+  align-self: flex-start;
+}
+
+.message-row > .message {
+  max-width: none;
+  min-width: 0;
+}
+
+.guide-face {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+  background: var(--brand-green);
+  color: var(--brand-yellow);
+}
+
+.guide-face .bridge-mark {
+  width: 1.35rem;
+  height: auto;
+  margin: 0.1rem 0 0;
+}
+
 .message.student {
   align-self: flex-end;
   background: var(--color-bubble);
@@ -898,23 +1150,267 @@ label.route.selected .route-mark svg {
   border-bottom-right-radius: 0.25rem;
 }
 
-.message.writing {
-  margin-top: 0.75rem;
-}
-
-/* A guide message outside the conversation (above the analysis, on the choice screen). */
-.message + .analysis,
-.message + p,
-.message + .card {
+.message-row.writing,
+.messages + .message-row {
   margin-top: 1rem;
 }
 
+/* A guide message outside the conversation (above the analysis, on the choice screen). */
+.message-row + .analysis,
+.message-row + p,
+.message-row + .card {
+  margin-top: 1rem;
+}
+
+/* "Let me think": the bridge in the face moves up and down while the guide thinks. */
 .dots {
   color: var(--color-muted);
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .message-row.writing .guide-face .bridge-mark {
+    animation: guide-thinking 1.6s ease-in-out infinite;
+  }
+}
+
+@keyframes guide-thinking {
+  0%,
+  100% {
+    transform: translateY(0.08em);
+    opacity: 0.5;
+  }
+
+  50% {
+    transform: translateY(-0.12em);
+    opacity: 1;
+  }
+}
+
+/* The question the guide ends a message with, so it is easy to find again. */
+.message-question {
+  font-weight: 600;
+}
+
 .chat .notice-error {
   margin-top: 0.75rem;
+}
+
+/* Sharing a CV (components/CvShare.tsx): early in the conversation a yellow card that says why,
+   then the text the student gets to see and change before it is sent. */
+.cv-slot {
+  margin-top: 1rem;
+}
+
+.cv-slot > .error {
+  margin: 0;
+}
+
+.cv-invite {
+  display: flex;
+  gap: 0.875rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid color-mix(in srgb, var(--brand-yellow) 60%, var(--color-border));
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--brand-yellow) 16%, var(--color-surface));
+}
+
+.cv-invite h3,
+.cv-panel h3 {
+  margin: 0 0 0.25rem;
+  font-size: 1.1875rem;
+}
+
+.cv-invite p {
+  margin: 0;
+}
+
+.cv-invite .actions {
+  align-items: center;
+  margin-top: 0.75rem;
+}
+
+.cv-invite .actions button {
+  padding-inline: 0.75rem;
+}
+
+.cv-invite .cv-more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 1.25rem;
+  margin-top: 0.5rem;
+}
+
+.cv-invite .cv-more button.link {
+  padding-inline: 0;
+  font-weight: inherit;
+}
+
+.cv-invite .cv-problem {
+  margin-top: 0.5rem;
+}
+
+.cv-invite-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+  background: var(--brand-green);
+  color: var(--brand-yellow);
+}
+
+.cv-panel {
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+
+.cv-panel p {
+  margin: 0 0 0.75rem;
+}
+
+.cv-panel textarea {
+  width: 100%;
+  max-height: 40vh;
+  font-size: 0.9rem;
+}
+
+.cv-reading {
+  margin: 0;
+}
+
+/* The practical questions to click (components/PracticalCard.tsx), under the message that asks them. */
+.practical-card {
+  margin-top: 1rem;
+  padding: 1.25rem;
+  border: 1px solid var(--color-border);
+  border-radius: 1.25rem;
+  background: var(--color-surface);
+}
+
+.practical-card h3 {
+  margin: 0 0 0.125rem;
+}
+
+.practical-card > p {
+  margin: 0;
+}
+
+.practical-card fieldset {
+  min-width: 0;
+  margin: 1.125rem 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.practical-card legend {
+  margin-bottom: 0.5rem;
+  padding: 0;
+  font-weight: 600;
+}
+
+.practical-card select + .pills {
+  margin-top: 0.625rem;
+}
+
+.pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+/* A choice as a pill. The tick box or radio button in it is hidden, so the ring for keyboard users
+   goes around the pill. */
+.pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  margin: 0;
+  padding: 0.375rem 1.125rem;
+  border: 1.5px solid var(--color-field-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+
+.pill input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.pill:hover {
+  background: color-mix(in srgb, var(--color-accent) 8%, var(--color-surface));
+}
+
+.pill:has(input:checked) {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-accent-text);
+}
+
+.pill:has(input:focus-visible) {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.practical-study {
+  flex: 1 1 100%;
+}
+
+.practical-study input[type="text"] {
+  margin: 0;
+}
+
+.practical-card > .practical-answer {
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--color-border);
+}
+
+.practical-answer .small {
+  display: block;
+}
+
+.practical-card > button {
+  margin-top: 1rem;
+}
+
+/* The list noted from a shared CV, in the conversation. It is neither the student's message nor
+   the guide's, so it spans the width with the CV's yellow. */
+.message.cv-message {
+  align-self: stretch;
+  max-width: none;
+  border: 1px dashed color-mix(in srgb, var(--brand-yellow) 70%, var(--color-border));
+  background: color-mix(in srgb, var(--brand-yellow) 10%, var(--color-surface));
+  white-space: normal;
+}
+
+.cv-message-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  font-weight: 600;
+}
+
+.cv-message ul {
+  margin: 0.5rem 0;
+  padding-left: 1.5rem;
+}
+
+.cv-message p.muted {
+  margin: 0;
 }
 
 .chat-end {
@@ -946,7 +1442,7 @@ label.route.selected .route-mark svg {
   bottom: 0;
   margin-top: auto;
   padding: 0.75rem 0 max(0.75rem, env(safe-area-inset-bottom));
-  background: var(--color-background);
+  background: var(--color-page);
 }
 
 .composer-bar {
@@ -1000,10 +1496,60 @@ label.route.selected .route-mark svg {
   margin: 0.375rem 1rem 0;
 }
 
-/* The way to the analysis, under the message box: always in reach, however long the conversation. */
+/* The open question of the summary the student is answering, above the message box. */
+.composer .answering {
+  margin: 0 1rem 0.5rem;
+  font-weight: 600;
+}
+
+/* An open question on the summary, with its button to answer it in the conversation. */
+.open-questions li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.625rem 1rem;
+}
+
+.open-questions li > span {
+  flex: 1 1 16rem;
+}
+
+/* In the summary an open question stands on white, like the points, with its button next to it. */
+.analysis .point-group ul.open-questions {
+  padding-left: 0;
+}
+
+.analysis .open-questions li {
+  margin-top: 0.625rem;
+  padding: 0.875rem 1.25rem;
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+
+/* Under the message box, always in reach however long the conversation: back to the summary, and
+   sharing a CV. Real buttons, but outlined, so sending the answer stays the first thing to do. */
 .composer .composer-extra {
-  margin: 0.25rem 0 0;
-  text-align: center;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  margin: 0.625rem 0 0;
+}
+
+.composer .composer-extra button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  width: auto;
+  min-height: 2.75rem;
+  padding: 0.5rem 1.25rem;
+}
+
+.composer .composer-extra .icon {
+  width: 1.25rem;
+  height: 1.25rem;
 }
 
 /* Where the menu stands beside the screen, the conversation is one white sheet on the soft page.
@@ -1012,7 +1558,7 @@ label.route.selected .route-mark svg {
    On a phone the conversation already is the whole screen, so there it has no sheet. */
 .shell:not(.drawer) .page:has(.chat) {
   width: calc(100% - 2rem);
-  max-width: 44rem;
+  max-width: 52rem;
   margin-top: 1.25rem;
   padding: 1rem 1.5rem 0;
   background: var(--color-surface);
@@ -1073,10 +1619,9 @@ label.route.selected .route-mark svg {
 .point blockquote {
   margin: 0 0 0.5rem;
   padding-left: 0.875rem;
-  border-left: 2px solid var(--color-accent-soft);
-  font-family: var(--font-quote);
-  font-style: italic;
-  font-size: 1.0625rem;
+  border-left: 3px solid var(--color-highlight);
+  color: var(--color-quote);
+  font-weight: 500;
   line-height: 1.45;
   overflow-wrap: anywhere;
 }
@@ -1084,6 +1629,158 @@ label.route.selected .route-mark svg {
 .point button.link {
   padding-left: 0;
   text-align: left;
+}
+
+/* The analysis uses the width of a wide screen: two points next to each other, so there is
+   less to scroll. The texts above them keep the width that reads well. */
+.page:has(.analysis) {
+  max-width: 56rem;
+}
+
+.page:has(.analysis) > .message-row,
+.analysis > p {
+  max-width: 40rem;
+}
+
+/* The summary on a yellow of its own, clearly stronger than the cream of the page, so it reads as
+   one thing and stands out, with headings that stand out too (the team's second test round). */
+.analysis {
+  padding: 1.25rem 1.25rem 1.5rem;
+  border-radius: calc(var(--radius) * 1.5);
+  background: var(--color-summary);
+  border: 1px solid color-mix(in srgb, var(--brand-yellow) 65%, var(--color-border));
+}
+
+.analysis .point-group > h3,
+.analysis .practical-block h3 {
+  font-size: 1.375rem;
+}
+
+@media (min-width: 40rem) {
+  .analysis {
+    padding: 1.75rem 2rem 2rem;
+  }
+}
+
+.analysis .point-group > ul:not(.plain) {
+  display: grid;
+  gap: 0.625rem;
+}
+
+.analysis .point-group .point {
+  margin-bottom: 0;
+}
+
+@container (min-width: 46rem) {
+  .analysis .point-group > ul:not(.plain) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+
+  /* A point that is being changed takes the whole width, so the box to type in has room. */
+  .analysis .point:has(.correction) {
+    grid-column: 1 / -1;
+  }
+}
+
+/* A category with more than one point: the points next to each other, to swipe through. A bit of
+   the next point shows, so it is clear there is more. On a wide screen two fit next to each other. */
+.analysis .point-group > ul.point-row {
+  display: flex;
+  gap: 0.625rem;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+  padding-bottom: 0.25rem;
+}
+
+.point-row > .point {
+  position: relative;
+  flex: 0 0 86%;
+  scroll-snap-align: start;
+}
+
+@container (min-width: 46rem) {
+  .point-row > .point {
+    flex-basis: calc(50% - 1.25rem);
+  }
+
+  .point-row > .point:has(.correction) {
+    flex-basis: 100%;
+  }
+}
+
+/* Where the point is in its row, in the corner: 2/5. */
+.point-count {
+  position: absolute;
+  top: 0.625rem;
+  right: 0.875rem;
+  font-size: 0.8rem;
+  color: var(--color-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.point-row > .point .point-text {
+  padding-right: 2.25rem;
+}
+
+.point-row-nav {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 0.375rem;
+}
+
+.point-row-nav .icon-button {
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.point-row-nav .icon-button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* "This doesn't feel complete yet": the two ways on, under a thin line in the same card. */
+.analysis-incomplete {
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--color-border);
+}
+
+/* The practical points: one block that opens on a click. Its title line says the values the
+   search filters on, so they are in view without opening it. */
+.practical-block {
+  margin-top: 1.5rem;
+}
+
+.practical-block summary {
+  padding: 0.875rem 1.25rem;
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  cursor: pointer;
+}
+
+.practical-block summary h3 {
+  display: inline;
+  margin: 0 0.75rem 0 0;
+}
+
+.practical-block summary::marker {
+  color: var(--color-accent);
+}
+
+.practical-line {
+  color: var(--color-muted);
+  font-size: 0.95rem;
+}
+
+.practical-block[open] summary {
+  margin-bottom: 0.75rem;
+}
+
+.practical-block dl.filters {
+  margin-bottom: 0.75rem;
 }
 
 .tag {
@@ -1102,6 +1799,49 @@ label.route.selected .route-mark svg {
   border-color: transparent;
   background: var(--color-highlight);
   color: var(--color-highlight-text);
+}
+
+/* Setting the search preferences by hand: one button, and a small form when it is open. */
+.preferences-closed {
+  margin-top: 1rem;
+}
+
+.preferences-closed p:empty {
+  display: none;
+}
+
+.preferences-closed p {
+  margin: 0.5rem 0 0;
+}
+
+.preferences-form {
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--color-border);
+}
+
+.preferences-form input[type="text"] {
+  max-width: 8rem;
+  margin-bottom: 0.25rem;
+}
+
+.preferences-form fieldset {
+  margin: 1rem 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.preferences-form legend {
+  padding: 0;
+  font-weight: 600;
+}
+
+.preferences-form label.check {
+  margin: 0.5rem 0;
+}
+
+.preferences-form fieldset p {
+  margin: 0.25rem 0 0;
 }
 
 .correction {
@@ -1189,8 +1929,14 @@ dialog.dialog::backdrop {
   flex-direction: column;
 }
 
+/* The green bar stays at the top while the page scrolls, so "Book an adviser" is always in
+   reach. The yellow line travels with it, as a shadow of the same height. */
 .top-bar {
   justify-content: flex-start;
+  position: sticky;
+  top: 0;
+  z-index: 25;
+  box-shadow: 0 0.25rem 0 var(--brand-yellow);
 }
 
 .body {
@@ -1201,6 +1947,8 @@ dialog.dialog::backdrop {
 .main {
   flex: 1;
   min-width: 0;
+  /* The soft edge of the page stops at the menu. */
+  overflow-x: clip;
   display: flex;
   flex-direction: column;
   container-type: inline-size;
@@ -1264,10 +2012,10 @@ dialog.dialog::backdrop {
   display: none;
 }
 
-/* The menu stays in view while the screen next to it scrolls. */
+/* The menu stays in view while the screen next to it scrolls, under the green bar. */
 .side-nav {
   position: sticky;
-  top: 1rem;
+  top: 5.25rem;
   display: grid;
   gap: 0.25rem;
 }
@@ -1296,6 +2044,17 @@ dialog.dialog::backdrop {
   background: color-mix(in srgb, var(--color-accent) 10%, transparent);
   color: var(--color-accent);
   font-weight: 600;
+}
+
+/* "Start over" stands a little apart from the three screens, and is quieter. */
+.nav-item.nav-restart {
+  margin-top: 0.75rem;
+  color: var(--color-muted);
+  font-weight: 400;
+}
+
+.nav-item.nav-restart:disabled {
+  opacity: 0.5;
 }
 
 /* The button at the bottom of the menu, and the small window it opens. */
@@ -1406,7 +2165,7 @@ dialog.dialog::backdrop {
   background: var(--color-border);
 }
 
-/* The name of the screen at the top of the page, with the small "i" and "Step 2 of 9". */
+/* The name of the screen at the top of the page, with the small "i" and "Step 2 of 5". */
 .page-head {
   position: relative;
   display: flex;
@@ -1418,7 +2177,7 @@ dialog.dialog::backdrop {
 
 .page-title {
   margin: 0;
-  font-size: 1.0625rem;
+  font-size: 1.25rem;
   letter-spacing: -0.01em;
 }
 
@@ -1433,6 +2192,84 @@ dialog.dialog::backdrop {
   font-size: 0.95rem;
   color: var(--color-muted);
   white-space: nowrap;
+}
+
+/* What scrolls into view (a link to a part of the page, a field that gets the focus) stops under
+   the green bar and the step bar, not behind them. */
+html {
+  scroll-padding-top: calc(var(--top-bar-height, 0px) + 3.75rem);
+}
+
+/* On a phone the step bar can have two lines: one with the buttons (.step-jumps.two). */
+@media (max-width: 40rem) {
+  html:has(.step-jumps.two) {
+    scroll-padding-top: calc(var(--top-bar-height, 0px) + 6.5rem);
+  }
+}
+
+/* The step bar stays in view under the green bar while the page scrolls, with the way back to the
+   summary or on to the recommendations. It gets the colour of the page, so nothing shows through. */
+.page > .page-head {
+  position: sticky;
+  top: var(--top-bar-height, 0px);
+  z-index: 15;
+  flex-wrap: wrap;
+  margin-left: -1rem;
+  margin-right: -1rem;
+  padding: 0.375rem 1rem;
+  background: var(--color-page);
+}
+
+.shell:not(.drawer) .page:has(.chat) > .page-head {
+  background: var(--color-surface);
+}
+
+/* The buttons in the step bar: back or on to the next screen, and with cards on the screen also
+   the last step, the tracker. */
+.step-jumps {
+  display: inline-flex;
+  gap: 0.5rem;
+  margin-left: 0.5rem;
+}
+
+.step-jump {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.step-jump .icon {
+  width: 1rem;
+  height: 1rem;
+}
+
+/* On a phone one button shows only its arrow, so the step bar stays one line. Its label still says
+   where it goes. Two buttons go on a line of their own, with their names, so the way to the tracker
+   is easy to find. */
+@container (max-width: 34rem) {
+  .step-jumps.two {
+    flex: 1 1 100%;
+    justify-content: space-between;
+    margin: 0.125rem 0 0.25rem;
+  }
+
+  .step-jumps.two button {
+    flex: 1 1 0;
+    justify-content: center;
+  }
+
+  .page-head .step-jumps:not(.two) button.step-jump {
+    justify-content: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    min-height: 0;
+    padding: 0;
+    border-radius: 50%;
+  }
+
+  .step-jumps:not(.two) .step-jump-text {
+    display: none;
+  }
 }
 
 .info-note {
@@ -1551,44 +2388,31 @@ dialog.dialog::backdrop {
   color: var(--color-accent);
 }
 
-/* The profile strength is drawn as a small bridge: a yellow deck with one arch under it for
-   each of its four parts. The arches of the parts that are done are filled, the arch of the
-   part that comes next is yellow. Every arch is a true half circle. */
-.strength-bridge {
-  display: flex;
-  max-width: 11rem;
+/* The profile strength is the bridge of the logo, once for each of its four parts, standing
+   on shared piers. A part that is done has the full colour, the part that comes next is yellow
+   with a green edge, the rest is soft. */
+.bridge-row {
+  display: block;
+  width: 100%;
+  max-width: 15rem;
+  height: auto;
   margin-bottom: 0.75rem;
-  padding-top: 0.1875rem;
-  border-top: 0.25rem solid var(--brand-yellow);
+  overflow: visible;
 }
 
-.strength-bridge .step {
-  display: flex;
-  flex: 1;
-  min-width: 0;
+.bridge-row .todo {
+  fill: var(--color-accent-soft);
 }
 
-.strength-bridge .arch {
-  flex: 1;
-  aspect-ratio: 2 / 1;
-  border: 0.1875rem solid var(--color-accent-soft);
-  border-bottom: 0;
-  border-radius: 999px 999px 0 0;
+.bridge-row .done {
+  fill: var(--color-step-done);
 }
 
-/* Two arches next to each other stand on the same pier. */
-.strength-bridge .step + .step {
-  margin-left: -0.1875rem;
-}
-
-.strength-bridge .done .arch {
-  background: var(--color-step-done);
-  border-color: var(--color-step-done);
-}
-
-.strength-bridge .current .arch {
-  background: var(--color-step-current);
-  border-color: var(--color-accent);
+.bridge-row .current {
+  fill: var(--color-step-current);
+  stroke: var(--color-accent);
+  stroke-width: 1.5;
+  paint-order: stroke;
 }
 
 .profile-card {
@@ -1792,6 +2616,84 @@ dialog.dialog-wide {
   list-style: none;
 }
 
+/* The five steps on the start screen, as cards in a row: an icon in a small square, the name and
+   one line. All five have the same soft cream of the page with green on it. Each had a colour of
+   its own before, and the team's second test round found that distracting and not like the rest. */
+.page:has(.start-steps) {
+  max-width: 64rem;
+}
+
+.card:has(.start-steps) > p,
+.card:has(.start-steps) > form {
+  max-width: 40rem;
+}
+
+.start-steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 0.75rem;
+  margin: 0 0 1.75rem;
+  padding: 0;
+  list-style: none;
+}
+
+.start-steps li {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  padding: 0.875rem;
+  border-radius: 1.25rem;
+  background: var(--color-why);
+}
+
+/* A long name, such as "Recommendations", breaks with a hyphen instead of running off the card. */
+.start-steps strong {
+  color: var(--color-accent);
+  font-size: 1rem;
+  line-height: 1.25;
+  hyphens: auto;
+  overflow-wrap: anywhere;
+}
+
+.start-step-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding-bottom: 0.75rem;
+}
+
+.start-step-icon {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 0.75rem;
+  background: var(--color-accent);
+  color: var(--color-accent-text);
+}
+
+.start-step-number {
+  color: var(--color-muted);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.start-step-help {
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+
+/* On a phone the cards lie under each other, each as one low row. */
+@media (max-width: 34rem) {
+  .start-steps {
+    grid-template-columns: 1fr;
+  }
+
+  .start-step-top {
+    padding-bottom: 0.375rem;
+  }
+}
+
 .how-steps li {
   display: grid;
   grid-template-columns: 12rem 1fr;
@@ -1918,7 +2820,7 @@ dialog.dialog-wide {
 }
 
 /* The yellow line under the green bar lies over the top edge of the picture, so the picture
-   starts right under the green bar. "Step 1 of 9" in the top right corner says where the
+   starts right under the green bar. "Step 1 of 5" in the top right corner says where the
    student is. */
 .film .top-line {
   position: absolute;
@@ -1970,6 +2872,8 @@ dialog.dialog-wide {
    and its outer edges fall off. The middle of what stays in view is just right of the middle of
    the picture (51%), halfway between the island and the hill. */
 .film .panorama {
+  --sun-high: 8.5%;
+  --sun-bow: 164%;
   position: absolute;
   top: calc(-1 * var(--lift));
   left: 0;
@@ -1990,6 +2894,10 @@ dialog.dialog-wide {
   transform-origin: 50% 60%;
 }
 
+.film .panorama > .panorama-sky {
+  z-index: 1;
+}
+
 /* Darker at the top, behind the question, and at the bottom, behind the three choices. The
    bottom ends in the colour of the screen, so the picture has no edge there. The dark at the top
    starts where the screen starts, also when the picture has moved up a little (--lift). */
@@ -2001,7 +2909,7 @@ dialog.dialog-wide {
   background:
     linear-gradient(to top, #041f0c 0%, rgb(4 31 12 / 0.8) 10%, rgb(4 31 12 / 0) 30%),
     radial-gradient(ellipse 66% 64% at 0% var(--lift), rgb(4 31 12 / 0.92), rgb(4 31 12 / 0.55) 40%, rgb(4 31 12 / 0) 76%),
-    linear-gradient(to bottom, rgb(4 31 12 / 0.72) var(--lift), rgb(4 31 12 / 0) calc(27% + var(--lift)));
+    linear-gradient(to bottom, rgb(4 31 12 / 0.55) var(--lift), rgb(4 31 12 / 0) calc(25% + var(--lift)));
 }
 
 /* Everything that is read or clicked lies above the picture. */
@@ -2028,6 +2936,10 @@ dialog.dialog-wide {
 .film .page-head {
   right: var(--film-side);
   margin: 0;
+  /* Over the picture, in a light theme too: the colour of the page would hide the light text. */
+  padding: 0.25rem 0.875rem;
+  border-radius: 999px;
+  background: rgb(4 31 12 / 0.5);
   text-shadow: 0 1px 0.75rem rgb(4 31 12 / 0.7);
 }
 
@@ -2221,7 +3133,7 @@ dialog.dialog-wide {
 .profile-section > h2,
 .pref-card > h2 {
   margin: 0 0 0.75rem;
-  font-size: 1.125rem;
+  font-size: 1.375rem;
   letter-spacing: -0.01em;
 }
 
@@ -2234,7 +3146,7 @@ dialog.dialog-wide {
    the one that stands out. */
 .profile-section .point-group h3 {
   margin: 1rem 0 0.375rem;
-  font-size: 0.9rem;
+  font-size: 1rem;
   font-weight: 600;
   color: var(--color-muted);
 }
@@ -2333,16 +3245,11 @@ dialog.dialog-wide {
    dashed box (.empty-box) that says what belongs there.
    ------------------------------------------------------------------------------------------ */
 .page:has(.tracker) {
-  max-width: 62rem;
+  max-width: 72rem;
 }
 
 .tracker:focus {
   outline: none;
-}
-
-.tracker-note {
-  margin: 0 0 1.25rem;
-  color: var(--color-muted);
 }
 
 .tracker-board {
@@ -2350,11 +3257,41 @@ dialog.dialog-wide {
   gap: 1rem;
 }
 
-@container (min-width: 50rem) {
+/* Four stages: two by two when there is room, all four next to each other on a wide screen. */
+@container (min-width: 36rem) {
   .tracker-board {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: start;
   }
+}
+
+@container (min-width: 60rem) {
+  .tracker-board {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* A bridge per finished programme. The row gets about 3.75rem per bridge, and never more than
+   the width there is. */
+.tracker-bridges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.tracker-bridges .bridge-row {
+  flex: 0 1 auto;
+  width: calc(var(--bridges) * 3.75rem);
+  max-width: 100%;
+  margin: 0;
+}
+
+.tracker-bridges p {
+  flex: 1 1 14rem;
+  margin: 0;
+  font-weight: 600;
 }
 
 .tracker-column {
@@ -2369,7 +3306,7 @@ dialog.dialog-wide {
   align-items: center;
   gap: 0.5rem;
   margin: 0.25rem 0.375rem 0.75rem;
-  font-size: 1rem;
+  font-size: 1.1875rem;
   letter-spacing: -0.01em;
 }
 
@@ -2406,6 +3343,16 @@ dialog.dialog-wide {
 
 .tracker-card p {
   margin: 0;
+}
+
+.tracker-head {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+}
+
+.tracker-head > div {
+  min-width: 0;
 }
 
 .tracker-name {
@@ -2467,6 +3414,68 @@ dialog.dialog-wide {
 .tracker-remove {
   margin-left: auto;
   color: var(--color-muted);
+}
+
+/* Under the four stages: the programmes of conversations the student closed. */
+.earlier {
+  margin-top: 2.5rem;
+  padding-top: 1.75rem;
+  border-top: 1px solid var(--color-border);
+}
+
+.earlier h2 {
+  margin: 0 0 0.25rem;
+  font-size: 1.375rem;
+}
+
+.earlier > p {
+  max-width: 44rem;
+  margin: 0 0 1rem;
+}
+
+.earlier-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr));
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The buttons of cards next to each other stand on one line, however long the names are. */
+.earlier-list .tracker-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding-bottom: 1rem;
+}
+
+.earlier-list .tag {
+  margin: 0.625rem 0 0.75rem;
+}
+
+.earlier-list .tag + .tracker-link {
+  margin-top: -0.375rem;
+}
+
+.earlier-list .tracker-next {
+  margin-top: auto;
+}
+
+.earlier-list .tracker-link {
+  padding-bottom: 0.875rem;
+}
+
+.earlier-rest .tracker-remove {
+  margin-left: 0;
+}
+
+.earlier-rest {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin-top: 1rem;
 }
 
 /* ------------------------------------------------------------------------------------------
@@ -2543,5 +3552,1307 @@ dialog.dialog-wide {
   from {
     opacity: 0;
     translate: 0 0.35em;
+  }
+}
+
+/* ------------------------------------------------------------------------------------------
+   The recommendation cards (steps 6 and 7)
+   ------------------------------------------------------------------------------------------ */
+.rec-head p {
+  margin: 0 0 0.5rem;
+}
+
+/* While the search is under way, all of it stands in one white box. */
+.rec-head.waiting {
+  padding: 1.5rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 1.25rem;
+}
+
+@media (min-width: 40rem) {
+  .rec-head.waiting {
+    padding: 2rem 2.25rem;
+  }
+}
+
+/* While the search is under way. First three short lines that say what happens, each with a
+   small arch in front of it. They come in one after the other in the first two seconds, and
+   only then the bridge starts. They do not follow the search: the website can't know how far
+   the guide is, so no line is ever marked as done. */
+.rec-wait-steps {
+  display: grid;
+  gap: 0.625rem;
+  margin: 1.25rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rec-wait-steps li {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  font-size: 1.0625rem;
+  font-weight: 500;
+}
+
+.rec-wait-steps li::before {
+  content: "";
+  flex: none;
+  box-sizing: border-box;
+  width: 1.125rem;
+  height: 0.5625rem;
+  border: 0.1875rem solid var(--color-step-done);
+  border-bottom: 0;
+  border-radius: 999px 999px 0 0;
+}
+
+.rec-head .rec-wait-time {
+  margin: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .rec-wait-steps li {
+    animation: wait-line 0.6s ease-out both;
+  }
+
+  .rec-wait-steps li:nth-child(2) {
+    animation-delay: 0.7s;
+  }
+
+  .rec-wait-steps li:nth-child(3) {
+    animation-delay: 1.4s;
+  }
+}
+
+@keyframes wait-line {
+  from {
+    opacity: 0;
+    transform: translateY(0.25rem);
+  }
+}
+
+/* Under the lines: the bridge from the logo, built piece by piece
+   (components/BridgeBuilding.tsx, the order and the times are in bridge.ts). The whole bridge
+   stands there faintly as a plan. The stone has the green of a step that is done, the deck
+   the yellow of the logo. Without motion the bridge stands there finished. */
+.bridge-building {
+  display: block;
+  width: 100%;
+  max-width: 24rem;
+  height: auto;
+  margin: 1.75rem 0 0.875rem;
+}
+
+.bridge-plan {
+  color: var(--color-accent-soft);
+  opacity: 0.45;
+}
+
+.bridge-stone {
+  color: var(--color-step-done);
+}
+
+.bridge-plan rect,
+.bridge-stone rect,
+.bridge-plan polygon,
+.bridge-stone polygon {
+  fill: currentColor;
+}
+
+/* As thick as the arch of the logo at its top (LOGO.arch.thickness in bridge.ts). */
+.bridge-plan path,
+.bridge-stone path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 9.43;
+}
+
+.bridge-deck rect {
+  fill: var(--brand-yellow);
+}
+
+/* One dash as long as the whole line, so the arch can be drawn from its foot to the top. */
+.build-arch {
+  stroke-dasharray: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .build-pier,
+  .build-keystone,
+  .build-deck {
+    transform-box: fill-box;
+  }
+
+  .build-pier {
+    transform-origin: 50% 100%;
+    animation: bridge-rise ease-out both;
+  }
+
+  .build-arch {
+    animation: bridge-draw ease-in-out both;
+  }
+
+  .build-keystone {
+    animation: bridge-drop ease-out both;
+  }
+
+  .build-deck {
+    transform-origin: 0 50%;
+    animation: bridge-lay ease-in-out both;
+  }
+
+  /* The bridge is finished and the search is still going: the deck breathes. */
+  .bridge-deck {
+    animation: bridge-wait 1.4s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes bridge-rise {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+@keyframes bridge-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+@keyframes bridge-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-9px);
+  }
+}
+
+@keyframes bridge-lay {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes bridge-wait {
+  to {
+    opacity: 0.45;
+  }
+}
+
+/* What the search filtered on: closed by default, one click away. */
+.rec-filters {
+  margin: 1rem 0 0;
+}
+
+.rec-filters summary {
+  width: fit-content;
+  padding: 0.5rem 0;
+  font-weight: 500;
+  color: var(--color-accent);
+  cursor: pointer;
+}
+
+.rec-filters summary:hover {
+  text-decoration: underline;
+}
+
+.rec-filters dl.filters {
+  margin: 0.25rem 0 0.5rem;
+}
+
+.rec-removed,
+.rec-said,
+.rec-detail {
+  display: block;
+  font-size: 0.9rem;
+  font-weight: 400;
+  color: var(--color-muted);
+}
+
+.rec-exclusions {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rec-exclusions li + li {
+  margin-top: 0.5rem;
+}
+
+/* The shortlist uses the width of a wide screen: two programmes next to each other, so the
+   student sees them at once. One programme alone keeps the width of one column. */
+.page:has(.rec-list) {
+  max-width: 68rem;
+}
+
+.page:has(.rec-list) .rec-head > p {
+  max-width: 40rem;
+}
+
+/* One card at a time gets a little more room too, so there is less to scroll. */
+.page:has(.deck) {
+  max-width: 46rem;
+}
+
+.rec-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr));
+  align-items: start;
+  gap: 1rem;
+  margin: 1.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rec-card {
+  padding: 1.5rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 1.25rem;
+}
+
+@media (max-width: 26rem) {
+  .rec-card {
+    padding: 1.125rem;
+  }
+}
+
+/* What kind of programme it is and its theme: the first thing a student reads on a card, so
+   these are filled and as large as the text. The kind is green, the theme a soft green. */
+.rec-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 1rem;
+}
+
+.rec-tags .tag {
+  margin-left: 0;
+  padding: 0.3rem 0.875rem;
+  border: 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.35;
+  white-space: normal;
+}
+
+.rec-tags .tag-type {
+  background: var(--color-bubble);
+  color: var(--brand-cream);
+}
+
+.rec-tags .tag-field {
+  background: var(--color-accent-soft);
+  color: var(--color-text);
+}
+
+/* The programme's other fields, only where alumni work in them: lighter than the main field. */
+.rec-tags .tag-other-field {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--color-accent-soft);
+  color: var(--color-text);
+}
+
+.rec-name a {
+  color: inherit;
+  text-decoration-color: var(--color-accent-soft);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.2em;
+}
+
+.rec-name a:hover {
+  text-decoration-color: currentColor;
+}
+
+/* The programme's logo next to its name. Logos sit on a white tile, so a dark logo stays visible
+   in dark mode too. Without a logo, the first letter of the name stands in its place. */
+.rec-title {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.rec-title > div {
+  min-width: 0;
+}
+
+.logo {
+  flex: none;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  background: #ffffff;
+  border: 1px solid var(--color-border);
+  border-radius: 0.75rem;
+  object-fit: contain;
+}
+
+.logo-card {
+  width: 3rem;
+  height: 3rem;
+  padding: 0.25rem;
+}
+
+.logo-small {
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0.1875rem;
+  border-radius: 0.5rem;
+}
+
+.logo-letter {
+  padding: 0;
+  background: var(--color-why);
+  color: var(--color-accent);
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.logo-small.logo-letter {
+  font-size: 1rem;
+}
+
+/* "Translated automatically", with the switch to the team's own text. */
+.rec-translated {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+  margin: 0.625rem 0 0;
+  font-size: 0.875rem;
+  color: var(--color-muted);
+}
+
+.rec-translated svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.rec-translated button.link {
+  min-height: 0;
+  padding: 0;
+}
+
+.rec-name {
+  margin: 0;
+  font-size: 1.375rem;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+  overflow-wrap: anywhere;
+}
+
+.rec-host {
+  margin: 0.25rem 0 0;
+  color: var(--color-muted);
+}
+
+/* How many students saved the programme, from five on. */
+.rec-saved-by {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  margin: 0.25rem 0 0;
+  font-size: 0.875rem;
+  color: var(--color-muted);
+}
+
+.rec-saved-by svg {
+  width: 1rem;
+  height: 1rem;
+  flex: none;
+}
+
+.rec-about {
+  margin: 0.75rem 0 0;
+  overflow-wrap: anywhere;
+}
+
+.rec-about button.link {
+  min-height: 0;
+  padding: 0;
+}
+
+/* Why it fits: the guide's sentence, and under it the student's own words in their own letter. */
+.rec-why {
+  margin-top: 1.125rem;
+  padding: 0.75rem 1.125rem;
+  background: var(--color-why);
+  border-radius: var(--radius);
+}
+
+.rec-why summary {
+  font-size: 1.0625rem;
+  font-weight: 600;
+  color: var(--color-accent);
+  cursor: pointer;
+}
+
+.rec-why[open] summary {
+  margin-bottom: 0.625rem;
+}
+
+.rec-why ul {
+  display: grid;
+  gap: 0.875rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rec-why p {
+  margin: 0 0 0.375rem;
+  font-weight: 500;
+}
+
+.rec-why blockquote {
+  margin: 0;
+  padding-left: 0.875rem;
+  border-left: 3px solid var(--color-highlight);
+  color: var(--color-quote);
+  font-weight: 500;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.rec-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: 0.75rem 1.25rem;
+  margin: 1.125rem 0 0;
+}
+
+.rec-facts dt {
+  font-size: 0.85rem;
+  color: var(--color-muted);
+}
+
+.rec-facts dd {
+  margin: 0;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.rec-link {
+  display: inline-block;
+  margin-top: 1.125rem;
+  font-weight: 600;
+}
+
+/* Step 8 on a saved programme: its fields that have alumni, as buttons with the number of
+   alumni in a small round. */
+.rec-alumni {
+  margin-top: 1.25rem;
+  padding-top: 1.125rem;
+  border-top: 1px solid var(--color-border);
+}
+
+.rec-alumni h4 {
+  margin: 0 0 0.25rem;
+  font-size: 1.125rem;
+}
+
+.rec-alumni p {
+  margin: 0 0 0.75rem;
+}
+
+.rec-alumni-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.rec-alumni-fields button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: auto;
+  white-space: normal;
+  text-align: left;
+}
+
+/* The encouraging line above the tracker. */
+.tracker-cheer {
+  max-width: 44rem;
+  margin-bottom: 1.25rem;
+  border-left-color: var(--color-highlight);
+}
+
+/* After "not for me": what didn't fit. Quick answers as buttons, own words in a field. */
+.rec-reason {
+  margin: 1rem 0;
+}
+
+.rec-reason h3 {
+  margin: 0 0 0.25rem;
+  font-size: 1.125rem;
+}
+
+.rec-reason > p {
+  margin: 0 0 0.5rem;
+}
+
+.rec-reason-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.75rem 0;
+}
+
+.rec-reason-own {
+  margin: 0 0 0.5rem;
+}
+
+.rec-reason-own label {
+  display: block;
+  margin-bottom: 0.25rem;
+  font-size: 0.9rem;
+}
+
+.rec-reason-own div {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.rec-reason-own input {
+  flex: 1;
+  min-width: 0;
+}
+
+.rec-reason-own input,
+.rec-reason-own button {
+  margin: 0;
+}
+
+.rec-reason-more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+}
+
+/* In the "Not for me" list: the two buttons of a programme, and the box for the reason under them
+   over the whole width. */
+.rec-passed-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+
+.rec-passed li > .rec-reason {
+  flex-basis: 100%;
+  margin: 0.25rem 0 0;
+}
+
+/* Before the guide searches further: the programmes put aside, each with its question. */
+.rec-before-more {
+  margin-top: 1.5rem;
+}
+
+.rec-before-more h3 {
+  margin-top: 0;
+}
+
+.rec-before-more-list {
+  display: grid;
+  gap: 0.75rem;
+  margin: 1rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rec-before-more-list .rec-reason {
+  margin: 0;
+}
+
+.rec-reason-done {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  margin: 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+
+/* "More about this programme" under the facts of a card: folded away, a thin line above it. */
+.rec-more {
+  margin-top: 1rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--color-border);
+}
+
+.rec-more summary {
+  font-weight: 600;
+  color: var(--color-accent);
+  cursor: pointer;
+}
+
+.rec-more dl {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0.75rem 0 0;
+}
+
+.rec-more dt {
+  font-size: 0.85rem;
+  color: var(--color-muted);
+}
+
+.rec-more dd {
+  margin: 0.125rem 0 0;
+}
+
+/* The way to a person, in the middle under every screen. */
+.person-link {
+  margin: 2rem 0 0.5rem;
+  text-align: center;
+}
+
+.person-link .link {
+  font-weight: 600;
+}
+
+/* The field label on a card as a button: it opens the alumni who work in that field. The small
+   figure with a number says how many there are. */
+.tag-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 0;
+  border: 0;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.tag-button:hover {
+  filter: brightness(0.94);
+}
+
+.tag-alumni {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.125rem;
+  padding: 0 0.375rem;
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.tag-alumni svg {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+.rec-alumni-count {
+  flex: none;
+  min-width: 1.5rem;
+  padding: 0 0.375rem;
+  border-radius: 999px;
+  background: var(--color-accent-soft);
+  color: var(--color-text);
+  font-size: 0.85rem;
+  font-weight: 600;
+  line-height: 1.5rem;
+  text-align: center;
+}
+
+/* The window with the alumni of one field. */
+.alumni {
+  display: grid;
+  gap: 1rem;
+  margin: 1rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+.alumni > li {
+  padding: 1rem 1.125rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+
+.alumni p {
+  margin: 0.25rem 0 0;
+  overflow-wrap: anywhere;
+}
+
+.alumnus-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+}
+
+.alumnus-head h3 {
+  margin: 0;
+  font-size: 1.1875rem;
+  overflow-wrap: anywhere;
+}
+
+.alumnus-head a {
+  font-size: 0.95rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.alumni p.alumnus-work {
+  font-weight: 500;
+}
+
+.alumni > li > button,
+.alumni p.notice,
+.alumni p.alumnus-requested {
+  margin-top: 0.875rem;
+}
+
+.alumni > li > button {
+  width: auto;
+}
+
+.alumni p.alumnus-requested {
+  font-weight: 600;
+  color: var(--color-accent);
+}
+
+.alumnus-form {
+  margin-top: 0.875rem;
+  padding-top: 0.875rem;
+  border-top: 1px solid var(--color-border);
+}
+
+.alumnus-form .actions {
+  align-items: center;
+  margin-top: 0.25rem;
+}
+
+.alumnus-form .actions button.primary {
+  flex: 0 1 auto;
+}
+
+/* Under the shortlist, after the last card: more programmes, or done. A soft green box, so it
+   reads as the next choice and not as one more programme. */
+.rec-more {
+  margin: 1.5rem 0 0;
+  padding: 1.25rem 1.5rem 1.5rem;
+  border-radius: 1.25rem;
+  /* A tint of the soft green, light enough for the small grey line in it to stay readable. */
+  background: color-mix(in srgb, var(--color-accent-soft) 45%, var(--color-surface));
+}
+
+.rec-more h3 {
+  margin: 0 0 0.375rem;
+  font-size: 1.375rem;
+}
+
+.rec-more p {
+  margin: 0 0 0.75rem;
+}
+
+.rec-more > :last-child {
+  margin-bottom: 0;
+}
+
+.rec-more .actions {
+  margin-top: 1rem;
+}
+
+@media (max-width: 26rem) {
+  .rec-more {
+    padding: 1.125rem 1.125rem 1.25rem;
+  }
+}
+
+/* The deck: one card at a time with a thumb down and a thumb up. On a narrow screen the thumbs
+   sit under the card, on a wide one at its sides. Either way they stay in view while a long
+   card is read. */
+.deck {
+  margin: 1.25rem -0.5rem 0;
+  padding: 0 0.5rem;
+  /* A card that is dragged or leaves to the side never makes the page scroll sideways. */
+  overflow-x: clip;
+}
+
+.deck-progress {
+  display: grid;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+  scroll-margin-top: 5rem;
+}
+
+.deck-count {
+  margin: 0;
+  font-weight: 600;
+}
+
+/* One small bar per card: green for a like, soft for a dislike, yellow for the card in view. */
+.deck-steps {
+  display: flex;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.deck-steps li {
+  flex: 1;
+  height: 0.375rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-muted) 28%, transparent);
+}
+
+.deck-steps li.like {
+  background: var(--color-step-done);
+}
+
+.deck-steps li.dislike {
+  background: var(--color-accent-soft);
+}
+
+.deck-steps li.current {
+  background: var(--color-step-current);
+}
+
+.deck-stage {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+}
+
+/* The card can be dragged sideways. Up and down stays ordinary scrolling. The time it takes to
+   leave is also in Cards.tsx (LEAVE_TIME). */
+.deck-card {
+  position: relative;
+  grid-column: 1 / -1;
+  touch-action: pan-y;
+  -webkit-user-select: none;
+  user-select: none;
+  cursor: grab;
+  transition: transform 0.22s ease-out, opacity 0.22s ease-out;
+}
+
+.deck-card.dragging {
+  cursor: grabbing;
+  transition: none;
+}
+
+.deck-card.leaving-like {
+  transform: translateX(45%) rotate(7deg);
+  opacity: 0;
+}
+
+.deck-card.leaving-dislike {
+  transform: translateX(-45%) rotate(-7deg);
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .deck-card {
+    animation: deck-in 0.25s ease-out;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .deck-card {
+    transition: none;
+  }
+}
+
+@keyframes deck-in {
+  from {
+    opacity: 0;
+    scale: 0.97;
+  }
+}
+
+/* The word that shows on the card while it is dragged towards an answer. */
+.deck-stamp {
+  position: absolute;
+  top: 1rem;
+  z-index: 1;
+  padding: 0.25rem 0.75rem;
+  border: 2px solid currentColor;
+  border-radius: 0.5rem;
+  background: var(--color-surface);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.deck-stamp-like {
+  left: 1rem;
+  color: var(--color-step-done);
+  rotate: -6deg;
+}
+
+.deck-stamp-dislike {
+  right: 1rem;
+  color: var(--color-error);
+  rotate: 6deg;
+}
+
+/* The two thumbs. Under the card they are two wide buttons that stay at the bottom of the
+   screen while the card is read. */
+.thumb {
+  position: sticky;
+  bottom: 0.75rem;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 3.5rem;
+  padding: 0.5rem 0.75rem;
+  border: 2px solid var(--thumb-colour);
+  background: var(--color-surface);
+  color: var(--thumb-colour);
+  box-shadow: 0 8px 20px -8px rgb(0 0 0 / 0.45);
+}
+
+.thumb-down {
+  --thumb-colour: var(--color-error);
+}
+
+.thumb-up {
+  --thumb-colour: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-accent-text);
+}
+
+.thumb .icon {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.thumb-circle {
+  display: contents;
+}
+
+.thumb-down:hover {
+  background: color-mix(in srgb, var(--color-error) 10%, var(--color-surface));
+}
+
+.thumb-up:hover {
+  background: color-mix(in srgb, var(--color-accent) 86%, black);
+}
+
+/* The answer a card already has, when the student goes back to it. */
+.thumb[aria-pressed="true"] {
+  outline: 3px solid var(--color-highlight);
+  outline-offset: 2px;
+}
+
+.deck-hint {
+  margin: 1rem 0 0;
+}
+
+.deck-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin-top: 0.25rem;
+}
+
+.deck-links button.link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding-left: 0;
+}
+
+.deck-links .icon {
+  margin: 0;
+}
+
+.deck-to-list {
+  margin-left: auto;
+}
+
+/* Wide enough for the thumbs to stand next to the card, in the empty space beside the column.
+   They stay in the middle of the screen while a long card scrolls. */
+@container (min-width: 58rem) {
+  .deck {
+    margin-inline: -7rem;
+  }
+
+  .deck > :not(.deck-stage) {
+    margin-inline: 6.5rem;
+  }
+
+  .deck-stage {
+    grid-template-columns: 5.5rem minmax(0, 1fr) 5.5rem;
+    gap: 1rem;
+  }
+
+  .deck-card {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .thumb {
+    grid-row: 1;
+    align-self: center;
+    top: 30vh;
+    bottom: 30vh;
+    flex-direction: column;
+    min-height: 0;
+    padding: 0.25rem 0;
+    border: 0;
+    border-radius: 0.75rem;
+    background: none;
+    box-shadow: none;
+    color: var(--color-text);
+    font-size: 0.9rem;
+    line-height: 1.2;
+  }
+
+  .thumb-down {
+    grid-column: 1;
+  }
+
+  .thumb-up {
+    grid-column: 3;
+  }
+
+  .thumb-down:hover,
+  .thumb-up:hover {
+    background: none;
+  }
+
+  .thumb-circle {
+    display: grid;
+    place-items: center;
+    width: 4.25rem;
+    height: 4.25rem;
+    border: 2px solid var(--thumb-colour);
+    border-radius: 50%;
+    background: var(--color-surface);
+    color: var(--thumb-colour);
+    box-shadow: 0 8px 20px -10px rgb(0 0 0 / 0.45);
+    transition: scale 0.15s;
+  }
+
+  .thumb-up .thumb-circle {
+    background: var(--color-accent);
+    color: var(--color-accent-text);
+  }
+
+  .thumb .icon {
+    width: 1.75rem;
+    height: 1.75rem;
+  }
+
+  .thumb:hover .thumb-circle {
+    scale: 1.07;
+  }
+
+  .thumb[aria-pressed="true"] {
+    outline: none;
+  }
+
+  .thumb[aria-pressed="true"] .thumb-circle {
+    outline: 3px solid var(--color-highlight);
+    outline-offset: 2px;
+  }
+}
+
+/* The shortlist after the last card: the liked programmes in full, the others in a short list. */
+.rec-open {
+  margin: 1.25rem 0 0;
+}
+
+.rec-none {
+  margin-top: 1.25rem;
+}
+
+/* The foot of a card: the link to the programme, and on the shortlist "not for me after all"
+   next to it. */
+.rec-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem 1.5rem;
+  margin-top: 1.125rem;
+}
+
+.rec-foot .rec-link {
+  margin-top: 0;
+}
+
+.rec-passed {
+  margin: 1.5rem 0 0;
+}
+
+.rec-passed summary {
+  width: fit-content;
+  padding: 0.5rem 0;
+  font-weight: 500;
+  color: var(--color-accent);
+  cursor: pointer;
+}
+
+.rec-passed summary:hover {
+  text-decoration: underline;
+}
+
+.rec-passed ul {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rec-passed li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding: 0.75rem 1rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+
+.rec-passed p {
+  display: grid;
+  margin: 0;
+}
+
+.rec-passed-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* The pdf (components/PrintSheet.tsx): the summary and the tracker, only in print. Always dark on
+   white, whatever the website looks like, and nothing is cut in two at the end of a page. */
+.print-sheet {
+  display: none;
+}
+
+@page {
+  margin: 1.8cm 1.8cm 2cm;
+}
+
+@media print {
+  body:has(> .print-sheet) > :not(.print-sheet) {
+    display: none !important;
+  }
+
+  html:has(.print-sheet),
+  body:has(> .print-sheet) {
+    background: #ffffff;
+  }
+
+  .print-sheet {
+    --color-text: #10291a;
+    --color-muted: #4c5e50;
+    display: block;
+    background: #ffffff;
+    color: #10291a;
+    font-size: 10.5pt;
+    line-height: 1.5;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  .print-sheet header {
+    padding-bottom: 0.9rem;
+    border-bottom: 3px solid #ffcd00;
+  }
+
+  .print-sheet p {
+    margin: 0;
+  }
+
+  .print-brand {
+    color: #034d18;
+    font-size: 12pt;
+    font-weight: 600;
+  }
+
+  .print-brand .bridge-mark {
+    margin: 0 0.15em;
+  }
+
+  .print-sheet h1,
+  .print-sheet h2,
+  .print-sheet h3 {
+    color: #034d18;
+    break-after: avoid;
+  }
+
+  .print-sheet h1 {
+    margin: 0.9rem 0 0.25rem;
+    font-size: 22pt;
+    line-height: 1.15;
+  }
+
+  .print-sheet h2 {
+    margin: 1.5rem 0 0;
+    font-size: 16pt;
+  }
+
+  .print-sheet h3 {
+    margin: 1rem 0 0.35rem;
+    font-size: 12pt;
+  }
+
+  .print-sheet ul {
+    display: grid;
+    gap: 0.6rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .print-sheet li,
+  .print-sheet dl > div {
+    break-inside: avoid;
+  }
+
+  .print-sheet .point-text {
+    font-weight: 600;
+  }
+
+  .print-sheet blockquote {
+    margin: 0.2rem 0 0;
+    padding-left: 0.7rem;
+    border-left: 3px solid #ffcd00;
+    color: #034d18;
+  }
+
+  .print-sheet a {
+    color: #034d18;
+    overflow-wrap: anywhere;
+  }
+
+  .print-sheet dl {
+    margin: 0;
+  }
+
+  .print-sheet dl > div {
+    display: grid;
+    grid-template-columns: 11rem 1fr;
+    gap: 1rem;
+  }
+
+  .print-sheet dt {
+    color: #4c5e50;
+  }
+
+  .print-sheet dd {
+    margin: 0;
+    font-weight: 600;
   }
 }

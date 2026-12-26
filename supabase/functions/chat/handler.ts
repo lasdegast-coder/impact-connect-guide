@@ -1,15 +1,15 @@
 // The chat function: everything the website asks of the guide.
 //
-//   start       a new conversation: route, language and (optionally) a CV or experience text
+//   start       a new conversation: route and language
 //   message     the student says something, the guide answers
+//   cv          the student shares their CV in the question round, the guide asks about it (cv.ts)
 //   retry       the guide's answer failed, try that turn again
-//   show        the student pressed "Show what you have": the analysis goes on screen as it is
 //   open        go to the analysis screen (step 3) or the check screen (step 4)
 //   correct     the student rewrites one point of the analysis in their own words
 //   confirm     the student confirms the analysis (step 5)
 //   choose      "show my recommendations" (step 6) or "I still don't know where I stand" (step 9)
 //
-// start, message, retry, show and confirm answer as a stream, so the guide's text appears while
+// start, message, cv, retry and confirm answer as a stream, so the guide's text appears while
 // it is written. The others answer with JSON.
 //
 // Rules that are checked here, in code:
@@ -17,17 +17,20 @@
 //   conversations.
 // - Limits: messages a day, conversations a day, messages in one conversation, text lengths.
 //   These are fuses against cost and abuse. An ordinary student never reaches them.
-// - The question round has no limit: the content decides, and the guide offers the analysis when
-//   it has enough. The student can ask for it at any moment with the button, and then the website
-//   shows it, whatever the guide does.
+// - The question round has no maximum: the guide offers the analysis when it has a real picture
+//   of the student. There is no button that skips the conversation. On the island and land routes
+//   the guide can't show the analysis on its own before the student has given ten answers
+//   (MIN_ANSWERS_BEFORE_ANALYSIS in _shared/analysis.ts, checked in conversation.ts).
+// - Nobody is left without their analysis: with the last message a conversation can take, the
+//   website shows the analysis as it is, whatever the guide does.
 // The analysis rules (literal quotes, no contact details) are in _shared/analysis.ts.
 
 import {
   type Analysis,
   applyCorrection,
-  emptyDraft,
+  applyPreferences,
+  parsePreferences,
   MAX_CORRECTION_LENGTH,
-  type Point,
   type Route,
   ROUTES,
 } from "../_shared/analysis.ts";
@@ -37,7 +40,7 @@ import { corsHeaders } from "../_shared/cors.ts";
 import { type Send, streamResponse } from "../_shared/sse.ts";
 import type { Conversation, Language, Store, Student } from "../_shared/store.ts";
 import { loadHistory, runGuideTurn, websiteNote } from "./conversation.ts";
-import { readExperience } from "./experience.ts";
+import { cvNote, MAX_CV_LENGTH, readCv } from "./cv.ts";
 import { languageName } from "./instructions.ts";
 
 export type ChatDependencies = {
@@ -54,7 +57,6 @@ export const DAILY_REPLY_LIMIT = 200; // answers from Claude to one student (mes
 export const DAILY_CONVERSATION_LIMIT = 5; // new conversations by one student
 export const CONVERSATION_MESSAGE_LIMIT = 80; // messages from the student in one conversation
 export const MAX_MESSAGE_LENGTH = 4_000;
-export const MAX_EXPERIENCE_LENGTH = 20_000;
 const MAX_REQUEST_LENGTH = 100_000;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -113,14 +115,16 @@ async function handle(request: Request, dependencies: ChatDependencies): Promise
       return start(context);
     case "message":
       return message(context);
+    case "cv":
+      return cv(context);
     case "retry":
       return retry(context);
-    case "show":
-      return show(context);
     case "open":
       return open(context);
     case "correct":
       return correct(context);
+    case "preferences":
+      return preferences(context);
     case "confirm":
       return confirm(context);
     case "choose":
@@ -137,9 +141,6 @@ async function start({ store, callModel, now, student, body }: Context): Promise
   const route = ROUTES.find((known) => known === body.route);
   const language = (["nl", "en"] as const).find((known) => known === body.language);
   if (!route || !language) return refuse(400, "invalid_request");
-  const experience = body.experience_text === undefined ? "" : cleanText(body.experience_text);
-  if (experience === null) return refuse(400, "invalid_request");
-  if (experience.length > MAX_EXPERIENCE_LENGTH) return refuse(400, "too_long");
 
   if (
     await store.countConversationsSince(student.id, dayAgo(now)) >= DAILY_CONVERSATION_LIMIT ||
@@ -153,46 +154,58 @@ async function start({ store, callModel, now, student, body }: Context): Promise
     const conversation = await store.createConversation({ student_id: student.id, route, language });
     send({ type: "conversation", conversation });
 
-    // The CV or experience text is read once, here, and not kept.
-    let experienceRead: Awaited<ReturnType<typeof readExperience>> | null = null;
-    let experienceFailed = false;
-    if (experience !== "") {
-      try {
-        experienceRead = await readExperience(callModel, experience, language);
-        if (experienceRead.points.length > 0) {
-          await store.addAnalysis({
-            ...emptyDraft(),
-            points: experienceRead.points,
-            conversation_id: conversation.id,
-            version: 1,
-            route,
-            written_by: "guide",
-            confirmed_at: null,
-          });
-        }
-      } catch (error) {
-        // The conversation starts anyway. The student can tell their experience in the chat.
-        if (!(error instanceof ModelError)) {
-          console.error(`chat: reading the experience failed: ${error instanceof Error ? error.message : String(error)}`);
-        }
-        experienceRead = null;
-        experienceFailed = true;
-      }
-    }
-
-    const note = firstNote(conversation, experience === "" ? null : experienceRead?.points ?? []);
+    const note = firstNote(conversation);
     await store.addMessage({
       conversation_id: conversation.id,
       role: "note",
       text: note,
       blocks: websiteNote(note),
       step: conversation.step,
-      // What reading the CV cost is kept with this note, so the cost per conversation is complete.
-      model: experienceRead?.model,
-      usage: experienceRead?.usage,
     });
 
-    await guideTurn({ store, callModel, now, send, conversation }, { experience_read: experience === "" ? null : !experienceFailed });
+    await guideTurn({ store, callModel, now, send, conversation });
+  });
+}
+
+// The student shares their CV. Their browser read the text out of the file, or they pasted it, and they saw it. It is
+// read here once (cv.ts) and not kept. What is kept is the list of things to ask about, as the one
+// 'cv' message of this conversation: the student sees it, and the guide asks about it. It is not an
+// answer and can never be quoted in the analysis. One CV per conversation, during the question round.
+async function cv({ store, callModel, now, student, body }: Context): Promise<Response> {
+  const text = cleanText(body.text);
+  if (text === null || text === "") return refuse(400, "invalid_request");
+  if (text.length > MAX_CV_LENGTH) return refuse(400, "too_long");
+  const found = await ownConversation(store, student, body.conversation_id);
+  if (found instanceof Response) return found;
+  const conversation = found;
+  if (conversation.step !== 2) return refuse(409, "not_in_question_round");
+  if (await overDailyLimit(store, student, now)) return refuse(429, "daily_limit");
+  const rows = await loadHistory(store, conversation);
+  if (rows.some((row) => row.role === "cv")) return refuse(409, "cv_already_shared");
+
+  return streamResponse(async (send) => {
+    let read: Awaited<ReturnType<typeof readCv>>;
+    try {
+      read = await readCv(callModel, text, conversation.language);
+    } catch (error) {
+      if (!(error instanceof ModelError)) throw error;
+      // Nothing was kept, so the student can try again.
+      send({ type: "error", code: "cv_not_read", conversation });
+      return;
+    }
+    await store.addMessage({
+      conversation_id: conversation.id,
+      role: "cv",
+      text: read.topics.join("\n"),
+      blocks: websiteNote(cvNote(read.topics)),
+      step: conversation.step,
+      // What reading the CV cost is kept with this message, so the cost per conversation is complete.
+      model: read.model,
+      usage: read.usage,
+    });
+    // The student sees the list straight away, while the guide writes.
+    send({ type: "cv", topics: read.topics });
+    await guideTurn({ store, callModel, now, send, conversation }, { cv_topics: read.topics });
   });
 }
 
@@ -207,14 +220,31 @@ async function message({ store, callModel, now, student, body }: Context): Promi
   if (found instanceof Response) return found;
   let conversation = found;
 
+  // The open question of the analysis this message answers, when the student clicked "Answer" next
+  // to it. Only a question that is in the analysis counts, so nothing else reaches the guide this way.
+  if (body.answering !== undefined && typeof body.answering !== "string") return refuse(400, "invalid_request");
+
   if (await overDailyLimit(store, student, now)) return refuse(429, "daily_limit");
   const rows = await loadHistory(store, conversation);
   const answersGiven = rows.filter((row) => row.role === "student").length + 1;
   if (answersGiven > CONVERSATION_MESSAGE_LIMIT) return refuse(429, "conversation_limit");
+  const answering = typeof body.answering === "string"
+    ? (await store.latestAnalysis(conversation.id))?.open_questions.find((question) => question === body.answering) ?? null
+    : null;
 
   return streamResponse(async (send) => {
     // A new message always continues the conversation, also from the analysis or a later screen.
     if (conversation.step !== 2) conversation = await store.updateConversation(conversation.id, { step: 2 });
+    if (answering !== null) {
+      const note = `The student answers this open question of their analysis with the next message: "${answering}"`;
+      await store.addMessage({
+        conversation_id: conversation.id,
+        role: "note",
+        text: note,
+        blocks: websiteNote(note),
+        step: conversation.step,
+      });
+    }
     await store.addMessage({
       conversation_id: conversation.id,
       role: "student",
@@ -237,48 +267,36 @@ async function message({ store, callModel, now, student, body }: Context): Promi
       });
     }
 
-    // There is no limit on the number of answers. The guide offers the analysis when it has
-    // enough, and the student can ask for it at any moment (the action "show").
+    // This is the last message the conversation can take, and the analysis was never on screen.
+    // The website shows it now as it is. That is decided here, in code, so it doesn't depend on
+    // what the guide does next (or on Claude being reachable).
+    if (answersGiven === CONVERSATION_MESSAGE_LIMIT && conversation.presented_at === null) {
+      const analysis = await store.latestAnalysis(conversation.id);
+      if (analysis && analysis.points.length > 0) {
+        conversation = await store.updateConversation(conversation.id, { step: 3, presented_at: now().toISOString() });
+      }
+      await store.addMessage({
+        conversation_id: conversation.id,
+        role: "note",
+        text: LAST_MESSAGE_NOTE,
+        blocks: websiteNote(LAST_MESSAGE_NOTE),
+        step: conversation.step,
+      });
+    }
+
+    // There is no maximum on the number of answers below that fuse. The guide offers the analysis
+    // when it has a real picture of the student.
     await guideTurn({ store, callModel, now, send, conversation });
   });
 }
 
-// What the guide is told when the student asks for the analysis with the button.
-export const SHOW_NOTE = 'The student pressed the button "Show what you have". The website now shows the analysis as ' +
-  "it is. Don't ask a new question. Record what you still can from what the student already said, call " +
-  "update_analysis with present set to true and put what is still missing in the open questions. Then write the " +
-  "short message that goes with the analysis. Say in one sentence that the conversation stays open: they can " +
-  "come back and tell more, and the analysis grows with it.";
-
-// "Show what you have": the student asks for the analysis before the guide offered it. The website
-// shows the analysis as it is at that moment. That is decided here, in code, so it doesn't depend
-// on what the guide does next (or on Claude being reachable). The guide then writes the short
-// message that goes with it.
-async function show({ store, callModel, now, student, body }: Context): Promise<Response> {
-  const found = await ownConversation(store, student, body.conversation_id);
-  if (found instanceof Response) return found;
-  const analysis = await store.latestAnalysis(found.id);
-  // Nothing is written down yet. The website only offers the button once there is something.
-  if (!analysis || analysis.points.length === 0) return refuse(409, "nothing_to_show");
-  if (found.presented_at !== null) {
-    // It was shown before (another tab, a page that was open for a while): open the screen again.
-    return answer({ conversation: await store.updateConversation(found.id, { step: 3 }), analysis });
-  }
-  if (await overDailyLimit(store, student, now)) return refuse(429, "daily_limit");
-  await loadHistory(store, found);
-
-  return streamResponse(async (send) => {
-    const conversation = await store.updateConversation(found.id, { step: 3, presented_at: now().toISOString() });
-    await store.addMessage({
-      conversation_id: conversation.id,
-      role: "note",
-      text: SHOW_NOTE,
-      blocks: websiteNote(SHOW_NOTE),
-      step: conversation.step,
-    });
-    await guideTurn({ store, callModel, now, send, conversation });
-  });
-}
+// What the guide is told with the last message a conversation can take.
+export const LAST_MESSAGE_NOTE = "This was the last message this conversation can take: it has reached its limit. The " +
+  "website now shows the analysis as it is. Don't ask a new question. Record what you still can from what the " +
+  "student already said, call update_analysis with present set to true and put what is still missing in the open " +
+  "questions. Then write the short message that goes with the analysis. Say in one sentence that this conversation " +
+  "is full, and that they can start a new one or ask for a conversation with an adviser with the button at the top " +
+  "of the page.";
 
 async function retry({ store, callModel, now, student, body }: Context): Promise<Response> {
   const found = await ownConversation(store, student, body.conversation_id);
@@ -297,7 +315,7 @@ async function retry({ store, callModel, now, student, body }: Context): Promise
     }
     if (rows.length === 0) {
       // The start itself broke off before anything was written.
-      const note = firstNote(conversation, null);
+      const note = firstNote(conversation);
       await store.addMessage({
         conversation_id: conversation.id,
         role: "note",
@@ -411,27 +429,13 @@ async function choose({ store, student, body }: Context): Promise<Response> {
 
 // Helpers ---------------------------------------------------------------------------------------------
 
-// What the guide is told when a conversation starts. `experiencePoints` is null when the student
-// shared no CV or experience text, and an empty list when nothing could be recorded from it.
-function firstNote(conversation: Conversation, experiencePoints: Point[] | null): string {
-  const lines = [
+// What the guide is told when a conversation starts.
+function firstNote(conversation: Conversation): string {
+  return [
     `A new conversation starts. Route chosen by the student: ${conversation.route.replace("_", " ")}. ` +
     `Website language: ${languageName(conversation.language)}.`,
-  ];
-  if (experiencePoints && experiencePoints.length > 0) {
-    lines.push(
-      "The student shared a CV or experience text on the start screen. The text itself is not kept. " +
-        "These points were recorded from it and are in the analysis:",
-      ...experiencePoints.map((point) => `- ${point.id} (${point.category}): ${point.text}`),
-    );
-  } else if (experiencePoints) {
-    lines.push(
-      "The student shared a CV or experience text on the start screen, but nothing could be recorded from " +
-        "it. Tell them so in one sentence and ask about their experience in the chat when it fits.",
-    );
-  }
-  lines.push("Write your first message now.");
-  return lines.join("\n");
+    "Write your first message now.",
+  ].join("\n");
 }
 
 // Runs the guide's turn inside a stream and ends it with a "done" event (or an "error" event when
@@ -458,6 +462,47 @@ async function ownConversation(store: Store, student: Student, id: unknown): Pro
 }
 
 // The latest analysis, once the guide has presented it and it holds at least one point.
+// The student changes by hand what the programme search filters on: hours a week, language, place
+// and paid or not. It is a new version of the analysis with the same points. The step stays where
+// it is, and an analysis that was confirmed stays confirmed, because there is nothing new for the
+// student to check: they set these values themself.
+async function preferences({ store, student, body }: Context): Promise<Response> {
+  const input = parsePreferences(body.preferences);
+  if (input === null) return refuse(400, "invalid_request");
+  const found = await ownConversation(store, student, body.conversation_id);
+  if (found instanceof Response) return found;
+  const current = await presentedAnalysis(store, found);
+  if (current instanceof Response) return current;
+
+  const { draft, changed } = applyPreferences(current, input);
+  if (!changed) return answer({ conversation: found, analysis: current });
+  // `written_by` says who last wrote the points. Those are untouched, so it stays as it was. That
+  // the student set the preferences is recorded in the note below.
+  const analysis = await store.addAnalysis({
+    ...draft,
+    conversation_id: found.id,
+    version: current.version + 1,
+    route: found.route,
+    written_by: current.written_by,
+    confirmed_at: current.confirmed_at,
+  });
+  const said = [
+    input.hours_per_week === null ? "no maximum of hours a week" : `at most ${input.hours_per_week} hours a week`,
+    input.languages.length === 0 ? "any language" : `language ${input.languages.join(" or ")}`,
+    input.locations.length === 0 ? "any place" : `place ${input.locations.join(" or ")}`,
+    input.paid === null ? "nothing about pay" : input.paid === "paid_only" ? "paid only" : "unpaid is fine too",
+    ...(input.period === undefined ? [] : [input.period === null ? "no period" : `period: ${input.period}`]),
+    ...(input.study_level === undefined ? [] : [input.study_level === null ? "nothing about their study" : `study: ${input.study_level}`]),
+    ...(input.study_stage === undefined ? [] : [
+      input.study_stage === null ? "not said whether they study" : input.study_stage === "not_a_student" ? "not a student" : `${input.study_stage} student`,
+    ]),
+  ].join(", ");
+  const note = `On the website the student set their search preferences by hand: ${said}. ` +
+    "These are their own choices. Leave them as they are unless the student says something new about them.";
+  await store.addMessage({ conversation_id: found.id, role: "note", text: note, blocks: websiteNote(note), step: found.step });
+  return answer({ conversation: found, analysis });
+}
+
 async function presentedAnalysis(store: Store, conversation: Conversation): Promise<Analysis | Response> {
   const analysis = await store.latestAnalysis(conversation.id);
   if (conversation.presented_at === null || !analysis || analysis.points.length === 0) {

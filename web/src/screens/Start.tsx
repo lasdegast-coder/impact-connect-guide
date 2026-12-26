@@ -1,10 +1,26 @@
 import { type FormEvent, useId, useState } from "react";
+// Someone from the team, next to the choice whether the team may read along (decided on 21
+// December 2026). From the team's photo folder in Drive, made small and without camera data.
+import teamPhoto from "../assets/team/team-member.jpg";
+import { Icon } from "../components/Icon";
 import { ErrorNotice } from "../components/Notice";
 import { RoutePanorama } from "../components/RoutePanorama";
+import { STEP_ROWS } from "../components/Steps";
+import { StudyEndYear } from "../components/StudyEndYear";
 import { useFocusOnMount } from "../components/focus";
 import { type Route, ROUTES } from "../guide";
 import { type Language, t, type TextKey } from "../i18n";
+import { MONTHS_WITHOUT_YEAR } from "../privacy";
 import type { Guide } from "../useGuide";
+
+// The five steps as cards on the start screen: an icon and one short line each.
+const STEP_CARDS = [
+  { icon: "compass", text: "startStepStart" },
+  { icon: "chat", text: "startStepQuestions" },
+  { icon: "quote", text: "startStepAnalysis" },
+  { icon: "bookmark", text: "startStepRecommendations" },
+  { icon: "user", text: "startStepTalk" },
+] as const;
 
 // Per starting point: its name, where the student stands (in their words), and what the start
 // button says once it is chosen.
@@ -14,8 +30,8 @@ const ROUTE_TEXTS: Record<Route, { name: TextKey; text: TextKey; start: TextKey 
   on_track: { name: "routeOnTrackName", text: "routeOnTrackText", start: "startFromOnTrack" },
 };
 
-// Step 1: what is going to happen, the consent and the route. Nothing is stored or sent to the
-// guide before the student agreed.
+// Step 1: what is going to happen, the consent with the two privacy choices, and the route.
+// Nothing is stored or sent to the guide before the student agreed.
 export function Start({ language, guide, onCancel }: { language: Language; guide: Guide; onCancel?: () => void }) {
   const agreed = Boolean(guide.state.student?.consent_given_at);
   return (
@@ -27,10 +43,16 @@ export function Start({ language, guide, onCancel }: { language: Language; guide
 
 function Consent({ language, guide }: { language: Language; guide: Guide }) {
   const [ticked, setTicked] = useState(false);
+  // The two privacy choices. Reading along is off until the student ticks it.
+  const [teamMayRead, setTeamMayRead] = useState(false);
+  const [endYear, setEndYear] = useState<number | null>(null);
   const [missing, setMissing] = useState(false);
   const [saving, setSaving] = useState(false);
   const heading = useFocusOnMount<HTMLHeadingElement>();
   const errorId = useId();
+  const yearId = useId();
+  const yearHelpId = useId();
+  const teamHelpId = useId();
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -39,7 +61,7 @@ function Consent({ language, guide }: { language: Language; guide: Guide }) {
       return;
     }
     setSaving(true);
-    await guide.agree(language);
+    await guide.agree(language, { team_may_read: teamMayRead, study_end_year: endYear });
     setSaving(false);
   }
 
@@ -48,14 +70,59 @@ function Consent({ language, guide }: { language: Language; guide: Guide }) {
       <h2 ref={heading} tabIndex={-1} className="welcome-title">
         {t(language, "startTitle")}
       </h2>
+      {/* The whole way in five steps first, in one short line each, so the student sees at a glance
+          what is coming. The explanation comes after it, for whoever wants to read on. */}
+      <h3>{t(language, "startStepsTitle")}</h3>
+      <ol className="start-steps">
+        {STEP_ROWS.map((row) => (
+          <li key={row.at}>
+            <span className="start-step-top">
+              <span className="start-step-icon">
+                <Icon name={STEP_CARDS[row.at - 1].icon} />
+              </span>
+              <span className="start-step-number" aria-hidden="true">
+                {row.at}
+              </span>
+            </span>
+            <strong>{t(language, row.name)}</strong>
+            <span className="start-step-help">{t(language, STEP_CARDS[row.at - 1].text)}</span>
+          </li>
+        ))}
+      </ol>
+
       <p>{t(language, "startIntro")}</p>
       <p>{t(language, "startTime")}</p>
       <p>{t(language, "startAi")}</p>
 
       <form onSubmit={submit} noValidate>
         <h3>{t(language, "consentTitle")}</h3>
-        <p className="callout">{t(language, "consentTransparency")}</p>
         <p>{t(language, "consentStored")}</p>
+
+        <div className="consent-choice">
+          <label htmlFor={yearId}>
+            {t(language, "studyEndLabel")} <span className="optional">{t(language, "consentOptional")}</span>
+          </label>
+          <StudyEndYear id={yearId} language={language} value={endYear} onChange={setEndYear} describedBy={yearHelpId} />
+          <p className="muted small" id={yearHelpId}>
+            {t(language, "studyEndHelp", { months: String(MONTHS_WITHOUT_YEAR) })}
+          </p>
+        </div>
+
+        <div className="consent-choice">
+          <label className="check">
+            <input type="checkbox" checked={teamMayRead} aria-describedby={teamHelpId} onChange={(event) => setTeamMayRead(event.target.checked)} />
+            <span>
+              {t(language, "teamReadLabel")} <span className="optional">{t(language, "consentOptional")}</span>
+            </span>
+          </label>
+          <div className="check-help team-read-help">
+            <img className="team-photo" src={teamPhoto} alt={t(language, "teamPhotoAlt")} width={48} height={48} />
+            <p className="muted small" id={teamHelpId}>
+              {t(language, "teamReadHelp")}
+            </p>
+          </div>
+        </div>
+
         <label className="check">
           <input
             type="checkbox"
@@ -64,8 +131,15 @@ function Consent({ language, guide }: { language: Language; guide: Guide }) {
             aria-describedby={missing && !ticked ? errorId : undefined}
             onChange={(event) => setTicked(event.target.checked)}
           />
-          <span>{t(language, "consentCheckbox")}</span>
+          <span>
+            {t(language, "consentCheckbox")}
+            <span className="required" aria-hidden="true"> *</span>
+            <span className="visually-hidden"> ({t(language, "consentRequired")})</span>
+          </span>
         </label>
+        <p className="muted small required-legend">
+          <span className="required" aria-hidden="true">*</span> {t(language, "consentRequiredLegend")}
+        </p>
         {missing && !ticked && (
           <p className="error" id={errorId} role="alert">
             {t(language, "consentNeeded")}

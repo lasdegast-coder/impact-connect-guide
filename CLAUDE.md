@@ -1,6 +1,6 @@
 # Impact Connect student guide
 
-A chat guide that helps university students (Dutch and English) discover which sustainability direction fits them, then recommends programmes and alumni. The student goes through nine steps (route choice, question round, analysis with quotes, check, top-5 cards with like/dislike, alumni per sector, talk to a person). Scope, phases and the team's pending decisions: `PLAN.md`. How the guide talks: `docs/conversation-design.md`. Commands and structure: `README.md`.
+A chat guide that helps university students (Dutch and English) discover which sustainability direction fits them, then recommends programmes and alumni. The student goes through nine steps (route choice, question round, analysis with quotes, check, top-5 cards with like/dislike, alumni per sector, talk to a person). The server counts those nine. The website shows them as five: start, question round, analysis (with the check and the choice on the same screen), recommendations, talk to a person. Scope, phases and the team's pending decisions: `PLAN.md`. How the guide talks: `docs/conversation-design.md`. Commands and structure: `README.md`.
 
 The person maintaining this is not a professional developer. Explain changes plainly, keep the stack small, and prefer one clear way of doing things over clever abstractions.
 
@@ -22,7 +22,7 @@ The person maintaining this is not a professional developer. Explain changes pla
 - **Alumni phone numbers and email addresses are never stored, sent to the AI or shown.** Only alumni who gave permission are imported.
 - **The analysis only contains what the student said.** Every point carries a literal quote from the student's messages. A point whose quote isn't there word for word is dropped. Checked in code, not left to the model.
 - **Recommendations:** only items that exist and pass the student's hard filters (language, location, hours, paid/unpaid, avoid list), never a programme the student disliked or already saw. Why-lines may only use the analysis. Checked in code, not left to the model.
-- **CVs are never stored.** The website does not ask for one. If an experience text is ever read, it is read once to fill the analysis, and contact details in it never become part of the analysis.
+- **CVs are never stored.** A student can share one during the question round. Their own browser reads the file (PDF, Word or pasted text) and takes out contact details, the student sees the text first, and the chat function reads it once and throws it away. Only a short list of things to ask about is kept, which the student sees. Nothing from a CV becomes a point of the analysis: points rest on the student's own messages only.
 - **The guide never sends anything on a student's behalf.** Alumni requests go out only when the student clicks.
 - **Changes to the guide's instructions must pass the conversation test set** (bar: 90% overall, 100% on safety and honesty) before going live.
 - **Nothing a real student said goes into this repository.** It is public. From recorded adviser conversations and from students' conversations with the guide, only the way of asking goes into the guide's instructions, and students in the test set are invented. No names, sentences or stories.

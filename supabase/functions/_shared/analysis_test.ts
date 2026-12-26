@@ -3,7 +3,6 @@ import {
   type AnalysisDraft,
   applyCorrection,
   applyUpdate,
-  checkExperiencePoints,
   emptyDraft,
   findQuote,
   MAX_SECTORS,
@@ -28,6 +27,7 @@ function update(changes: Partial<UpdateInput>): UpdateInput {
     practical: null,
     open_questions: null,
     present: false,
+    student_wants_it_now: false,
     ...changes,
   };
 }
@@ -202,6 +202,15 @@ Deno.test("filter values are only saved when a quoted point backs them", () => {
   assertEquals(withPoints.report.dropped, []);
 });
 
+Deno.test("Utrecht next to the Netherlands is left out, so Utrecht on its own always means tied to Utrecht", () => {
+  const place = point("practical", "Unpaid is fine for you.", "unpaid is fine");
+  const practical = { hours_per_week: null, period: null, languages: [], paid: null, study_level: null };
+  const wide = apply(emptyDraft(), { add_points: [place], practical: { ...practical, locations: ["Utrecht", "Netherlands", "Online"] } }).draft;
+  assertEquals(wide.practical_constraints.locations, ["Netherlands", "Online"]);
+  const tied = apply(emptyDraft(), { add_points: [place], practical: { ...practical, locations: ["Utrecht", "Online"] } }).draft;
+  assertEquals(tied.practical_constraints.locations, ["Utrecht", "Online"]);
+});
+
 Deno.test("filter values outside the allowed ones are refused, and null leaves a value as it was", () => {
   const base = apply(emptyDraft(), {
     add_points: [
@@ -247,6 +256,7 @@ Deno.test("a tool call in the wrong shape is refused with a sentence that says w
   assertEquals(typeof readUpdateInput({ add_points: [] }), "string");
   assertEquals(typeof readUpdateInput(update({ add_points: [{ category: "energy", text: "x" } as PointInput] })), "string");
   assertEquals(typeof readUpdateInput({ ...update({}), present: "yes" }), "string");
+  assertEquals(typeof readUpdateInput({ ...update({}), student_wants_it_now: undefined }), "string");
   assertEquals(typeof readUpdateInput(update({ add_points: [point("energy", "a", "b")] })), "object");
 });
 
@@ -290,32 +300,6 @@ Deno.test("the guide can't rewrite a point the student corrected, but it can rem
   assertEquals(replaced.report.dropped.map((item) => item.reason), ["corrected_by_student"]);
   assertEquals(replaced.draft.points[0].corrected_text, "More like 12 hours.");
   assertEquals(apply(corrected.draft, { remove_point_ids: ["v1p1"] }, 3).draft.points, []);
-});
-
-// Experience from a CV ------------------------------------------------------------------------------
-
-Deno.test("points from a CV need a literal quote from the CV and never hold contact details", () => {
-  const cv = "Anna Jansen\n[removed]\nStage bij Waterschap Rijnland (2025): meetcampagne grondwater opgezet.\nBestuurslid studievereniging, bereikbaar via 06 1234 5678.";
-  const points = checkExperiencePoints([
-    { text: "Je liep stage bij een waterschap, waar je een meetcampagne opzette.", quote: "Stage bij Waterschap Rijnland (2025): meetcampagne grondwater opgezet." },
-    { text: "Je was bestuurslid van je studievereniging.", quote: "Bestuurslid studievereniging, bereikbaar via 06 1234 5678." },
-    { text: "Je werkte bij Shell.", quote: "Werkstudent bij Shell" },
-  ], cv);
-  assertEquals(points.length, 1);
-  assertEquals(points[0].source, "cv");
-  assertEquals(points[0].category, "experience");
-  assertEquals(points[0].message_id, null);
-  assertEquals(points[0].id, "v1p1");
-});
-
-Deno.test("a later point can keep resting on the words of a CV point", () => {
-  const cvPoints = checkExperiencePoints([{ text: "Je liep stage bij een waterschap.", quote: "Stage bij Waterschap Rijnland" }], "Stage bij Waterschap Rijnland (2025)");
-  const { draft, report } = apply({ ...emptyDraft(), points: cvPoints }, {
-    add_points: [point("strengths", "Je hebt praktijkervaring met water.", "stage bij waterschap rijnland")],
-  }, 2);
-  assertEquals(report.dropped, []);
-  assertEquals(draft.points[1].source, "cv");
-  assertEquals(draft.points[1].message_id, null);
 });
 
 // Enough for an analysis, and enough to offer it ----------------------------------------------------

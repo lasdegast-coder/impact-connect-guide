@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { type RefObject, useEffect, useRef, useState } from "react";
 import { type Backend, realBackend } from "./backend";
 import { AccountMenu } from "./components/AccountMenu";
 import { BridgeMark } from "./components/BridgeMark";
@@ -13,7 +13,8 @@ import { fetchHealth, type Health } from "./health";
 import { type Language, pickLanguage, t } from "./i18n";
 import { AnalysisScreen } from "./screens/AnalysisScreen";
 import { Chat } from "./screens/Chat";
-import { Choice, Recommendations, StillUnsure } from "./screens/Choice";
+import { Cards, LEAVE_TIME } from "./screens/Cards";
+import { Choice, StillUnsure } from "./screens/Choice";
 import { HowDialog } from "./screens/HowItWorks";
 import { Login } from "./screens/Login";
 import { Profile } from "./screens/Profile";
@@ -22,7 +23,7 @@ import { Start } from "./screens/Start";
 import { TalkDialog } from "./screens/Talk";
 import { Tracker } from "./screens/Tracker";
 import { getConfig, getSupabase } from "./supabase";
-import { moveTo, takeOff, type Tracked } from "./tracker";
+import { useTracker } from "./useTracker";
 import { type Guide, useGuide } from "./useGuide";
 
 const LANGUAGE_KEY = "impact-connect-guide.language";
@@ -39,9 +40,8 @@ type View = "guide" | "tracker" | "profile";
 
 type Auth = { state: "loading" } | { state: "signed-out" } | { state: "signed-in"; userId: string; email: string };
 
-// The demo page (demo.html) shows the same screens with a pretend student and a pretend guide,
-// and a few pretend programmes on the tracker.
-export type Demo = { backend: Backend; userId: string; email: string; tracker: Tracked[] };
+// The demo page (demo.html) shows the same screens with a pretend student and a pretend guide.
+export type Demo = { backend: Backend; userId: string; email: string };
 
 export function App({ demo }: { demo?: Demo }) {
   const [language, setLanguage] = useState<Language>(() =>
@@ -50,7 +50,8 @@ export function App({ demo }: { demo?: Demo }) {
   const [auth, setAuth] = useState<Auth>({ state: "loading" });
   const [connection, setConnection] = useState<Connection>({ state: "loading" });
   const userId = auth.state === "signed-in" ? auth.userId : null;
-  const guide = useGuide(userId, demo?.backend ?? realBackend);
+  const backend = demo?.backend ?? realBackend;
+  const guide = useGuide(userId, backend);
   const { student, conversation, status } = guide.state;
 
   // The student can step from the analysis back into the conversation ("I want to add something").
@@ -63,9 +64,12 @@ export function App({ demo }: { demo?: Demo }) {
   // What the menu at the side shows: the guide (the steps of the conversation), the tracker or
   // the profile.
   const [view, setView] = useState<View>("guide");
-  // The programmes on the tracker. Until the recommendations are built (phase 3) only the demo
-  // has any, and they are kept in memory. After that they come from the database.
-  const [tracked, setTracked] = useState<Tracked[]>(demo?.tracker ?? []);
+  // The programmes on the tracker: what the student gave a like, and the stage each one is in.
+  // They are read again each time the tracker or the profile opens (the profile makes a pdf of it).
+  const tracked = useTracker(userId, backend, view !== "guide");
+  // The likes and dislikes that are still being saved, and whether there are cards on the screen.
+  const answers = useRef<Promise<void>>(Promise.resolve());
+  const [cardsShown, setCardsShown] = useState(false);
   const [theme, setTheme] = useState<Theme>(() => pickTheme(readSaved(THEME_KEY)));
   // The menu at the side. "auto" shows it on a wide screen and hides it on a phone, until the
   // student opens or closes it themself.
@@ -166,7 +170,7 @@ export function App({ demo }: { demo?: Demo }) {
   const starting = !conversation || conversation.id === startingOverFrom || !student?.consent_given_at;
   // On the step-9 screen the form is already on the page. The button then only scrolls to it.
   const onTalkScreen = !starting && !inChat && screenForStep(conversation.step) === "talk";
-  // "Step 2 of 9" is shown on every screen of the conversation.
+  // "Step 2 of 5" is shown on every screen of the conversation.
   const step = signedIn ? shownStep(starting, conversation?.step) : null;
 
   // Returns whether the student went through with it.
@@ -219,6 +223,43 @@ export function App({ demo }: { demo?: Demo }) {
     open();
   };
 
+  // From the step bar: back from the recommendations to the summary, and from a summary the
+  // student confirmed on to the recommendations. The same ways as on those screens, but always in
+  // view. After a change the summary has to be confirmed again first, on the screen itself. With
+  // cards on the screen the bar also has the last step: on to the tracker.
+  const screenNow = signedIn && inGuide && !starting && !inChat ? screenForStep(conversation.step) : null;
+  const jump: "summary" | "cards" | null =
+    screenNow === "recommendations" ? "summary" : screenNow === "analysis" && guide.state.analysis?.confirmed_at ? "cards" : null;
+  const jumpTo = (to: "summary" | "cards") => {
+    window.scrollTo({ top: 0 });
+    void (to === "summary" ? guide.open("analysis") : guide.choose("recommendations"));
+  };
+  const jumpToTracker = screenNow === "recommendations" && cardsShown;
+  // After the likes that are still on their way, so every one of them is there. A card that is
+  // just sliding away sends its answer when it is gone.
+  const goToTracker = async () => {
+    await new Promise((resolve) => setTimeout(resolve, LEAVE_TIME + 30));
+    await answers.current;
+    window.scrollTo({ top: 0 });
+    show("tracker");
+  };
+
+  // The step bar stays in view under the green bar, so it has to know how high that bar is: on a
+  // phone its buttons can take two lines. The height goes on the page as --top-bar-height, which
+  // also keeps what scrolls into view from ending up under the two bars (styles.css).
+  const topBar = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const bar = topBar.current;
+    if (!bar || typeof ResizeObserver === "undefined") return;
+    const root = document.documentElement;
+    const observer = new ResizeObserver(() => root.style.setProperty("--top-bar-height", `${bar.offsetHeight}px`));
+    observer.observe(bar);
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty("--top-bar-height");
+    };
+  }, []);
+
   return (
     <div className={shellClass}>
       {welcome && <Welcome language={language} />}
@@ -226,7 +267,7 @@ export function App({ demo }: { demo?: Demo }) {
         {t(language, "skipToContent")}
       </a>
 
-      <header className="top-bar">
+      <header ref={topBar} className="top-bar">
         {hasMenu && (
           <button
             type="button"
@@ -242,8 +283,12 @@ export function App({ demo }: { demo?: Demo }) {
         <span className="brand">
           <span className="lockup">
             Impact <BridgeMark /> Connect
-          </span>{" "}
-          <span className="brand-kind">{t(language, "appKind")}</span>
+          </span>
+          {/* No separate name: students talk with Impact Connect (decided on 21 December 2026). */}
+          {/* On the test project the bar says so, so nobody mistakes this website for the real one. */}
+          {connection.state === "connected" && connection.health.environment === "test" && (
+            <span className="brand-test">{t(language, "testBadge")}</span>
+          )}
         </span>
         <span className="top-actions">
           {signedIn && (
@@ -295,6 +340,20 @@ export function App({ demo }: { demo?: Demo }) {
                     {t(language, "navProfile")}
                   </button>
                 )}
+                {/* Back to the first question, with a new conversation. It asks first, because the open one closes. */}
+                {signedIn && !starting && (
+                  <button
+                    type="button"
+                    className="nav-item nav-restart"
+                    disabled={guide.state.busy}
+                    onClick={() => {
+                      if (startOver()) show("guide");
+                    }}
+                  >
+                    <Icon name="restart" />
+                    {t(language, "startOver")}
+                  </button>
+                )}
               </nav>
               <AccountMenu
                 language={language}
@@ -330,6 +389,27 @@ export function App({ demo }: { demo?: Demo }) {
                 <h1 className="page-title">{t(language, stepName(step))}</h1>
                 <InfoNote key={step} label={t(language, "stepInfoLabel")} text={t(language, stepHelp(step))} />
                 <span className="step-count">{stepCount(language, step)}</span>
+                {jump && (
+                  <span className={jumpToTracker ? "step-jumps two" : "step-jumps"}>
+                    <button
+                      type="button"
+                      className="secondary small-button step-jump"
+                      disabled={guide.state.busy}
+                      aria-label={t(language, jump === "summary" ? "stepJumpSummaryLabel" : "stepJumpCardsLabel")}
+                      onClick={() => jumpTo(jump)}
+                    >
+                      {jump === "summary" && <Icon name="arrowLeft" />}
+                      <span className="step-jump-text">{t(language, jump === "summary" ? "stepJumpSummary" : "stepJumpCards")}</span>
+                      {jump === "cards" && <Icon name="arrowRight" />}
+                    </button>
+                    {jumpToTracker && (
+                      <button type="button" className="primary small-button step-jump" onClick={() => void goToTracker()}>
+                        <span>{t(language, "stepJumpTracker")}</span>
+                        <Icon name="arrowRight" />
+                      </button>
+                    )}
+                  </span>
+                )}
               </div>
             )}
             {connection.state === "error" && (
@@ -352,16 +432,8 @@ export function App({ demo }: { demo?: Demo }) {
                 </button>
               </section>
             )}
-            {profile && <Profile language={language} guide={guide} email={auth.email} onBack={() => show("guide")} />}
-            {tracker && (
-              <Tracker
-                language={language}
-                items={tracked}
-                building={!demo}
-                onMove={(id, stage) => setTracked((items) => moveTo(items, id, stage))}
-                onRemove={(id) => setTracked((items) => takeOff(items, id))}
-              />
-            )}
+            {profile && <Profile language={language} guide={guide} tracker={tracked} email={auth.email} onBack={() => show("guide")} />}
+            {tracker && <Tracker language={language} tracker={tracked} />}
             {signedIn && inGuide && starting && (
               <Start
                 language={language}
@@ -383,7 +455,20 @@ export function App({ demo }: { demo?: Demo }) {
                 inChat={inChat}
                 setInChat={setInChat}
                 onTalk={() => setTalkOpen(true)}
+                onTracker={() => show("tracker")}
+                answers={answers}
+                onCardsShown={setCardsShown}
               />
+            )}
+            {/* Under every screen of the guide, the tracker and the profile: the way to a person.
+                It opens the same window as the button at the top. On the screen that is itself
+                about talking to an adviser it is left out. */}
+            {signedIn && !(onTalkScreen && view === "guide") && (
+              <p className="person-link">
+                <button type="button" className="link" onClick={() => setTalkOpen(true)}>
+                  {t(language, "talkPersonLink")}
+                </button>
+              </p>
             )}
             {!hasMenu && connection.state !== "error" && (
               <p className="connection-note" role="status">
@@ -419,6 +504,11 @@ export function App({ demo }: { demo?: Demo }) {
             onTheme={setTheme}
             email={auth.email}
             note={connectionText}
+            privacy={
+              student
+                ? { choices: { team_may_read: student.team_may_read, study_end_year: student.study_end_year }, onChange: guide.setPrivacy }
+                : undefined
+            }
             onStartOver={
               signedIn && !starting && !guide.state.busy
                 ? () => {
@@ -457,26 +547,72 @@ function CurrentScreen({
   inChat,
   setInChat,
   onTalk,
+  onTracker,
+  answers,
+  onCardsShown,
 }: {
   language: Language;
   guide: Guide;
   inChat: boolean;
   setInChat: (inChat: boolean) => void;
   onTalk: () => void;
+  onTracker: () => void;
+  answers: RefObject<Promise<void>>;
+  onCardsShown: (shown: boolean) => void;
 }) {
   const step = guide.state.conversation?.step ?? 2;
-  const screen = inChat ? "chat" : screenForStep(step);
+  // "This is right, show my recommendations" is two requests: confirm, then on to the programmes.
+  // The analysis stays on the screen until both are done, so no other screen flashes by.
+  const [continuing, setContinuing] = useState(false);
+  const confirm = async () => {
+    setContinuing(true);
+    try {
+      await guide.confirm();
+    } finally {
+      setContinuing(false);
+    }
+  };
+  // The open question of the summary the student chose to answer, shown above the message box.
+  const [answering, setAnswering] = useState<string | null>(null);
+  const screen = inChat ? "chat" : continuing ? "analysis" : screenForStep(step);
   switch (screen) {
     case "chat":
-      return <Chat language={language} guide={guide} onShowAnalysis={inChat ? () => setInChat(false) : undefined} />;
+      return (
+        <Chat
+          language={language}
+          guide={guide}
+          answering={answering}
+          onAnswered={() => setAnswering(null)}
+          onShowAnalysis={inChat ? () => (setAnswering(null), setInChat(false)) : undefined}
+        />
+      );
     case "analysis":
-      return <AnalysisScreen key="view" language={language} guide={guide} mode="view" onAddSomething={() => setInChat(true)} />;
-    case "check":
-      return <AnalysisScreen key="check" language={language} guide={guide} mode="check" onAddSomething={() => setInChat(true)} />;
+      return (
+        <AnalysisScreen
+          language={language}
+          guide={guide}
+          onAddSomething={(question) => {
+            setAnswering(question ?? null);
+            setInChat(true);
+          }}
+          onTalk={onTalk}
+          onConfirm={() => void confirm()}
+        />
+      );
     case "choice":
       return <Choice language={language} guide={guide} reaction={guide.state.reaction} onReply={() => setInChat(true)} />;
     case "recommendations":
-      return <Recommendations language={language} guide={guide} onTalk={onTalk} />;
+      return (
+        <Cards
+          key={guide.state.conversation?.id}
+          language={language}
+          guide={guide}
+          onTalk={onTalk}
+          onTracker={onTracker}
+          answers={answers}
+          onShown={onCardsShown}
+        />
+      );
     case "talk":
       return <StillUnsure language={language} guide={guide} />;
   }

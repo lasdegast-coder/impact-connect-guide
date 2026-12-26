@@ -69,7 +69,16 @@ const CATALOGUE_COLUMNS = {
   // Read exactly as shown (2026-11-16). Reading the date value would shift it by the time zone.
   nextDeadline: { header: 'Next deadline', required: true },
   goodFitFor: { header: 'Good fit for', required: true },
+  // Who can join counts only once the team ticked "Who can join checked". Until then the guide
+  // filters nobody out on it. A link in "Logo URL" replaces the logo found on the website.
+  // These three columns may be missing: then nothing is sent for them.
+  whoCanJoin: { header: 'Who can join', required: false },
+  whoCanJoinChecked: { header: 'Who can join checked', required: false },
+  logoUrl: { header: 'Logo URL', required: false },
 };
+
+// Tick boxes show FALSE when they are not ticked, also in a row that is otherwise empty.
+const TICK_BOXES = ['whoCanJoinChecked'];
 
 // Columns from the tabs of the Programmes Database. Not every tab has every column.
 // Internal columns ("other notes", "Partner (yes/no)", "Interest") are never read.
@@ -326,6 +335,9 @@ function programmeRecord_(catalogue, source, tab) {
     deadlineStatus: text_(catalogue.deadlineStatus),
     nextDeadline: text_(catalogue.nextDeadline),
     goodFitFor: text_(catalogue.goodFitFor),
+    whoCanJoin: text_(catalogue.whoCanJoin),
+    whoCanJoinChecked: text_(catalogue.whoCanJoinChecked),
+    logoUrl: text_(catalogue.logoUrl),
     name: text_(source.name),
     description: text_(source.description),
     oneLiner: text_(source.oneLiner),
@@ -466,12 +478,14 @@ function summarise_(data, results) {
   addNew_(problems, data.problems);
   addNew_(notes, data.notes);
   let failed = false;
+  let unchecked = null;
   results.forEach((result) => {
     const body = result.body || {};
     if (body.ok) {
       lines.push(result.environment + ': saved ' + body.saved.programmes + ' programmes and ' +
         body.saved.alumni + ' alumni (left out: ' + body.leftOut.programmes + ' programmes, ' +
         body.leftOut.alumni + ' alumni).');
+      if (body.unchecked) unchecked = body.unchecked.who_can_join;
     } else {
       failed = true;
       lines.push(result.environment + ': FAILED. ' + (body.error || 'No answer.'));
@@ -479,6 +493,11 @@ function summarise_(data, results) {
     addNew_(problems, body.problems);
     addNew_(notes, body.notes);
   });
+
+  if (unchecked) {
+    lines.push('Who can join: ' + unchecked + (unchecked === 1 ? ' proposal waits' : ' proposals wait') +
+      ' for a tick in "Who can join checked". Until then the guide filters nobody out on it.');
+  }
 
   lines.push('');
   if (problems.length === 0 && notes.length === 0) {
@@ -546,7 +565,7 @@ function normalise_(value) {
 }
 
 function isEmptyRow_(row) {
-  return Object.keys(row).every((key) => key === 'rowNumber' || text_(row[key]) === '');
+  return Object.keys(row).every((key) => key === 'rowNumber' || TICK_BOXES.includes(key) || text_(row[key]) === '');
 }
 
 // A short fingerprint of a text, to notice when the report changed.

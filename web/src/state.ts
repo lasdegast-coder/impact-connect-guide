@@ -1,7 +1,8 @@
 // Everything the screens show about the conversation, and how it changes. Each change is one
 // named action, so the tests can walk through a conversation without a browser or a server.
 
-import { type Analysis, canRetry, type ChatMessage, type Conversation, type GuideResult, type Progress, type Student } from "./guide";
+import { type Analysis, type ChatMessage, type Conversation, type GuideResult, messageKept, type Progress, type Student } from "./guide";
+import type { PrivacyChoices } from "./privacy";
 
 export type ShownMessage = ChatMessage & { pending?: boolean }; // pending: sent, not yet confirmed by the server
 
@@ -37,7 +38,8 @@ export type GuideAction =
   // What the database holds for this student, read when the page opens (and before a retry).
   | { type: "loaded"; student: Student | null; conversation: Conversation | null; messages: ChatMessage[]; analysis: Analysis | null; resumed: boolean }
   | { type: "unavailable" } // the database or the functions can't be reached
-  | { type: "consented"; at: string }
+  | { type: "consented"; at: string; choices: PrivacyChoices }
+  | { type: "privacy"; changes: Partial<PrivacyChoices> } // a choice changed in the settings
   // A request to the guide starts. `studentText` is the message the student just sent. `writing`
   // says whether an answer in text is expected.
   | { type: "asking"; studentText?: string; writing: boolean }
@@ -74,7 +76,10 @@ export function reduce(state: GuideState, action: GuideAction): GuideState {
       return initialState;
 
     case "consented":
-      return state.student ? { ...state, student: { ...state.student, consent_given_at: action.at }, error: null } : state;
+      return state.student ? { ...state, student: { ...state.student, ...action.choices, consent_given_at: action.at }, error: null } : state;
+
+    case "privacy":
+      return state.student ? { ...state, student: { ...state.student, ...action.changes } } : state;
 
     case "asking":
       return {
@@ -93,6 +98,9 @@ export function reduce(state: GuideState, action: GuideAction): GuideState {
       const { progress } = action;
       if (progress.type === "text") return { ...state, writing: (state.writing ?? "") + progress.delta };
       if (progress.type === "reset") return { ...state, writing: "" };
+      if (progress.type === "cv") {
+        return { ...state, messages: [...state.messages, { id: localId("cv"), role: "cv", text: progress.topics.join("\n") }] };
+      }
       // A new conversation was opened: the earlier one is closed, so its messages go.
       if (state.conversation?.id === progress.conversation.id) return { ...state, conversation: progress.conversation };
       return {
@@ -110,9 +118,9 @@ export function reduce(state: GuideState, action: GuideAction): GuideState {
       const conversation = result.conversation ?? state.conversation;
       if (!result.ok) {
         // After a refusal (a limit, a message that is too long) the message was not saved: take
-        // it out of the conversation and give it back to the message box. After a failure that
-        // can be tried again it was saved, so it stays.
-        const refused = canRetry(result.code) ? [] : state.messages.filter((message) => message.pending);
+        // it out of the conversation and give it back to the message box. After a failure of
+        // Claude it was saved, so it stays.
+        const refused = messageKept(result.code) ? [] : state.messages.filter((message) => message.pending);
         return {
           ...state,
           conversation,
@@ -159,7 +167,13 @@ export function lastGuideText(state: GuideState): string | null {
   return null;
 }
 
-// True when the last message is the student's and the guide hasn't answered it.
+// True when the last message is the student's, or the list from their CV, and the guide hasn't
+// answered it.
 export function waitsForGuide(messages: ShownMessage[]): boolean {
-  return messages.length === 0 || messages[messages.length - 1].role === "student";
+  return messages.length === 0 || messages[messages.length - 1].role !== "guide";
+}
+
+// Whether the student already shared a CV in this conversation. One CV per conversation.
+export function cvShared(messages: ShownMessage[]): boolean {
+  return messages.some((message) => message.role === "cv");
 }

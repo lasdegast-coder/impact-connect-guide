@@ -292,6 +292,10 @@ Deno.test("programmes are joined with their catalogue tags on tab and name", () 
     deadlineStatus: "Rolling",
     nextDeadline: "",
     goodFitFor: "Students who like testing.",
+    // The sheet has no columns for these yet: they are sent empty.
+    whoCanJoin: "",
+    whoCanJoinChecked: "",
+    logoUrl: "",
     name: "Test Externship",
     description: "An online externship.",
     oneLiner: "Explore conservation online.",
@@ -512,6 +516,42 @@ Deno.test("the hourly sync emails new problems once, and again only when they ch
   script.syncOnSchedule();
   assertEquals(emails.length, 2);
   assertEquals(properties.get("LAST_EMAILED_REPORT"), undefined, "a problem that comes back is emailed again");
+});
+
+Deno.test("who can join and its tick box are sent, and the report counts the proposals without a tick", () => {
+  const sheets = sheetsWithoutProblems();
+  const headers = [...CATALOGUE_HEADERS, "Who can join", "Who can join checked", "Logo URL"];
+  sheets.catalogue = [
+    headers,
+    [...sheets.catalogue[1], "Master students only", "TRUE", "https://www.example.org/logo.png"],
+    [...sheets.catalogue[2], "Anyone", "FALSE", ""],
+    [...sheets.catalogue[3], "", "FALSE", ""],
+    [...sheets.catalogue[4], "Students only", "FALSE", ""],
+    // A row with only an unticked tick box is an empty row, not a programme without a name.
+    [...CATALOGUE_HEADERS.map(() => ""), "", "FALSE", ""],
+  ];
+  const { script, logs, sent } = setup({
+    sheets,
+    answer: (payload) => {
+      const answer = okAnswer(payload);
+      return { ...answer, body: { ...answer.body, unchecked: { who_can_join: 2 } } };
+    },
+  });
+
+  script.syncNow();
+  const programmes = sent().programmes;
+  assertEquals(programmes.length, 4);
+  assertEquals(
+    programmes.map((p: Record<string, string>) => [p.id, p.whoCanJoin, p.whoCanJoinChecked, p.logoUrl]),
+    [
+      ["IDP-01", "Master students only", "TRUE", "https://www.example.org/logo.png"],
+      ["SUM-01", "Anyone", "FALSE", ""],
+      ["IDP-02", "", "FALSE", ""],
+      ["UNI-01", "Students only", "FALSE", ""],
+    ],
+  );
+  assertStringIncludes(logs[0], 'Who can join: 2 proposals wait for a tick in "Who can join checked".');
+  assertStringIncludes(logs[0], "No problems found.");
 });
 
 Deno.test("the guide's notes are in the report, but notes alone never send an email", () => {

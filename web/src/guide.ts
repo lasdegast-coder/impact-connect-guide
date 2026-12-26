@@ -29,14 +29,17 @@ export type Category = (typeof CATEGORIES)[number];
 export const MAX_MESSAGE_LENGTH = 4_000;
 export const MAX_CORRECTION_LENGTH = 500;
 export const MAX_TALK_MESSAGE_LENGTH = 2_000;
-export const LAST_STEP = 9;
+// The website shows five steps: start, the questions, the analysis, the recommendations and
+// the conversation with an adviser. The server counts nine. Its steps 3 to 5 (analysis, check,
+// choice) are one step on the screen, and so are its steps 6 to 8.
+export const LAST_STEP = 5;
 
 export type Point = {
   id: string;
   category: Category;
   text: string; // the guide's sentence
   quote: string; // the student's literal words
-  source: "message" | "cv";
+  source: "message"; // since 26 December 2026 nothing from a CV becomes a point
   message_id: string | null;
   field: string | null;
   corrected_text: string | null; // the student's own version, when they corrected the point
@@ -50,7 +53,56 @@ export type Practical = {
   locations?: string[];
   paid?: "paid_only" | "unpaid_ok";
   study_level?: string;
+  study_stage?: StudyStage;
 };
+
+// The search preferences as the student can set them by hand: what the programme search filters
+// on, and when and what they study. Null or an empty list means: nothing said. The same values as
+// on the server (supabase/functions/_shared/analysis.ts).
+export type Preferences = {
+  hours_per_week: number | null;
+  languages: string[];
+  locations: string[];
+  paid: "paid_only" | "unpaid_ok" | null;
+  period: string | null;
+  study_level: string | null;
+  study_stage: StudyStage | null;
+};
+
+export const PREFERENCE_LANGUAGES = ["Dutch", "English"] as const;
+export const PREFERENCE_LOCATIONS = ["Utrecht", "Netherlands", "Online", "International"] as const;
+export const STUDY_STAGES = ["bachelor", "master", "not_a_student"] as const;
+export type StudyStage = (typeof STUDY_STAGES)[number];
+export const MAX_HOURS_PER_WEEK = 80;
+export const MAX_SHORT_TEXT_LENGTH = 120;
+
+export function preferencesOf(practical: Practical): Preferences {
+  return {
+    hours_per_week: practical.hours_per_week ?? null,
+    languages: practical.languages ?? [],
+    locations: practical.locations ?? [],
+    paid: practical.paid ?? null,
+    period: practical.period ?? null,
+    study_level: practical.study_level ?? null,
+    study_stage: practical.study_stage ?? null,
+  };
+}
+
+// A short text the student typed: trimmed, and empty means nothing said.
+export function readShortText(text: string): string | null {
+  const typed = text.trim();
+  return typed === "" ? null : typed;
+}
+
+// What the student typed for the hours a week. Empty means no maximum (null), a whole number
+// from 1 to 80 is that number, and anything else can't be used (undefined).
+export function readHours(text: string): number | null | undefined {
+  const typed = text.trim();
+  if (typed === "") return null;
+  if (!/^[0-9]+$/.test(typed)) return undefined;
+  const hours = Number(typed);
+  return hours >= 1 && hours <= MAX_HOURS_PER_WEEK ? hours : undefined;
+}
 
 export type Analysis = {
   id: string;
@@ -76,9 +128,18 @@ export type Conversation = {
   ended_at: string | null;
 };
 
-export type ChatMessage = { id: string; role: "student" | "guide"; text: string };
+// cv: what was noted from a CV the student shared, one line each, to ask about. Not the CV itself.
+export type ChatMessage = { id: string; role: "student" | "guide" | "cv"; text: string };
 
-export type Student = { id: string; email: string; language: Language; consent_given_at: string | null };
+// A student's row. `team_may_read` and `study_end_year` are the two privacy choices (privacy.ts).
+export type Student = {
+  id: string;
+  email: string;
+  language: Language;
+  consent_given_at: string | null;
+  team_may_read: boolean;
+  study_end_year: number | null;
+};
 
 // Reading the guide's answers -------------------------------------------------------------------------
 
@@ -86,7 +147,8 @@ export type Student = { id: string; email: string; language: Language; consent_g
 export type Progress =
   | { type: "text"; delta: string } // the next piece of the message
   | { type: "reset" } // forget the text so far: the guide starts its message again
-  | { type: "conversation"; conversation: Conversation }; // a new conversation was opened
+  | { type: "conversation"; conversation: Conversation } // a new conversation was opened
+  | { type: "cv"; topics: string[] }; // a shared CV was read: what the guide will ask about
 
 // How a request to the guide ended. `analysis` is left out when the request didn't touch it.
 export type GuideResult =
@@ -157,6 +219,8 @@ export async function readGuideResponse(
       onProgress({ type: "reset" });
     } else if (event.type === "conversation" && event.conversation) {
       onProgress({ type: "conversation", conversation: event.conversation as Conversation });
+    } else if (event.type === "cv" && Array.isArray(event.topics)) {
+      onProgress({ type: "cv", topics: event.topics.filter((topic): topic is string => typeof topic === "string") });
     }
   });
 
@@ -183,40 +247,60 @@ export function groupPoints(points: Point[]): { category: Category; points: Poin
     .filter((group) => group.points.length > 0);
 }
 
+// The guide ends most messages with a question. The screen shows it in bold, every time, so it is
+// easy to find again: the question sentences at the end of the last paragraph, whether they stand
+// on their own line or not. When the message ends with a list of questions (the practical points),
+// the whole list is bold and not only its last line. A message that doesn't end with a question
+// stays as it is.
+export function splitQuestion(text: string): { before: string; question: string | null } {
+  if (!text.trimEnd().endsWith("?")) return { before: text, question: null };
+  const list = /(?:^|\n)((?:[-•*] [^\n]*(?:\n|$))+)$/.exec(text.trimEnd());
+  if (list) {
+    const from = text.trimEnd().length - list[1].length;
+    return { before: text.slice(0, from), question: text.slice(from) };
+  }
+  const paragraph = text.lastIndexOf("\n\n");
+  let start = paragraph === -1 ? 0 : paragraph + 2;
+  // The question starts after the last sentence of the paragraph that is not a question.
+  const statementEnd = /[.!:…]["'”’)]*\s+/g;
+  const last = text.slice(start);
+  let found: RegExpExecArray | null;
+  let after = 0;
+  while ((found = statementEnd.exec(last)) !== null) after = found.index + found[0].length;
+  start += after;
+  return { before: text.slice(0, start), question: text.slice(start) };
+}
+
+// The two kinds of practical point. The analysis screen shows them as one block.
+export const PRACTICAL_CATEGORIES: Category[] = ["time", "practical"];
+
 export function correctedCount(analysis: Analysis | null): number {
   return analysis ? analysis.points.filter((point) => point.corrected_text !== null).length : 0;
 }
 
-// Asking for the analysis -----------------------------------------------------------------------------
-
-// The conversation has no fixed length. From the moment the guide has written something down,
-// the student can ask to see it with the button "Show what you have", until it has been on screen
-// once. After that the same spot leads back to the analysis.
-export function canAskForAnalysis(conversation: Conversation | null, analysis: Analysis | null): boolean {
-  return conversation !== null && conversation.presented_at === null && analysis !== null && analysis.points.length > 0;
-}
-
 // Which screen belongs to a step -----------------------------------------------------------------------
 
-export type Screen = "chat" | "analysis" | "check" | "choice" | "recommendations" | "talk";
+export type Screen = "chat" | "analysis" | "choice" | "recommendations" | "talk";
 
 export function screenForStep(step: number): Screen {
   if (step <= 2) return "chat";
-  if (step === 3) return "analysis";
-  if (step === 4) return "check";
+  // Reading the analysis and changing a point (the server's steps 3 and 4) are one screen.
+  if (step === 3 || step === 4) return "analysis";
+  // Only shown when the guide reacted to a change, so the student can read that first.
   if (step === 5) return "choice";
   if (step >= 9) return "talk";
   return "recommendations"; // steps 6 to 8
 }
 
-// The step number shown in "Step 2 of 9". Before the conversation starts it is step 1. Steps 6 to 8 share one screen for now, and step 9 is the last one.
+// The step number shown in "Step 2 of 5". Before the conversation starts it is step 1.
 export function shownStep(starting: boolean, step: number | undefined): number {
   if (starting) return 1;
   if (step === undefined) return 2;
   const screen = screenForStep(step);
-  if (screen === "recommendations") return 6;
-  if (screen === "talk") return LAST_STEP;
-  return step;
+  if (screen === "chat") return 2;
+  if (screen === "analysis" || screen === "choice") return 3;
+  if (screen === "recommendations") return 4;
+  return LAST_STEP;
 }
 
 // Friendly texts for what can go wrong -----------------------------------------------------------------
@@ -226,13 +310,16 @@ const ERROR_TEXTS: Record<string, TextKey> = {
   too_long: "errorTooLong",
   daily_limit: "errorDailyLimit",
   conversation_limit: "errorConversationLimit",
-  nothing_to_show: "errorNothingToShow",
   ended: "errorEnded",
   busy: "errorBusy",
+  out_of_budget: "errorOutOfBudget", // trying again won't help, so there is no button for it
   connection: "errorConnection",
   contact_details: "errorContactDetails",
   nothing_to_share: "errorNothingToShare",
   delivery_failed: "errorDeliveryFailed",
+  cv_not_read: "errorCvNotRead",
+  cv_already_shared: "errorCvAlreadyShared",
+  not_in_question_round: "errorNotInQuestionRound",
 };
 
 export function errorTextKey(code: string): TextKey {
@@ -243,4 +330,12 @@ export function errorTextKey(code: string): TextKey {
 // message that is too long), so the website doesn't offer it.
 export function canRetry(code: string): boolean {
   return code === "busy" || code === "connection" || code === "failed";
+}
+
+// After these the student's message was saved before Claude was asked (or may have been, when the
+// connection dropped), so it stays in the conversation. After the others (a limit, a message that
+// is too long) it was refused before it was saved, and goes back to the message box. When the
+// budget for the AI is used up the message is saved, but trying again won't help.
+export function messageKept(code: string): boolean {
+  return canRetry(code) || code === "out_of_budget" || code === "not_configured";
 }

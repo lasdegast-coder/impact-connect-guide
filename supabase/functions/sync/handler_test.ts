@@ -7,7 +7,7 @@ const SECRET = "a-test-secret-that-is-long-enough-1234567890";
 
 type Saved = { programmes: ProgrammeRow[]; alumni: AlumnusRow[] };
 
-function setup(options: { secret?: string; save?: SaveRows } = {}) {
+function setup(options: { secret?: string; save?: SaveRows; afterSave?: () => void } = {}) {
   const saved: Saved[] = [];
   const save: SaveRows = options.save ?? ((programmes, alumni) => {
     saved.push({ programmes, alumni });
@@ -20,7 +20,7 @@ function setup(options: { secret?: string; save?: SaveRows } = {}) {
         headers,
         body: typeof body === "string" ? body : JSON.stringify(body),
       }),
-      { environment: "test", syncSecret: "secret" in options ? options.secret : SECRET, save },
+      { environment: "test", syncSecret: "secret" in options ? options.secret : SECRET, save, afterSave: options.afterSave },
     );
   return { saved, send };
 }
@@ -85,6 +85,7 @@ Deno.test("correct rows are saved and the report has no problems", async () => {
     received: { programmes: 2, alumni: 1 },
     saved: { programmes: 2, alumni: 1 },
     leftOut: { programmes: 0, alumni: 0 },
+    unchecked: { who_can_join: 0 },
     problems: [],
     notes: [],
   });
@@ -135,4 +136,17 @@ Deno.test("when saving fails, the answer says so and still lists the problems", 
   assertStringIncludes(body.error, "nothing was changed");
   assertStringIncludes(body.error, "would remove 80 of the 139 programmes");
   assertEquals(body.problems.length, 1);
+});
+
+Deno.test("translations and logos start only after the rows are saved", async () => {
+  let started = 0;
+  const ok = setup({ afterSave: () => started++ });
+  assertEquals((await ok.send({ programmes: [programme()], alumni: [] })).status, 200);
+  assertEquals(started, 1);
+
+  const refused = setup({ afterSave: () => started++ });
+  assertEquals((await refused.send("not json")).status, 400);
+  const failing = setup({ afterSave: () => started++, save: () => Promise.reject(new Error("database down")) });
+  assertEquals((await failing.send({ programmes: [programme()], alumni: [] })).status, 500);
+  assertEquals(started, 1, "nothing starts when nothing was saved");
 });

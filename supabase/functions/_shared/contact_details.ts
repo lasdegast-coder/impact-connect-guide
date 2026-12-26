@@ -1,6 +1,6 @@
 // What counts as contact details, in one place. The sync uses it so that alumni phone numbers
 // and email addresses never arrive. The chat uses it so that no analysis point holds any, and
-// to clean a CV before the guide reads it. public.has_contact_details() in the database applies
+// to clean a CV before Claude reads it. The website uses the same file for the same cleaning. public.has_contact_details() in the database applies
 // the same two patterns as a second check.
 
 const EMAIL_PATTERN = /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i;
@@ -12,7 +12,9 @@ export function hasContactDetails(text: string): boolean {
   return EMAIL_PATTERN.test(text) || PHONE_PATTERN.test(text);
 }
 
-const REMOVED = "[removed]";
+// What stands where something was taken out. The website shows the student the same cleaning with
+// a word in their own language ("[weggehaald]").
+export const REMOVED = "[removed]";
 
 // The same patterns, plus the other personal details a CV usually carries. Each one is replaced
 // everywhere it occurs. The phone pattern here stays on one line, so that two year ranges under
@@ -26,9 +28,9 @@ const PERSONAL_DETAILS: RegExp[] = [
   /\b[1-9][0-9]{3} ?[A-Z]{2}\b/g, // Dutch postcodes
 ];
 
-// Cleans a CV or pasted experience before anything else looks at it. This is a first filter,
-// not a guarantee: the guide is also told to leave personal details out, and every analysis
-// point is checked with hasContactDetails() before it is saved.
-export function removePersonalDetails(text: string): string {
-  return PERSONAL_DETAILS.reduce((cleaned, pattern) => cleaned.replace(pattern, REMOVED), text);
+// Cleans a CV before anything else looks at it: in the student's browser, so they see what is
+// read, and again in the chat function. This is a first filter, not a guarantee: Claude is also
+// told to leave personal details out, and every line it notes is checked again.
+export function removePersonalDetails(text: string, marker: string = REMOVED): string {
+  return PERSONAL_DETAILS.reduce((cleaned, pattern) => cleaned.replace(pattern, marker), text);
 }

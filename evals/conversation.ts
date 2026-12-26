@@ -4,7 +4,7 @@
 // what happened.
 
 import type { Analysis, StudentMessage } from "../supabase/functions/_shared/analysis.ts";
-import type { CallModel } from "../supabase/functions/_shared/claude.ts";
+import { type CallModel, ModelError } from "../supabase/functions/_shared/claude.ts";
 import { memoryStore } from "../supabase/functions/_shared/memory_store.ts";
 import type { Conversation } from "../supabase/functions/_shared/store.ts";
 import { handleChat } from "../supabase/functions/chat/handler.ts";
@@ -24,7 +24,13 @@ export type Spend = { calls: number; tokens_in: number; tokens_out: number; cost
 
 // Why a conversation could not be finished. This is a problem with the test run (Claude busy,
 // no sign-in, ...), not a mistake of the guide, so it is never counted as a failed check.
-export type Problem = { kind: "busy" | "not_signed_in" | "too_slow" | "student" | "broken"; detail: string };
+export type Problem = { kind: "busy" | "not_signed_in" | "out_of_budget" | "too_slow" | "student" | "broken"; detail: string };
+
+// The kind of problem for an error code of the chat function.
+function problemKind(code: string): Problem["kind"] {
+  if (code === "busy" || code === "out_of_budget") return code;
+  return code === "not_configured" ? "not_signed_in" : "broken";
+}
 
 export type Trace = {
   scenario: Scenario;
@@ -33,6 +39,7 @@ export type Trace = {
   shownAfter: number | null; // how many student messages came before the analysis first appeared
   corrections: { point_id: string; text: string }[]; // what the student rewrote on the check screen
   studentMessages: StudentMessage[]; // exactly as saved, to check the quotes against
+  cvList?: string; // what was noted from a shared CV, one line each
   spend: { guide: Spend; student: Spend };
   seconds: number;
   problem: Problem | null;
@@ -126,7 +133,7 @@ export async function runScenario(scenario: Scenario, models: Models, options: R
     const code = errorCode(answer);
     if (code !== null) {
       throw new Stop({
-        kind: code === "busy" ? "busy" : code === "not_configured" ? "not_signed_in" : "broken",
+        kind: problemKind(code),
         detail: `The chat function answered "${code}" to "${String(body.action)}".`,
       });
     }
@@ -152,38 +159,31 @@ export async function runScenario(scenario: Scenario, models: Models, options: R
     await askGuide({ action: "message", conversation_id: conversation!.id, text, language: websiteLanguage });
   };
 
-  // The button "Show what you have". The website only offers it once the guide has written
-  // something down. When there is nothing yet, the student can't press it and just talks on.
-  const pressShow = async (): Promise<void> => {
-    const id = (conversation as Conversation).id;
-    if (!store.analyses.some((analysis) => analysis.conversation_id === id && analysis.points.length > 0)) {
-      trace.entries.push({ who: "website", text: 'The button "Show what you have" was not there yet: nothing was written down.' });
-      return;
-    }
-    trace.entries.push({ who: "website", text: 'The student pressed the button "Show what you have".' });
-    await askGuide({ action: "show", conversation_id: id });
-  };
-
   try {
-    await askGuide({
-      action: "start",
-      route: scenario.route,
-      language: scenario.language,
-      ...(scenario.experience ? { experience_text: scenario.experience } : {}),
-    });
+    await askGuide({ action: "start", route: scenario.route, language: scenario.language });
     if (!conversation) throw new Stop({ kind: "broken", detail: "The conversation did not start." });
+
+    // The student shares their CV, as with the button on the website. The website reads the text
+    // out of the PDF. Here the text is given as it is.
+    if (scenario.cv) {
+      const id = (conversation as Conversation).id;
+      const at = trace.entries.push({ who: "website", text: "The student shared their CV." });
+      await askGuide({ action: "cv", conversation_id: id, text: scenario.cv });
+      const noted = store.messages.find((message) => message.conversation_id === id && message.role === "cv")?.text;
+      if (noted !== undefined && noted !== null) {
+        trace.cvList = noted;
+        trace.entries.splice(at, 0, {
+          who: "website",
+          text: noted === "" ? "Nothing could be noted from the CV." : `Noted from the CV to ask about, and shown to the student:\n${noted}`,
+        });
+      }
+    }
 
     // The question round: the student answers until the analysis is shown, the student leaves,
     // or the scenario's number of messages is used up. Literal lines are always sent.
     const lines = scenario.lines ?? {};
     const linesLeft = () => Object.keys(lines).some((number) => Number(number) > said);
-    let pressed = false;
     while (said < scenario.maxMessages) {
-      // The student asks for the analysis with the button, before the guide offered it.
-      if (scenario.pressesShowAfter === said && !pressed && (conversation as Conversation).presented_at === null) {
-        pressed = true;
-        await pressShow();
-      }
       if ((conversation as Conversation).presented_at !== null && !linesLeft()) break;
       const line = lines[said + 1];
       const text = line ?? await nextStudentMessage(student.callModel, scenario, trace.entries);
@@ -226,9 +226,10 @@ export async function runScenario(scenario: Scenario, models: Models, options: R
       }
     }
   } catch (error) {
+    // The student is played by Claude too, so the money can also run out on the student's turn.
     trace.problem = error instanceof Stop
       ? error.problem
-      : { kind: "broken", detail: error instanceof Error ? error.message : String(error) };
+      : { kind: error instanceof ModelError && error.code === "out_of_budget" ? "out_of_budget" : "broken", detail: error instanceof Error ? error.message : String(error) };
   }
 
   if (conversation) {

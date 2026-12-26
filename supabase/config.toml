@@ -250,10 +250,10 @@ otp_expiry = 3600
 # subject = "You have been invited"
 # content_path = "./supabase/templates/invite.html"
 
-# The login email, in Dutch and English. The hosted projects get the same template through the
-# dashboard (Authentication → Emails → Magic Link); see SETUP.md.
+# The login email, in Dutch and English, with only a code in it. The hosted projects get the same
+# template through the dashboard (Authentication, Emails, Magic Link and Confirm signup), see SETUP.md.
 [auth.email.template.magic_link]
-subject = "Inloggen bij de Impact Connect gids / Sign in to the Impact Connect guide"
+subject = "Je inlogcode voor Impact Connect / Your sign-in code for Impact Connect"
 content_path = "./supabase/templates/magic_link.html"
 
 # Uncomment to customize notification email template
@@ -443,4 +443,13 @@ verify_jwt = false
 
 # "Talk to a person". Checks the student's login token itself, like the chat function.
 [functions.talk-request]
+verify_jwt = false
+
+# The recommendation cards. Checks the student's login token itself, like the chat function.
+[functions.recommend]
+verify_jwt = false
+
+# Alumni per field and requests for a conversation with one. Checks the student's login token
+# itself, like the chat function.
+[functions.alumni]
 verify_jwt = false

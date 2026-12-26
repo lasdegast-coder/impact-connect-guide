@@ -17,6 +17,7 @@ import {
   SOURCE_TABS,
   TYPES,
   WAYS_OF_CONTRIBUTING,
+  WHO_CAN_JOIN,
 } from "../../supabase/functions/sync/vocabulary.ts";
 
 const SKILL = Deno.readTextFileSync(new URL("./SKILL.md", import.meta.url));
@@ -32,6 +33,7 @@ const LISTS: Record<string, readonly string[]> = {
   "Location": LOCATIONS,
   "Deadline status": DEADLINE_STATUSES,
   "Experience level": EXPERIENCE_LEVELS,
+  "Who can join": WHO_CAN_JOIN,
 };
 
 // The lines of a section of SKILL.md, from its heading up to the next heading.

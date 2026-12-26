@@ -6,14 +6,22 @@ import chatSource from "../../supabase/functions/chat/handler.ts?raw";
 import talkSource from "../../supabase/functions/talk-request/handler.ts?raw";
 import {
   type Analysis,
-  canAskForAnalysis,
   canRetry,
   CATEGORIES,
   correctedCount,
+  splitQuestion,
   errorTextKey,
   eventReader,
   groupPoints,
   MAX_CORRECTION_LENGTH,
+  MAX_HOURS_PER_WEEK,
+  MAX_SHORT_TEXT_LENGTH,
+  PREFERENCE_LANGUAGES,
+  PREFERENCE_LOCATIONS,
+  preferencesOf,
+  readHours,
+  readShortText,
+  STUDY_STAGES,
   MAX_MESSAGE_LENGTH,
   MAX_TALK_MESSAGE_LENGTH,
   type Point,
@@ -141,25 +149,6 @@ describe("the analysis", () => {
   });
 });
 
-describe("asking for the analysis", () => {
-  const written = { points: [point("p1", "energy")] } as Analysis;
-  const empty = { points: [] as Point[] } as Analysis;
-
-  it("is possible as soon as the guide has written something down, however short the conversation", () => {
-    expect(canAskForAnalysis(conversation, written)).toBe(true);
-  });
-
-  it("is not offered while there is nothing to show, or without a conversation", () => {
-    expect(canAskForAnalysis(conversation, null)).toBe(false);
-    expect(canAskForAnalysis(conversation, empty)).toBe(false);
-    expect(canAskForAnalysis(null, written)).toBe(false);
-  });
-
-  it("is not needed once the analysis has been on screen: then the button leads back to it", () => {
-    expect(canAskForAnalysis({ ...conversation, presented_at: "2026-12-12T10:00:00Z" }, written)).toBe(false);
-  });
-});
-
 describe("shownStep", () => {
   it("is step 1 until the conversation has started, whatever the old conversation says", () => {
     expect(shownStep(true, undefined)).toBe(1);
@@ -167,7 +156,7 @@ describe("shownStep", () => {
   });
 
   it("follows the conversation, with one number for the screens that share a step", () => {
-    expect([undefined, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((step) => shownStep(false, step))).toEqual([2, 2, 3, 4, 5, 6, 6, 6, 9, 9]);
+    expect([undefined, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((step) => shownStep(false, step))).toEqual([2, 2, 3, 3, 3, 4, 4, 4, 5, 5]);
   });
 });
 
@@ -176,7 +165,7 @@ describe("screenForStep", () => {
     expect([2, 3, 4, 5, 6, 7, 8, 9].map(screenForStep)).toEqual([
       "chat",
       "analysis",
-      "check",
+      "analysis",
       "choice",
       "recommendations",
       "recommendations",
@@ -190,14 +179,15 @@ describe("errors", () => {
   it("have a friendly text for every code, and a general one for unknown codes", () => {
     expect(errorTextKey("daily_limit")).toBe("errorDailyLimit");
     expect(errorTextKey("busy")).toBe("errorBusy");
-    expect(errorTextKey("nothing_to_show")).toBe("errorNothingToShow");
+    expect(errorTextKey("out_of_budget")).toBe("errorOutOfBudget");
     expect(errorTextKey("not_configured")).toBe("errorFailed");
     expect(errorTextKey("something_new")).toBe("errorFailed");
   });
 
   it("offer 'try again' only where that can help", () => {
     expect(["busy", "connection", "failed"].every(canRetry)).toBe(true);
-    expect(["daily_limit", "too_long", "conversation_limit", "ended", "contact_details"].some(canRetry)).toBe(false);
+    // Trying again doesn't help when the budget for the AI is used up.
+    expect(["daily_limit", "too_long", "conversation_limit", "ended", "contact_details", "out_of_budget"].some(canRetry)).toBe(false);
   });
 });
 
@@ -229,5 +219,89 @@ describe("the website and the server functions", () => {
       if (general.includes(code)) expect(errorTextKey(code), code).toBe("errorFailed");
       else expect(errorTextKey(code), code).not.toBe("errorFailed");
     }
+  });
+});
+
+describe("the closing question of a guide message", () => {
+  it("is the last paragraph when that ends with a question mark", () => {
+    expect(splitQuestion("You liked explaining.\n\nWhat made that one the best?")).toEqual({
+      before: "You liked explaining.\n\n",
+      question: "What made that one the best?",
+    });
+  });
+
+  it("keeps everything before it, also other paragraphs", () => {
+    const { before, question } = splitQuestion("One.\n\nTwo?\n\nThree? ");
+    expect(before).toBe("One.\n\nTwo?\n\n");
+    expect(question).toBe("Three? ");
+  });
+
+  it("is bold in a message of one paragraph too, from the end of the last statement", () => {
+    expect(splitQuestion("What were you doing?")).toEqual({ before: "", question: "What were you doing?" });
+    expect(splitQuestion("That sounds good. What were you doing? And why?")).toEqual({
+      before: "That sounds good. ",
+      question: "What were you doing? And why?",
+    });
+    expect(splitQuestion("Thanks!\n\nI see. Which part did you like most?")).toEqual({
+      before: "Thanks!\n\nI see. ",
+      question: "Which part did you like most?",
+    });
+  });
+
+  it("is the whole list when the message ends with a list of questions", () => {
+    expect(splitQuestion("Good to know. A few practical things:\n\n- How many hours do you have?\n- Does it have to be paid?")).toEqual({
+      before: "Good to know. A few practical things:\n\n",
+      question: "- How many hours do you have?\n- Does it have to be paid?",
+    });
+  });
+
+  it("is only the question after a list, when the list itself is not the question", () => {
+    expect(splitQuestion("You named:\n- nature\n- people\n\nWhich one first?")).toEqual({
+      before: "You named:\n- nature\n- people\n\n",
+      question: "Which one first?",
+    });
+  });
+
+  it("leaves a message that does not end with a question as it is", () => {
+    expect(splitQuestion("A question?\n\nAnd then a statement.")).toEqual({ before: "A question?\n\nAnd then a statement.", question: null });
+  });
+});
+
+describe("search preferences set by hand", () => {
+  it("offers the same values as the server accepts", () => {
+    const listIn = (name: string) =>
+      (new RegExp(`export const ${name} = \\[([^\\]]+)\\]`).exec(analysisSource)?.[1] ?? "")
+        .split(",")
+        .map((item) => item.trim().replace(/"/g, ""));
+    expect(listIn("PRACTICAL_LANGUAGES")).toEqual([...PREFERENCE_LANGUAGES]);
+    expect(listIn("PRACTICAL_LOCATIONS")).toEqual([...PREFERENCE_LOCATIONS]);
+    expect(listIn("STUDY_STAGES")).toEqual([...STUDY_STAGES]);
+    expect(Number(/MAX_SHORT_TEXT_LENGTH = ([0-9]+)/.exec(analysisSource)?.[1])).toBe(MAX_SHORT_TEXT_LENGTH);
+    expect(Number(/MAX_HOURS_PER_WEEK = ([0-9]+)/.exec(analysisSource)?.[1])).toBe(MAX_HOURS_PER_WEEK);
+  });
+
+  it("reads the hours a week: empty is no maximum, a whole number from 1 to 80 counts", () => {
+    expect(readHours("")).toBeNull();
+    expect(readHours("  ")).toBeNull();
+    expect(readHours(" 12 ")).toBe(12);
+    expect(readHours("80")).toBe(80);
+    for (const typed of ["0", "81", "2.5", "2,5", "twaalf", "-3", "1e1"]) expect(readHours(typed)).toBeUndefined();
+  });
+
+  it("starts the form from what the analysis holds", () => {
+    const nothing = { period: null, study_level: null, study_stage: null };
+    expect(preferencesOf({})).toEqual({ hours_per_week: null, languages: [], locations: [], paid: null, ...nothing });
+    expect(preferencesOf({ hours_per_week: 8, languages: ["Dutch"], locations: ["Utrecht"], paid: "paid_only", period: "zomer", study_stage: "master" }))
+      .toEqual({
+        hours_per_week: 8,
+        languages: ["Dutch"],
+        locations: ["Utrecht"],
+        paid: "paid_only",
+        period: "zomer",
+        study_level: null,
+        study_stage: "master",
+      });
+    expect(readShortText("  vanaf februari ")).toBe("vanaf februari");
+    expect(readShortText("   ")).toBeNull();
   });
 });

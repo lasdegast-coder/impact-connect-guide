@@ -19,7 +19,8 @@ const PLACE_NAMES: Record<Route, string> = {
 };
 
 // The whole landscape, with a name tag at each of the three places. A click on a place picks
-// that starting point, and the picture then moves a little towards that place (styles.css).
+// that starting point. The sun then moves along the sky to that place and lights it, and the
+// picture moves a little towards it (styles.css, "The sun").
 // The choice itself is made with the three radio buttons under the
 // picture (screens/Start.tsx), which say in words what each place means. So the picture is an
 // extra way to choose for people who use a mouse or a finger, and screen readers skip it.
@@ -37,7 +38,11 @@ export function RoutePanorama({
       {/* The picture, the shade and the name tags move together when a place is chosen. */}
       <div className="panorama-view">
         <img src={panorama} srcSet={`${panoramaSmall} 1000w, ${panorama} 2000w`} sizes={`${FILM_SCREEN} 130vw, (min-width: 48rem) 60rem, 100vw`} alt="" decoding="async" />
-        {/* Once a place is chosen, the rest of the landscape gets a little darker. */}
+        <span className="panorama-sky">
+          <span className="sun-glow" />
+        </span>
+        {/* The light of the sun on the land. Once a place is chosen, the rest gets a little darker. */}
+        <span className="panorama-light" />
         <span className="panorama-shade" />
         {ROUTES.map((route) => (
           <span key={route} className={route === chosen ? `place ${PLACE_NAMES[route]} selected` : `place ${PLACE_NAMES[route]}`} onClick={() => onChoose(route)}>
@@ -48,15 +53,25 @@ export function RoutePanorama({
           </span>
         ))}
       </div>
+      {/* The sun has a layer of its own, so nothing that makes the picture darker lies over it. */}
+      <div className="panorama-view panorama-sky">
+        <span className="sun" />
+      </div>
     </div>
   );
 }
 
-// One place from the landscape as a small round picture, for the profile.
+// One place from the landscape as a small round picture, with the sun above it, for the profile.
 export function RoutePicture({ route }: { route: Route }) {
   return (
     <span className={`route-picture ${PLACE_NAMES[route]}`} aria-hidden="true">
-      <img src={panoramaSmall} alt="" decoding="async" />
+      <span className="route-picture-view">
+        <img src={panoramaSmall} alt="" decoding="async" />
+        <span className="panorama-sky">
+          <span className="sun-glow" />
+          <span className="sun" />
+        </span>
+      </span>
     </span>
   );
 }
