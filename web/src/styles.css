@@ -3437,6 +3437,22 @@ dialog.dialog-wide {
   color: var(--color-muted);
 }
 
+/* How many students saved the programme, from five on. */
+.rec-saved-by {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  margin: 0.25rem 0 0;
+  font-size: 0.875rem;
+  color: var(--color-muted);
+}
+
+.rec-saved-by svg {
+  width: 1rem;
+  height: 1rem;
+  flex: none;
+}
+
 .rec-about {
   margin: 0.75rem 0 0;
   overflow-wrap: anywhere;

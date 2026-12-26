@@ -58,6 +58,9 @@ export type RecommendDependencies = {
 
 // A fuse against cost and abuse: batches of cards for one student in the last 24 hours.
 export const DAILY_BATCH_LIMIT = 10;
+// A card says how many students saved the programme only from this many on, so nobody can be
+// recognised from it. The database gives no smaller number either (public.programme_save_counts()).
+export const SAVED_BY_MINIMUM = 5;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DAY = 24 * 60 * 60 * 1000;
@@ -78,6 +81,7 @@ export type CardView = {
   > & {
     who_can_join: string | null; // only once the team checked it in the sheet
     logo_path: string | null; // the file in the storage bucket "logos"
+    saved_by: number | null; // how many students have it on their tracker, only from five on
     // The free text in the other language, translated at the sync. The website shows it to a
     // student who reads that language, marked as translated, with the original one click away.
     translation: { language: Language; texts: Record<string, unknown> } | null;
@@ -316,13 +320,14 @@ export function batchView(
   batch: SavedBatch,
   programmes: Programme[],
   analysis: Analysis | null,
-  extras: CardExtras = { translations: [], logos: [] },
+  extras: CardExtras = { translations: [], logos: [], savedBy: [] },
 ): BatchView {
   const cards: CardView[] = [];
   for (const card of batch.cards) {
     const programme = programmes.find((row) => row.id === card.programme_id);
     if (!programme) continue; // the programme left the sheet since
     const translation = extras.translations.find((row) => row.programme_id === programme.id);
+    const savedBy = extras.savedBy.find((row) => row.programme_id === programme.id)?.students ?? 0;
     cards.push({
       id: card.id,
       position: card.position,
@@ -357,6 +362,7 @@ export function batchView(
         good_fit_for: programme.good_fit_for,
         who_can_join: programme.who_can_join ?? null,
         logo_path: extras.logos.find((row) => row.programme_id === programme.id)?.path ?? null,
+        saved_by: savedBy >= SAVED_BY_MINIMUM ? savedBy : null,
         translation: translation ? { language: translation.language, texts: translation.texts } : null,
       },
       why: card.why.map((line) => ({

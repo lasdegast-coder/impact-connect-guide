@@ -183,3 +183,30 @@ Deno.test("when the database refuses, the store passes on its reason", async () 
     "Refused: point 1 has no literal quote.",
   );
 });
+
+Deno.test("the counts for the cards come from the database function, and the cards come without them when it fails", async () => {
+  const asked: { path: string; body: unknown }[] = [];
+  const answers = (countsWork: boolean) =>
+    ((input: string | URL | Request, init?: RequestInit) => {
+      const url = new URL(String(input));
+      asked.push({ path: url.pathname, body: init?.body ? JSON.parse(String(init.body)) : undefined });
+      if (url.pathname.endsWith("/rpc/programme_save_counts")) {
+        return Promise.resolve(
+          countsWork
+            ? Response.json([{ programme_id: "VOL-02", students: 7 }])
+            : Response.json({ message: "Could not find the function" }, { status: 404 }),
+        );
+      }
+      if (url.pathname.endsWith("/programme_logos")) return Promise.resolve(Response.json([{ programme_id: "VOL-01", path: "VOL-01-0123456789ab.png" }]));
+      return Promise.resolve(Response.json([]));
+    }) as typeof fetch;
+
+  const working = databaseStore("https://example.supabase.co", '{"default": "sb_secret_test"}', answers(true));
+  assertEquals((await working.listCardExtras(["VOL-01", "VOL-02", "VOL-01"])).savedBy, [{ programme_id: "VOL-02", students: 7 }]);
+  assertEquals(asked.find((call) => call.path.endsWith("/rpc/programme_save_counts"))?.body, { programme_ids: ["VOL-01", "VOL-02"] });
+
+  const failing = databaseStore("https://example.supabase.co", '{"default": "sb_secret_test"}', answers(false));
+  const extras = await failing.listCardExtras(["VOL-01", "VOL-02"]);
+  assertEquals(extras.savedBy, []);
+  assertEquals(extras.logos, [{ programme_id: "VOL-01", path: "VOL-01-0123456789ab.png" }]);
+});

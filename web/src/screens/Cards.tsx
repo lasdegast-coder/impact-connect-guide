@@ -24,6 +24,7 @@ import {
   type Reaction,
   REASON_CHOICES,
   safeLink,
+  SAVED_BY_MINIMUM,
   shortened,
   studyFilterText,
   swipeReaction,
@@ -1157,6 +1158,12 @@ function CardBody({
             )}
           </h3>
           {programme.host && <p className="rec-host">{programme.host}</p>}
+          {programme.saved_by != null && programme.saved_by >= SAVED_BY_MINIMUM && (
+            <p className="rec-saved-by">
+              <Icon name="bookmark" />
+              {t(language, "cardsSavedBy", { count: String(programme.saved_by) })}
+            </p>
+          )}
         </div>
       </div>
       {translated && (

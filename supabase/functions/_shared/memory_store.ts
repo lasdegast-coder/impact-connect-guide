@@ -41,7 +41,7 @@ export function memoryStore(now: () => Date = () => new Date()): MemoryStore {
   const alumni: Alumnus[] = [];
   const alumniRequests: AlumniRequest[] = [];
   const programmes: Programme[] = [];
-  const extras: CardExtras = { translations: [], logos: [] };
+  const extras: CardExtras = { translations: [], logos: [], savedBy: [] };
   const batches: SavedBatch[] = [];
   let nextId = 1;
   // Ids look like the database's (uuid-shaped) and count up, so tests can predict them.
@@ -218,6 +218,7 @@ export function memoryStore(now: () => Date = () => new Date()): MemoryStore {
       Promise.resolve(copy({
         translations: extras.translations.filter((row) => ids.includes(row.programme_id)),
         logos: extras.logos.filter((row) => ids.includes(row.programme_id)),
+        savedBy: extras.savedBy.filter((row) => ids.includes(row.programme_id)),
       })),
     listBatches(conversationId) {
       return Promise.resolve(copy(batches.filter((batch) => batch.conversation_id === conversationId)));

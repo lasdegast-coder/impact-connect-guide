@@ -59,7 +59,13 @@ export type CardProgramme = {
   who_can_join?: string | null; // only once the team checked it in the sheet
   logo_path?: string | null; // the copy of the logo in the storage bucket "logos"
   translation?: { language: Language; texts: Record<string, unknown> } | null; // the free text in the other language
+  // Added on 26 December 2026. Missing from an older recommend function.
+  saved_by?: number | null; // how many students have it on their tracker, only from five on
 };
+
+// A card says how many students saved a programme only from this many on, so nobody can be
+// recognised. The recommend function gives no smaller number, and the website checks it again.
+export const SAVED_BY_MINIMUM = 5;
 
 // The free texts the sync translates (supabase/functions/sync/translate.ts). The name of the
 // programme and of its organisation stay as they are.

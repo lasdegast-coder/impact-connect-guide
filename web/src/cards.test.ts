@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import recommendSource from "../../supabase/functions/recommend/handler.ts?raw";
 import rulesSource from "../../supabase/functions/_shared/recommendations.ts?raw";
 import vocabularySource from "../../supabase/functions/sync/vocabulary.ts?raw";
+import saveCountsMigration from "../../supabase/migrations/20261226121805_save_counts.sql?raw";
 import {
   aboutText,
   allCards,
@@ -18,6 +19,7 @@ import {
   LEVEL_TEXTS,
   LONG_TEXT,
   MAX_REASON_LENGTH,
+  SAVED_BY_MINIMUM,
   moreAbout,
   moreOffer,
   nextOpen,
@@ -69,6 +71,12 @@ describe("the website and the programmes database", () => {
 
   it("knows the same hard filters as the recommend function", () => {
     expect(listIn(rulesSource, "FILTER_NAMES")).toEqual([...FILTER_NAMES]);
+  });
+
+  it("shows how many students saved a programme from the same number on as the recommend function and the database", () => {
+    expect(SAVED_BY_MINIMUM).toBe(5);
+    expect(recommendSource).toContain(`export const SAVED_BY_MINIMUM = ${SAVED_BY_MINIMUM};`);
+    expect(saveCountsMigration).toContain(`having count(*) >= ${SAVED_BY_MINIMUM};`);
   });
 
   it("has a text for every way the recommend function can refuse", () => {

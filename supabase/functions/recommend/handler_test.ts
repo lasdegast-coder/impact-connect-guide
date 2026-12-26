@@ -762,3 +762,18 @@ Deno.test("a card carries the translation, the logo and who can join that the sy
   assertEquals(second.translation, null);
   assertEquals([second.logo_path, second.who_can_join], ["VOL-02-0123456789ab.png", "Students only"]);
 });
+
+Deno.test("a card says how many students saved the programme, only from five on", async () => {
+  const s = await setup();
+  // The database never gives a number under five, but the code checks it again.
+  s.store.extras.savedBy.push({ programme_id: "VOL-01", students: 4 }, { programme_id: "VOL-02", students: 12 });
+  const { body } = await ask(s, [NO_SUMMER_SCHOOL, TWO_CARDS]);
+  const [first, second] = body.batch.cards.map((card: any) => card.programme);
+  assertEquals([first.id, first.saved_by], ["VOL-01", null]);
+  assertEquals([second.id, second.saved_by], ["VOL-02", 12]);
+
+  // The number is looked up again every time the cards are shown, so it stays current.
+  s.store.extras.savedBy[1].students = 13;
+  const again = await ask(s, []);
+  assertEquals(again.body.batch.cards[1].programme.saved_by, 13);
+});

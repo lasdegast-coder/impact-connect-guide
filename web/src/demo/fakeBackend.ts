@@ -63,6 +63,8 @@ const PRETEND_PROGRAMMES: { programme: CardProgramme; why: Record<Language, stri
       skills: ["samenwerken", "kennis van planten"], experience_level: 1,
       good_fit_for: "Studenten die graag buiten met hun handen bezig zijn, samen met een vaste groep.",
       deadline_details: "Je kunt altijd instromen. Stuur een bericht via de website.",
+      // A made-up count. A real card only shows one from five students on.
+      saved_by: 12,
       // What the sync would make of it: the free text in English, for a student who reads English.
       translation: {
         language: "en",
@@ -179,6 +181,7 @@ const PRETEND_PROGRAMMES: { programme: CardProgramme; why: Record<Language, stri
       url: "https://example.org", main_field: "Sustainable Business & Finance", location: "Utrecht", location_details: null,
       hours_per_week: "6-8", duration: "1 semester", costs: "Free", costs_details: null,
       languages: ["Dutch", "English"], deadline_status: "Open", next_deadline: "2027-02-12", who_can_join: "Students only",
+      saved_by: 7,
     },
     why: {
       nl: ["Je werkt in een klein team aan een echte vraag. Dat past bij wat je vertelde.", "Zes tot acht uur per week is wat je zei dat je hebt."],

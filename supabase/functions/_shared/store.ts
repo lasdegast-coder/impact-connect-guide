@@ -135,10 +135,15 @@ export type NewAlumniRequest = Pick<
 // the filters the student had already been shown.
 export type BatchFilters = Filters & { removed: Record<FilterName, number>; seen?: number };
 
-// A programme's free text in the other language (public.programme_translations), and where its
-// logo is kept in the bucket "logos" (public.programme_logos).
+// A programme's free text in the other language (public.programme_translations), where its
+// logo is kept in the bucket "logos" (public.programme_logos), and how many students have it on
+// their tracker (public.programme_save_counts(), which only gives numbers of five and up).
 export type ProgrammeTranslation = { programme_id: string; language: Language; texts: Record<string, unknown> };
-export type CardExtras = { translations: ProgrammeTranslation[]; logos: { programme_id: string; path: string }[] };
+export type CardExtras = {
+  translations: ProgrammeTranslation[];
+  logos: { programme_id: string; path: string }[];
+  savedBy: { programme_id: string; students: number }[];
+};
 
 // What a student can say about a card.
 export type Reaction = "like" | "dislike";
@@ -407,13 +412,17 @@ export function databaseStore(
       return rows;
     },
     async listCardExtras(ids) {
-      if (ids.length === 0) return { translations: [], logos: [] };
-      const filter = { programme_id: `in.(${[...new Set(ids)].map((id) => `"${id.replace(/["\\]/g, "")}"`).join(",")})` };
-      const [translations, logos] = await Promise.all([
+      if (ids.length === 0) return { translations: [], logos: [], savedBy: [] };
+      const unique = [...new Set(ids)];
+      const filter = { programme_id: `in.(${unique.map((id) => `"${id.replace(/["\\]/g, "")}"`).join(",")})` };
+      const [translations, logos, savedBy] = await Promise.all([
         call<ProgrammeTranslation>("GET", "programme_translations", { select: "programme_id,language,texts", ...filter }),
         call<{ programme_id: string; path: string }>("GET", "programme_logos", { select: "programme_id,path", path: "not.is.null", ...filter }),
+        // The counts are extra: when they can't be read, the cards still come, without them.
+        call<{ programme_id: string; students: number }>("POST", "rpc/programme_save_counts", {}, { programme_ids: unique })
+          .catch(() => ({ rows: [] })),
       ]);
-      return { translations: translations.rows, logos: logos.rows };
+      return { translations: translations.rows, logos: logos.rows, savedBy: savedBy.rows };
     },
     listBatches,
     async saveBatch(batch, cards) {
