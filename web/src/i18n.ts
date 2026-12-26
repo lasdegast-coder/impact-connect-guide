@@ -287,7 +287,7 @@ const texts = {
       "Dan ziet Impact Connect meteen wat je al hebt gedaan, en kan het direct doorvragen over wat je daaraan leuk vond. Je cv wordt één keer gelezen en niet bewaard.",
     cvChoose: "Kies je cv (pdf)",
     cvHelpLink: "Nog geen cv? Zo maak je er een, met tips van de UU",
-    cvShareLink: "Cv delen",
+    cvShareLink: "Deel je cv (pdf)",
     cvReading: "Je cv wordt gelezen, op je eigen apparaat …",
     cvSeenTitle: "Dit krijgt Impact Connect te lezen",
     cvSeenText:
@@ -957,7 +957,7 @@ const texts = {
       "Impact Connect then sees straight away what you have done, and can go straight to what you enjoyed about it. Your CV is read once and not kept.",
     cvChoose: "Choose your CV (PDF)",
     cvHelpLink: "No CV yet? How to make one, with tips from the UU (in Dutch)",
-    cvShareLink: "Share your CV",
+    cvShareLink: "Share your CV (PDF)",
     cvReading: "Reading your CV, on your own device …",
     cvSeenTitle: "This is what Impact Connect gets to read",
     cvSeenText:

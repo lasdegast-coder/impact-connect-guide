@@ -21,7 +21,7 @@ import type { Guide } from "../useGuide";
 // message box leads back to it.
 //
 // During the question round the student can share a CV once (components/CvShare.tsx). Early in
-// the conversation that is a card that says why, after a few answers a small link.
+// the conversation that is a card that says why, after a few answers a button under the message box.
 const CV_INVITE_UNTIL_ANSWERS = 2;
 export function Chat({
   language,
@@ -88,7 +88,7 @@ export function Chat({
   // its very first message, it also asks what the student is looking for. There the clicks go into
   // the message box, next to what the student types.
   const practical = conversation?.step === 2 && writing === null && !answering ? openPracticalSubjects(messages) : [];
-  // One card at a time: with the practical points on the screen, sharing a CV is a small link.
+  // One card at a time: with the practical points on the screen, sharing a CV is only the button.
   const cvInvite = answers < CV_INVITE_UNTIL_ANSWERS && practical.length === 0;
   const cv = useCvShare({
     language,
@@ -208,18 +208,19 @@ export function Chat({
           </p>
         )}
         {(backToAnalysis || (cvOffered && !cvInvite && cv.idle)) && (
-          <p className="composer-extra">
+          <div className="composer-extra">
             {backToAnalysis && (
-              <button type="button" className="link" disabled={busy} onClick={backToAnalysis}>
+              <button type="button" className="secondary" disabled={busy} onClick={backToAnalysis}>
                 {t(language, "chatToAnalysis")}
               </button>
             )}
             {cvOffered && !cvInvite && cv.idle && (
-              <button type="button" className="link" disabled={busy} onClick={cv.choose}>
+              <button type="button" className="secondary" disabled={busy} onClick={cv.choose}>
+                <Icon name="file" />
                 {t(language, "cvShareLink")}
               </button>
             )}
-          </p>
+          </div>
         )}
       </form>
     </div>

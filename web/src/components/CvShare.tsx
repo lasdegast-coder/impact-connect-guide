@@ -8,9 +8,9 @@ import { Icon } from "./Icon";
 // Only when they click "Share my CV" is the text sent. It is read once and not kept: the
 // conversation then shows the short list of things Impact Connect will ask about.
 //
-// Early in the conversation it is a card that says why (`invite`). Later it is one small link under
+// Early in the conversation it is a card that says why (`invite`). Later it is a button under
 // the message box, which opens the same file picker. `panel` goes in the conversation, `choose`
-// is for that link: it has to open the picker straight from the click, or a browser may refuse.
+// is for that button: it has to open the picker straight from the click, or a browser may refuse.
 export function useCvShare({
   language,
   invite,
