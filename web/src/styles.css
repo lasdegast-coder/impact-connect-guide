@@ -1229,6 +1229,23 @@ label.route.selected .route-mark svg {
   margin-top: 0.75rem;
 }
 
+.cv-invite .actions button {
+  padding-inline: 0.75rem;
+}
+
+.cv-invite .cv-more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 1.25rem;
+  margin-top: 0.5rem;
+}
+
+.cv-invite .cv-more button.link {
+  padding-inline: 0;
+  font-weight: inherit;
+}
+
 .cv-invite .cv-problem {
   margin-top: 0.5rem;
 }

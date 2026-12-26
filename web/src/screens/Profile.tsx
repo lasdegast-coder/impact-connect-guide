@@ -10,7 +10,7 @@ import type { Guide } from "../useGuide";
 import type { Tracker } from "../useTracker";
 import { AnalysisPoints, CATEGORY_TEXTS, VALUE_TEXTS } from "./AnalysisScreen";
 import { Row } from "./Settings";
-import { CV_HELP } from "../pdf";
+import { CV_HELP } from "../cvFile";
 
 type Tab = "profile" | "documents" | "preferences" | "memory";
 

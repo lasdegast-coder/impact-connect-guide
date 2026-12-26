@@ -21,8 +21,11 @@ import type { Guide } from "../useGuide";
 // message box leads back to it.
 //
 // During the question round the student can share a CV once (components/CvShare.tsx). Early in
-// the conversation that is a card that says why, after a few answers a button under the message box.
+// the conversation that is a card that says why, with a button to go on without a CV. After that
+// button, or after a few answers, it is only a button under the message box.
 const CV_INVITE_UNTIL_ANSWERS = 2;
+// Which conversation goes on without a CV, for as long as this tab is open.
+const WITHOUT_CV_KEY = "impact-connect-without-cv";
 export function Chat({
   language,
   guide,
@@ -40,6 +43,7 @@ export function Chat({
 }) {
   const { conversation, analysis, messages, writing, busy, error, draft, resumed } = guide.state;
   const [text, setText] = useState("");
+  const [withoutCv, setWithoutCv] = useState(readWithoutCv);
   const input = useRef<HTMLTextAreaElement>(null);
   const end = useRef<HTMLDivElement>(null);
   const inputId = useId();
@@ -89,17 +93,22 @@ export function Chat({
   // the message box, next to what the student types.
   const practical = conversation?.step === 2 && writing === null && !answering ? openPracticalSubjects(messages) : [];
   // One card at a time: with the practical points on the screen, sharing a CV is only the button.
-  const cvInvite = answers < CV_INVITE_UNTIL_ANSWERS && practical.length === 0;
+  const cvInvite = answers < CV_INVITE_UNTIL_ANSWERS && practical.length === 0 && withoutCv !== conversation?.id;
   const cv = useCvShare({
     language,
     invite: cvInvite,
     busy,
     onShare: async (text) => (await guide.shareCv(text)).ok,
+    onSkip: () => {
+      if (conversation) setWithoutCv(rememberWithoutCv(conversation.id));
+      input.current?.focus();
+    },
   });
 
   function send(message: string) {
     if (busy || message.trim() === "" || message.trim().length > MAX_MESSAGE_LENGTH) return;
     setText("");
+    cv.close();
     void guide.send(message, language, answering ?? undefined);
     onAnswered?.();
   }
@@ -215,7 +224,7 @@ export function Chat({
               </button>
             )}
             {cvOffered && !cvInvite && cv.idle && (
-              <button type="button" className="secondary" disabled={busy} onClick={cv.choose}>
+              <button type="button" className="secondary" disabled={busy} onClick={cv.open}>
                 <Icon name="file" />
                 {t(language, "cvShareLink")}
               </button>
@@ -225,6 +234,24 @@ export function Chat({
       </form>
     </div>
   );
+}
+
+// A browser can refuse to remember anything. Then the card is only gone until the page reloads.
+function readWithoutCv(): string | null {
+  try {
+    return window.sessionStorage.getItem(WITHOUT_CV_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function rememberWithoutCv(conversation: string): string {
+  try {
+    window.sessionStorage.setItem(WITHOUT_CV_KEY, conversation);
+  } catch {
+    // Not remembered, which is fine.
+  }
+  return conversation;
 }
 
 // A message of the guide, with its closing question in bold so it is easy to find.
