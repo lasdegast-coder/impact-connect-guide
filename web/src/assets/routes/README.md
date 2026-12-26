@@ -9,8 +9,9 @@ round picture of the place the student chose.
 
 | File | What it is |
 |---|---|
-| `panorama.webp` | The landscape as the website shows it (2000 by 857 pixels) |
+| `panorama.webp` | The landscape as the website shows it (2000 by 857 pixels). The painted sun is taken out, because the website draws its own |
 | `panorama-small.webp` | The same picture at half the size, for phones and for the round picture on the profile |
+| `sky.webp` | Which part of the picture is sky. The sun only shows there, so it goes behind the hill and not in front of it |
 | `source/panorama.jpg` | The original, made with an image AI. Kept so the two files above can be made again. It is not part of the website |
 
 ## Where the name tags are
@@ -22,6 +23,19 @@ moves a little towards it and a soft light falls on it. Where that happens is on
 place, `--place`, under `.panorama.island`, `.panorama.land` and `.panorama.on-track`. How much
 the picture grows is `--zoom`. It is kept small on purpose, so the name tags of the other two
 places stay inside the picture.
+
+## The sun
+
+The sun follows the choice (asked for by the team on 23 December 2026): low over the sea at the
+island, high above the crossroads, and behind the hill at On track, where the painter had put
+it. It moves there in an arc, and the light falls on the chosen place. Who asked their device
+for less movement sees it jump.
+
+Where the sun is, is one number per place in `web/src/styles.css`: `--sun`, from 0 (left) to 1
+(right), under `.panorama.island`, `.panorama.land` and `.panorama.on-track`, and the same three
+under `.route-picture` for the profile. How high it stands follows from that number.
+`--sun-high` is its highest point and `--sun-bow` how round its way is. The size and the colours
+of the sun were measured on the original picture.
 
 ## The film on a wide screen
 
@@ -54,6 +68,9 @@ under "The film": `--picture-height`, `--walkers` (how far down the three walker
 - **A bigger original if you can**, about 4000 wide. The picture is now 2000 wide, and on a big
   or very sharp screen the film stretches it, so it gets a little soft there.
 - **No text, logos or frames** in the picture.
+- **No sun**, or one that can be painted over with the sky around it. The website draws the sun.
+- **A new `sky.webp`**, the same shape as the picture: white where the sky is, see-through where
+  there is land or water. Without it the sun shines through the hills.
 - **Small files:** `panorama.webp` under about 300 kB, so the page loads fast on a phone.
 
 After replacing the picture, check where the walkers are and change the numbers in

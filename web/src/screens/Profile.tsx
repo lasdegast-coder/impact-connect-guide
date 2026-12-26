@@ -2,10 +2,12 @@ import { useState } from "react";
 import { BridgeRow } from "../components/BridgeMark";
 import { useFocusOnMount } from "../components/focus";
 import { PreferencesEditor } from "../components/PreferencesEditor";
+import { PrintSheet } from "../components/PrintSheet";
 import { RoutePicture } from "../components/RoutePanorama";
 import { type Analysis, CATEGORIES, type Category, type Point, type Route } from "../guide";
 import { type Language, t, type TextKey } from "../i18n";
 import type { Guide } from "../useGuide";
+import type { Tracker } from "../useTracker";
 import { AnalysisPoints, CATEGORY_TEXTS, VALUE_TEXTS } from "./AnalysisScreen";
 import { Row } from "./Settings";
 import { CV_HELP } from "../pdf";
@@ -42,7 +44,19 @@ const STRENGTH_WORDS: TextKey[] = ["strengthEmpty", "strengthStarted", "strength
 // here. Changing a point happens in the Check step, so there is one place for it.
 // Every tab always shows all its parts, also before there is an analysis: an empty part says
 // what will come there.
-export function Profile({ language, guide, email, onBack }: { language: Language; guide: Guide; email: string; onBack: () => void }) {
+export function Profile({
+  language,
+  guide,
+  tracker,
+  email,
+  onBack,
+}: {
+  language: Language;
+  guide: Guide;
+  tracker: Tracker;
+  email: string;
+  onBack: () => void;
+}) {
   const { conversation, analysis } = guide.state;
   const section = useFocusOnMount<HTMLElement>();
   const [tab, setTab] = useState<Tab>("profile");
@@ -68,6 +82,8 @@ export function Profile({ language, guide, email, onBack }: { language: Language
     { done: hasPreferences, next: "strengthNextPreferences" },
     { done: Boolean(shown?.confirmed_at), next: "strengthNextConfirm" },
   ];
+  // There is something to put in a pdf: a summary, or programmes on the tracker.
+  const hasPdf = shown !== null || tracker.items.length > 0;
   const strength = parts.filter((part) => part.done).length;
   const next = parts.find((part) => !part.done);
   const value = (name: string) => (VALUE_TEXTS[name] ? t(language, VALUE_TEXTS[name]) : name);
@@ -167,6 +183,14 @@ export function Profile({ language, guide, email, onBack }: { language: Language
         <div className="profile-panel">
           <p className="muted">{t(language, "profileDocsIntro")}</p>
           <div className="rows">
+            {/* The summary and the tracker in one file. The print window makes the pdf. */}
+            <Row title={t(language, "profilePdf")} text={t(language, hasPdf ? "profilePdfText" : "profilePdfNothing")}>
+              {hasPdf && (
+                <button type="button" className="secondary small-button" disabled={tracker.status === "loading"} onClick={() => window.print()}>
+                  {t(language, "profilePdfButton")}
+                </button>
+              )}
+            </Row>
             {/* A CV is shared in the conversation and never kept. Who wants to work on theirs
                 finds the university's own help here. The page is only in Dutch. */}
             <Row title={t(language, "profileDocCv")} text={t(language, "profileDocCvText")}>
@@ -175,6 +199,7 @@ export function Profile({ language, guide, email, onBack }: { language: Language
               </a>
             </Row>
           </div>
+          {hasPdf && <PrintSheet language={language} analysis={shown} tracked={tracker.items} />}
         </div>
       )}
 

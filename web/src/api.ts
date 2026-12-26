@@ -6,6 +6,7 @@ import { type AlumniRequest, type AlumniRequestResult, type AlumniResult, readAl
 import { type CardsResult, type Reaction, type ReactionResult, readCardsAnswer, readReactionAnswer } from "./cards";
 import { type GuideResult, type Progress, readGuideResponse } from "./guide";
 import { getConfig, getSupabase } from "./supabase";
+import type { Earlier } from "./tracker";
 
 async function callFunction(name: "chat" | "talk-request" | "recommend" | "alumni", body: Record<string, unknown>): Promise<Response> {
   const config = getConfig();
@@ -85,6 +86,16 @@ export async function sendReaction(conversationId: string, cardId: string, react
     return readReactionAnswer(await response.json().catch(() => null));
   } catch {
     return { ok: false, code: "connection" };
+  }
+}
+
+// Puts a programme of an earlier conversation on the tracker: its card gets a like, and the
+// database does the rest. A card that still had a like, because the student took the programme off
+// the tracker, loses that one first. Otherwise nothing would change.
+export async function keepEarlier(item: Pick<Earlier, "conversationId" | "cardId" | "reaction">): Promise<void> {
+  for (const reaction of item.reaction === "like" ? ([null, "like"] as const) : (["like"] as const)) {
+    const result = await sendReaction(item.conversationId, item.cardId, reaction);
+    if (!result.ok) throw new Error(`The programme was not saved: ${result.code}`);
   }
 }
 

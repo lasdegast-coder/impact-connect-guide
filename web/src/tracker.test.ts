@@ -1,11 +1,24 @@
 import { describe, expect, it } from "vitest";
 import migration from "../../supabase/migrations/20261221163741_tracker_finished.sql?raw";
-import { inStage, moveTo, nextStage, previousStage, readTracked, STAGES, takeOff, type Tracked, type TrackedRow } from "./tracker";
+import {
+  type EarlierRow,
+  inStage,
+  moveTo,
+  nextStage,
+  notOnTracker,
+  previousStage,
+  readEarlier,
+  readTracked,
+  STAGES,
+  takeOff,
+  type Tracked,
+  type TrackedRow,
+} from "./tracker";
 
 const items: Tracked[] = [
-  { id: "p1", name: "Climate challenge", organisation: "Example", type: "Competition / challenge", stage: "saved" },
-  { id: "p2", name: "Circular traineeship", organisation: "Example", type: "Traineeship", stage: "saved" },
-  { id: "p3", name: "Energy fellowship", organisation: null, type: "Fellowship", stage: "applied" },
+  { id: "p1", programmeId: "CHA-01", name: "Climate challenge", organisation: "Example", type: "Competition / challenge", stage: "saved" },
+  { id: "p2", programmeId: "TRA-01", name: "Circular traineeship", organisation: "Example", type: "Traineeship", stage: "saved" },
+  { id: "p3", programmeId: "FEL-01", name: "Energy fellowship", organisation: null, type: "Fellowship", stage: "applied" },
 ];
 const names = (list: Tracked[]) => list.map((item) => item.id);
 
@@ -72,13 +85,14 @@ describe("a row of the database", () => {
   const row: TrackedRow = {
     id: "row-1",
     stage: "applied",
-    programme: { name: "Climate challenge", host: "Example", type: "Competition / challenge", url: "https://example.org/challenge", deadline_status: "Open", next_deadline: "2027-02-01" },
+    programme: { id: "CHA-01", name: "Climate challenge", host: "Example", type: "Competition / challenge", url: "https://example.org/challenge", deadline_status: "Open", next_deadline: "2027-02-01" },
   };
   const today = "2026-12-13";
 
   it("becomes what the tracker shows", () => {
     expect(readTracked(row, today)).toEqual({
       id: "row-1",
+      programmeId: "CHA-01",
       name: "Climate challenge",
       organisation: "Example",
       type: "Competition / challenge",
@@ -114,5 +128,31 @@ describe("a row of the database", () => {
   it("is left out when its programme is gone or its stage is not one of the four", () => {
     expect(readTracked({ ...row, programme: null }, today)).toBeNull();
     expect(readTracked({ ...row, stage: "rejected" }, today)).toBeNull();
+  });
+});
+
+describe("the programmes of earlier conversations", () => {
+  const today = "2026-12-26";
+  const row = (id: string, programme: string, reaction: EarlierRow["reaction"] = null): EarlierRow => ({
+    id,
+    conversation_id: "closed",
+    reaction,
+    programme: { id: programme, name: `Programme ${programme}`, host: null, type: "Volunteering", url: "https://example.org", deadline_status: "Rolling", next_deadline: null },
+  });
+
+  it("show each programme once, with its newest card", () => {
+    const found = readEarlier([row("new", "A", "like"), row("other", "B"), row("old", "A", "dislike")], today);
+    expect(found.map((item) => [item.cardId, item.programmeId, item.reaction])).toEqual([["new", "A", "like"], ["other", "B", null]]);
+    expect(found[0].url).toBe("https://example.org");
+  });
+
+  it("have what was not for the student at the end", () => {
+    expect(readEarlier([row("1", "A", "dislike"), row("2", "B"), row("3", "C", "like")], today).map((item) => item.programmeId)).toEqual(["B", "C", "A"]);
+  });
+
+  it("leave out a programme that is gone, and what is on the tracker", () => {
+    expect(readEarlier([{ ...row("1", "A"), programme: null }], today)).toEqual([]);
+    const found = readEarlier([row("1", "CHA-01"), row("2", "B")], today);
+    expect(notOnTracker(found, items).map((item) => item.programmeId)).toEqual(["B"]);
   });
 });

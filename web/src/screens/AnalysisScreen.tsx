@@ -226,7 +226,7 @@ export function AnalysisPoints({
               <li key={question}>
                 <span>{question}</span>
                 {onAnswer && (
-                  <button type="button" className="link" aria-label={`${t(language, "analysisAnswer")}: ${question}`} onClick={() => onAnswer(question)}>
+                  <button type="button" className="secondary small-button" aria-label={`${t(language, "analysisAnswer")}: ${question}`} onClick={() => onAnswer(question)}>
                     {t(language, "analysisAnswer")}
                   </button>
                 )}
@@ -303,7 +303,7 @@ function PointRow({ language, count, children }: { language: Language; count: nu
 
 // One point: the sentence, and the student's own words it rests on. After a correction the
 // student's version comes first and the original words stay visible.
-function PointText({ language, point }: { language: Language; point: Point }) {
+export function PointText({ language, point }: { language: Language; point: Point }) {
   const corrected = point.corrected_text !== null;
   return (
     <>
@@ -385,7 +385,7 @@ function Correction({
 }
 
 // The values the programme search filters on, each with its name.
-function filterRows(language: Language, practical: Practical): [TextKey, string][] {
+export function filterRows(language: Language, practical: Practical): [TextKey, string][] {
   const label = (value: string) => (VALUE_TEXTS[value] ? t(language, VALUE_TEXTS[value]) : value);
   const rows: [TextKey, string][] = [];
   if (practical.hours_per_week !== undefined) rows.push(["filterHours", String(practical.hours_per_week)]);

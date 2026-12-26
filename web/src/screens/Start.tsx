@@ -99,7 +99,9 @@ function Consent({ language, guide }: { language: Language; guide: Guide }) {
         <p>{t(language, "consentStored")}</p>
 
         <div className="consent-choice">
-          <label htmlFor={yearId}>{t(language, "studyEndLabel")}</label>
+          <label htmlFor={yearId}>
+            {t(language, "studyEndLabel")} <span className="optional">{t(language, "consentOptional")}</span>
+          </label>
           <StudyEndYear id={yearId} language={language} value={endYear} onChange={setEndYear} describedBy={yearHelpId} />
           <p className="muted small" id={yearHelpId}>
             {t(language, "studyEndHelp", { months: String(MONTHS_WITHOUT_YEAR) })}

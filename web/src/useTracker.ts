@@ -3,12 +3,14 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { Backend } from "./backend";
-import type { Stage } from "./tracker";
+import type { Earlier, Stage } from "./tracker";
 import { EMPTY_TRACKER, type TrackerState, type TrackerStore, trackerStore } from "./trackerStore";
 
 export type Tracker = TrackerState & {
   move(id: string, stage: Stage): void;
   remove(id: string): void;
+  keep(item: Earlier): void;
+  discard(): void;
   retry(): void;
 };
 
@@ -36,6 +38,8 @@ export function useTracker(userId: string | null, backend: Backend, open: boolea
     ...state,
     move: (id, stage) => store.current?.move(id, stage),
     remove: (id) => store.current?.remove(id),
+    keep: (item) => store.current?.keep(item),
+    discard: () => store.current?.discard(),
     retry: () => void store.current?.open(),
   };
 }

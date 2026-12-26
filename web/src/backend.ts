@@ -3,13 +3,13 @@
 // one in its place, so the screens can be tried without logging in or calling the guide.
 
 import type { AlumniRequest, AlumniRequestResult, AlumniResult } from "./alumni";
-import { askForAlumni, askForCards, askForMore, askGuide, sendAlumniRequest, sendReaction, sendReason, sendTalkRequest, type TalkRequest, type TalkResult } from "./api";
+import { askForAlumni, askForCards, askForMore, askGuide, keepEarlier, sendAlumniRequest, sendReaction, sendReason, sendTalkRequest, type TalkRequest, type TalkResult } from "./api";
 import type { CardsResult, Reaction, ReactionResult } from "./cards";
-import { loadEverything, type Loaded, loadTracker, moveTracked, removeTracked, saveConsent, saveLanguage, savePrivacy } from "./data";
+import { discardEarlier, loadEarlier, loadEverything, type Loaded, loadTracker, moveTracked, removeTracked, saveConsent, saveLanguage, savePrivacy } from "./data";
 import type { GuideResult, Progress } from "./guide";
 import type { Language } from "./i18n";
 import type { PrivacyChoices } from "./privacy";
-import type { Stage, Tracked } from "./tracker";
+import type { Earlier, Stage, Tracked } from "./tracker";
 
 export type Backend = {
   load(userId: string): Promise<Loaded>;
@@ -34,6 +34,11 @@ export type Backend = {
   loadTracker(userId: string): Promise<Tracked[]>;
   moveTracked(id: string, stage: Stage): Promise<void>;
   removeTracked(id: string): Promise<void>;
+  // The programmes recommended in conversations the student closed with "Start over": read them,
+  // put one on the tracker, or throw them all away.
+  loadEarlier(userId: string): Promise<Earlier[]>;
+  keepEarlier(item: Earlier): Promise<void>;
+  discardEarlier(userId: string): Promise<void>;
 };
 
 export const realBackend: Backend = {
@@ -52,4 +57,7 @@ export const realBackend: Backend = {
   loadTracker,
   moveTracked,
   removeTracked,
+  loadEarlier,
+  keepEarlier,
+  discardEarlier,
 };

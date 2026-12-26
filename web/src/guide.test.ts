@@ -248,6 +248,20 @@ describe("the closing question of a guide message", () => {
     });
   });
 
+  it("is the whole list when the message ends with a list of questions", () => {
+    expect(splitQuestion("Good to know. A few practical things:\n\n- How many hours do you have?\n- Does it have to be paid?")).toEqual({
+      before: "Good to know. A few practical things:\n\n",
+      question: "- How many hours do you have?\n- Does it have to be paid?",
+    });
+  });
+
+  it("is only the question after a list, when the list itself is not the question", () => {
+    expect(splitQuestion("You named:\n- nature\n- people\n\nWhich one first?")).toEqual({
+      before: "You named:\n- nature\n- people\n\n",
+      question: "Which one first?",
+    });
+  });
+
   it("leaves a message that does not end with a question as it is", () => {
     expect(splitQuestion("A question?\n\nAnd then a statement.")).toEqual({ before: "A question?\n\nAnd then a statement.", question: null });
   });

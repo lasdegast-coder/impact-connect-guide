@@ -3,14 +3,18 @@ import { CvMessage, useCvShare } from "../components/CvShare";
 import { GuideMessage } from "../components/GuideMessage";
 import { Icon } from "../components/Icon";
 import { ErrorNotice } from "../components/Notice";
+import { PracticalCard } from "../components/PracticalCard";
 import { MAX_MESSAGE_LENGTH, splitQuestion } from "../guide";
 import { type Language, t } from "../i18n";
+import { openPracticalSubjects } from "../practical";
 import { cvShared } from "../state";
 import type { Guide } from "../useGuide";
 
 // Step 2: the conversation. The guide's message appears while it is written, and the student
 // answers in their own words. There are no ready-made answers to click: the analysis quotes what
-// the student said, so it has to be what the student wrote.
+// the student said, so it has to be what the student wrote. Only the practical questions (hours,
+// pay, language, place) can be clicked, because they come up every time and have few answers
+// (components/PracticalCard.tsx). What is clicked goes out as an ordinary message.
 //
 // There is no button that skips the conversation: the analysis comes when the guide has a real
 // picture of the student and presents it. Once it has been shown, "Back to my analysis" under the
@@ -80,9 +84,15 @@ export function Chat({
   const answers = messages.filter((message) => message.role === "student").length;
   const cvOffered = conversation !== null && conversation.ended_at === null && conversation.step === 2 && !cvShared(messages) &&
     messages.some((message) => message.role === "guide");
+  // The practical points the guide asked for can be clicked under its message. When it asks them in
+  // its very first message, it also asks what the student is looking for. There the clicks go into
+  // the message box, next to what the student types.
+  const practical = conversation?.step === 2 && writing === null && !answering ? openPracticalSubjects(messages) : [];
+  // One card at a time: with the practical points on the screen, sharing a CV is a small link.
+  const cvInvite = answers < CV_INVITE_UNTIL_ANSWERS && practical.length === 0;
   const cv = useCvShare({
     language,
-    invite: answers < CV_INVITE_UNTIL_ANSWERS,
+    invite: cvInvite,
     busy,
     onShare: async (text) => (await guide.shareCv(text)).ok,
   });
@@ -92,6 +102,15 @@ export function Chat({
     setText("");
     void guide.send(message, language, answering ?? undefined);
     onAnswered?.();
+  }
+
+  // What the student clicked under the practical questions. Anything they had already typed goes
+  // along with it, so nothing gets lost.
+  function answerPractical(chosen: string) {
+    const together = [text.trim(), chosen].filter(Boolean).join("\n\n");
+    if (answers > 0) return send(together);
+    setText(together);
+    input.current?.focus();
   }
 
   function submit(event: FormEvent) {
@@ -141,6 +160,10 @@ export function Chat({
         {writing !== null ? t(language, "chatWriting") : ""}
       </p>
 
+      {practical.length > 0 && (
+        <PracticalCard key={answers} language={language} subjects={practical} sends={answers > 0} busy={busy} onAnswer={answerPractical} />
+      )}
+
       {cvOffered && (writing === null || !cv.idle) && <div className="cv-slot">{cv.panel}</div>}
 
       {languageSwitched && !busy && <p className="muted small chat-hint">{t(language, "chatLanguageSwitched")}</p>}
@@ -184,14 +207,14 @@ export function Chat({
               : t(language, "chatCharactersLeft", { count: String(left) })}
           </p>
         )}
-        {(backToAnalysis || (cvOffered && answers >= CV_INVITE_UNTIL_ANSWERS && cv.idle)) && (
+        {(backToAnalysis || (cvOffered && !cvInvite && cv.idle)) && (
           <p className="composer-extra">
             {backToAnalysis && (
               <button type="button" className="link" disabled={busy} onClick={backToAnalysis}>
                 {t(language, "chatToAnalysis")}
               </button>
             )}
-            {cvOffered && answers >= CV_INVITE_UNTIL_ANSWERS && cv.idle && (
+            {cvOffered && !cvInvite && cv.idle && (
               <button type="button" className="link" disabled={busy} onClick={cv.choose}>
                 {t(language, "cvShareLink")}
               </button>

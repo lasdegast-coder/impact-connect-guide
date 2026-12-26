@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { type RefObject, useEffect, useRef, useState } from "react";
 import { type Backend, realBackend } from "./backend";
 import { AccountMenu } from "./components/AccountMenu";
 import { BridgeMark } from "./components/BridgeMark";
@@ -13,7 +13,7 @@ import { fetchHealth, type Health } from "./health";
 import { type Language, pickLanguage, t } from "./i18n";
 import { AnalysisScreen } from "./screens/AnalysisScreen";
 import { Chat } from "./screens/Chat";
-import { Cards } from "./screens/Cards";
+import { Cards, LEAVE_TIME } from "./screens/Cards";
 import { Choice, StillUnsure } from "./screens/Choice";
 import { HowDialog } from "./screens/HowItWorks";
 import { Login } from "./screens/Login";
@@ -65,8 +65,11 @@ export function App({ demo }: { demo?: Demo }) {
   // the profile.
   const [view, setView] = useState<View>("guide");
   // The programmes on the tracker: what the student gave a like, and the stage each one is in.
-  // They are read again each time the tracker opens.
-  const tracked = useTracker(userId, backend, view === "tracker");
+  // They are read again each time the tracker or the profile opens (the profile makes a pdf of it).
+  const tracked = useTracker(userId, backend, view !== "guide");
+  // The likes and dislikes that are still being saved, and whether there are cards on the screen.
+  const answers = useRef<Promise<void>>(Promise.resolve());
+  const [cardsShown, setCardsShown] = useState(false);
   const [theme, setTheme] = useState<Theme>(() => pickTheme(readSaved(THEME_KEY)));
   // The menu at the side. "auto" shows it on a wide screen and hides it on a phone, until the
   // student opens or closes it themself.
@@ -222,13 +225,23 @@ export function App({ demo }: { demo?: Demo }) {
 
   // From the step bar: back from the recommendations to the summary, and from a summary the
   // student confirmed on to the recommendations. The same ways as on those screens, but always in
-  // view. After a change the summary has to be confirmed again first, on the screen itself.
+  // view. After a change the summary has to be confirmed again first, on the screen itself. With
+  // cards on the screen the bar also has the last step: on to the tracker.
   const screenNow = signedIn && inGuide && !starting && !inChat ? screenForStep(conversation.step) : null;
   const jump: "summary" | "cards" | null =
     screenNow === "recommendations" ? "summary" : screenNow === "analysis" && guide.state.analysis?.confirmed_at ? "cards" : null;
   const jumpTo = (to: "summary" | "cards") => {
     window.scrollTo({ top: 0 });
     void (to === "summary" ? guide.open("analysis") : guide.choose("recommendations"));
+  };
+  const jumpToTracker = screenNow === "recommendations" && cardsShown;
+  // After the likes that are still on their way, so every one of them is there. A card that is
+  // just sliding away sends its answer when it is gone.
+  const goToTracker = async () => {
+    await new Promise((resolve) => setTimeout(resolve, LEAVE_TIME + 30));
+    await answers.current;
+    window.scrollTo({ top: 0 });
+    show("tracker");
   };
 
   // The step bar stays in view under the green bar, so it has to know how high that bar is: on a
@@ -377,17 +390,25 @@ export function App({ demo }: { demo?: Demo }) {
                 <InfoNote key={step} label={t(language, "stepInfoLabel")} text={t(language, stepHelp(step))} />
                 <span className="step-count">{stepCount(language, step)}</span>
                 {jump && (
-                  <button
-                    type="button"
-                    className="secondary small-button step-jump"
-                    disabled={guide.state.busy}
-                    aria-label={t(language, jump === "summary" ? "stepJumpSummaryLabel" : "stepJumpCardsLabel")}
-                    onClick={() => jumpTo(jump)}
-                  >
-                    {jump === "summary" && <Icon name="arrowLeft" />}
-                    <span className="step-jump-text">{t(language, jump === "summary" ? "stepJumpSummary" : "stepJumpCards")}</span>
-                    {jump === "cards" && <Icon name="arrowRight" />}
-                  </button>
+                  <span className={jumpToTracker ? "step-jumps two" : "step-jumps"}>
+                    <button
+                      type="button"
+                      className="secondary small-button step-jump"
+                      disabled={guide.state.busy}
+                      aria-label={t(language, jump === "summary" ? "stepJumpSummaryLabel" : "stepJumpCardsLabel")}
+                      onClick={() => jumpTo(jump)}
+                    >
+                      {jump === "summary" && <Icon name="arrowLeft" />}
+                      <span className="step-jump-text">{t(language, jump === "summary" ? "stepJumpSummary" : "stepJumpCards")}</span>
+                      {jump === "cards" && <Icon name="arrowRight" />}
+                    </button>
+                    {jumpToTracker && (
+                      <button type="button" className="primary small-button step-jump" onClick={() => void goToTracker()}>
+                        <span>{t(language, "stepJumpTracker")}</span>
+                        <Icon name="arrowRight" />
+                      </button>
+                    )}
+                  </span>
                 )}
               </div>
             )}
@@ -411,18 +432,8 @@ export function App({ demo }: { demo?: Demo }) {
                 </button>
               </section>
             )}
-            {profile && <Profile language={language} guide={guide} email={auth.email} onBack={() => show("guide")} />}
-            {tracker && (
-              <Tracker
-                language={language}
-                items={tracked.items}
-                status={tracked.status}
-                unsaved={tracked.unsaved}
-                onRetry={tracked.retry}
-                onMove={tracked.move}
-                onRemove={tracked.remove}
-              />
-            )}
+            {profile && <Profile language={language} guide={guide} tracker={tracked} email={auth.email} onBack={() => show("guide")} />}
+            {tracker && <Tracker language={language} tracker={tracked} />}
             {signedIn && inGuide && starting && (
               <Start
                 language={language}
@@ -445,6 +456,8 @@ export function App({ demo }: { demo?: Demo }) {
                 setInChat={setInChat}
                 onTalk={() => setTalkOpen(true)}
                 onTracker={() => show("tracker")}
+                answers={answers}
+                onCardsShown={setCardsShown}
               />
             )}
             {/* Under every screen of the guide, the tracker and the profile: the way to a person.
@@ -535,6 +548,8 @@ function CurrentScreen({
   setInChat,
   onTalk,
   onTracker,
+  answers,
+  onCardsShown,
 }: {
   language: Language;
   guide: Guide;
@@ -542,6 +557,8 @@ function CurrentScreen({
   setInChat: (inChat: boolean) => void;
   onTalk: () => void;
   onTracker: () => void;
+  answers: RefObject<Promise<void>>;
+  onCardsShown: (shown: boolean) => void;
 }) {
   const step = guide.state.conversation?.step ?? 2;
   // "This is right, show my recommendations" is two requests: confirm, then on to the programmes.
@@ -585,7 +602,17 @@ function CurrentScreen({
     case "choice":
       return <Choice language={language} guide={guide} reaction={guide.state.reaction} onReply={() => setInChat(true)} />;
     case "recommendations":
-      return <Cards key={guide.state.conversation?.id} language={language} guide={guide} onTalk={onTalk} onTracker={onTracker} />;
+      return (
+        <Cards
+          key={guide.state.conversation?.id}
+          language={language}
+          guide={guide}
+          onTalk={onTalk}
+          onTracker={onTracker}
+          answers={answers}
+          onShown={onCardsShown}
+        />
+      );
     case "talk":
       return <StillUnsure language={language} guide={guide} />;
   }

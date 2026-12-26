@@ -1,14 +1,16 @@
 import { describe, expect, it } from "vitest";
-import type { Stage, Tracked } from "./tracker";
+import type { Earlier, Stage, Tracked } from "./tracker";
 import { type TrackerState, trackerStore } from "./trackerStore";
 
-const programme = (id: string, stage: Stage = "saved"): Tracked => ({ id, name: `Programme ${id}`, organisation: "Example", type: "Volunteering", stage });
+const programme = (id: string, stage: Stage = "saved"): Tracked => ({ id, programmeId: `P-${id}`, name: `Programme ${id}`, organisation: "Example", type: "Volunteering", stage });
+const before = (id: string): Earlier => ({ cardId: `card-${id}`, conversationId: "closed", reaction: null, programmeId: `P-${id}`, name: `Programme ${id}`, organisation: "Example", type: "Volunteering" });
 
 // A pretend database with a tracker in it. `fail` makes the next save or read fail, and `hold`
 // makes reads wait until `release` is called, to see what happens in the meantime.
-function pretend(rows: Tracked[]) {
+function pretend(rows: Tracked[], earlier: Earlier[] = []) {
   const database = {
     rows,
+    earlier,
     calls: [] as string[],
     failSave: false,
     failRead: false,
@@ -31,6 +33,17 @@ function pretend(rows: Tracked[]) {
       database.calls.push(`remove ${id}`);
       if (database.failSave) throw new Error("no connection");
       database.rows = database.rows.filter((row) => row.id !== id);
+    },
+    loadEarlier: async () => database.earlier.map((item) => ({ ...item })),
+    keepEarlier: async (item: Earlier) => {
+      database.calls.push(`keep ${item.programmeId}`);
+      if (database.failSave) throw new Error("no connection");
+      database.rows = [...database.rows, programme(item.programmeId.slice(2))];
+    },
+    discardEarlier: async () => {
+      database.calls.push("discard");
+      if (database.failSave) throw new Error("no connection");
+      database.earlier = [];
     },
   };
   const seen: TrackerState[] = [];
@@ -199,5 +212,76 @@ describe("moving a programme and taking it off", () => {
     database.failSave = false;
     await store.open();
     expect(stages(store.state())).toEqual(["a:saved"]);
+  });
+});
+
+describe("programmes of earlier conversations", () => {
+  const names = (state: TrackerState) => state.earlier.map((item) => item.programmeId);
+
+  it("shows the ones that are not on the tracker", async () => {
+    const { store } = pretend([programme("a")], [before("a"), before("b")]);
+    await store.open();
+    expect(names(store.state())).toEqual(["P-b"]);
+  });
+
+  it("puts one on the tracker, and shows it there once it is saved", async () => {
+    const { store } = pretend([programme("a")], [before("b"), before("c")]);
+    await store.open();
+    store.keep(store.state().earlier[0]);
+    expect(store.state().keeping).toEqual(["P-b"]);
+    expect(stages(store.state())).toEqual(["a:saved"]);
+    await store.saved();
+    await settle();
+    expect(stages(store.state())).toEqual(["a:saved", "b:saved"]);
+    expect(names(store.state())).toEqual(["P-c"]);
+    expect(store.state().keeping).toEqual([]);
+  });
+
+  it("asks once when the button is pressed twice", async () => {
+    const { database, store } = pretend([], [before("b")]);
+    await store.open();
+    store.keep(store.state().earlier[0]);
+    store.keep(store.state().earlier[0]);
+    await store.saved();
+    await settle();
+    expect(database.calls.filter((call) => call.startsWith("keep"))).toEqual(["keep P-b"]);
+  });
+
+  it("gets a programme back that is taken off the tracker", async () => {
+    const { store } = pretend([programme("a")], [before("a")]);
+    await store.open();
+    expect(names(store.state())).toEqual([]);
+    store.remove("a");
+    await store.saved();
+    await settle();
+    expect(stages(store.state())).toEqual([]);
+    expect(names(store.state())).toEqual(["P-a"]);
+  });
+
+  it("throws them all away at once, and leaves the tracker as it is", async () => {
+    const { database, store } = pretend([programme("a", "applied")], [before("b"), before("c")]);
+    await store.open();
+    store.discard();
+    expect(names(store.state())).toEqual([]);
+    await store.saved();
+    expect(database.earlier).toEqual([]);
+    expect(stages(store.state())).toEqual(["a:applied"]);
+  });
+
+  it("says so when that wasn't saved, and shows them again", async () => {
+    const { database, store } = pretend([], [before("b")]);
+    await store.open();
+    database.failSave = true;
+    store.discard();
+    await store.saved();
+    await settle();
+    expect(store.state().unsaved).toBe(true);
+    expect(names(store.state())).toEqual(["P-b"]);
+    store.keep(store.state().earlier[0]);
+    await store.saved();
+    await settle();
+    expect(store.state().unsaved).toBe(true);
+    expect(store.state().keeping).toEqual([]);
+    expect(names(store.state())).toEqual(["P-b"]);
   });
 });

@@ -16,7 +16,7 @@ import type { Backend } from "../backend";
 import { allCards, type Batch, type Card, type CardProgramme, type CardsResult, withReaction, withReason } from "../cards";
 import type { Analysis, ChatMessage, Conversation, GuideResult, Point, Practical, Preferences, Progress, Route, Student } from "../guide";
 import type { Language } from "../i18n";
-import { moveTo, readTracked, takeOff, type Tracked } from "../tracker";
+import { type EarlierRow, moveTo, readEarlier, readTracked, takeOff, type Tracked } from "../tracker";
 
 const pause = (milliseconds: number) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 const now = () => new Date().toISOString();
@@ -26,7 +26,7 @@ const SCRIPT: Record<Language, { welcome: string; second: string; offer: string;
     welcome:
       "Welkom op de demopagina. Ik ben een nepversie met een paar vaste zinnen: ik lees niet echt wat je typt. Zo kun je de schermen bekijken zonder dat het iets kost. De echte AI van Impact Connect vraagt veel langer door, tot er een goed beeld van je is.\n\nWelk moment in je studie of bijbaan gaf je het laatst energie?",
     second:
-      "Dat is een duidelijk beeld: je noemt het zelf al concreet.\n\nNog even praktisch: hoeveel uur per week heb je naast je studie, en moet het betaald zijn?",
+      "Dat is een duidelijk beeld: je noemt het zelf al concreet.\n\nNog een paar praktische dingen, kort:\n- Hoeveel uur per week heb je naast je studie, en wanneer (tijdens het jaar, in de zomer, na je studie)?\n- Moet het betaald zijn, of is onbetaald ook goed?\n- In welke taal kun je werken: Nederlands, Engels of allebei?\n- Is overal in Nederland goed, of zit je vast aan één plek? En is het buitenland een optie?",
     present:
       "Dit is de samenvatting van de demo: alleen wat je in je eerste antwoorden typte. Het echte gesprek bouwt een veel voller beeld op. Je vertelde over een moment dat je energie gaf, en je gaf aan hoeveel tijd je hebt. Een keuze voor een sector heb ik niet opgeschreven. Dat zou verder gaan dan wat je nu weet.\n\nHieronder staan de punten, elk naast jouw eigen woorden. Op het volgende scherm kun je alles aanpassen.",
     offer: "In deze demo stop ik hier al. In het echte gesprek gaat het nu pas de diepte in, en komt de samenvatting pas als er een goed beeld van je is.\n\nWil je de samenvatting van de demo nu zien, of wil je eerst nog iets vertellen?",
@@ -39,7 +39,7 @@ const SCRIPT: Record<Language, { welcome: string; second: string; offer: string;
     welcome:
       "Welcome to the demo page. I'm a pretend version with a few fixed lines: I don't really read what you type. This way you can look at the screens without it costing anything. The real AI of Impact Connect keeps asking much longer, until it has a good picture of you.\n\nWhich moment in your studies or side job last gave you energy?",
     second:
-      "That's a clear picture: you already put it concretely yourself.\n\nOne practical thing: how many hours a week do you have next to your studies, and does it have to be paid?",
+      "That's a clear picture: you already put it concretely yourself.\n\nA few quick practical things:\n- How many hours a week do you have next to your studies, and when (during the year, in summer, after graduating)?\n- Does it have to be paid, or is unpaid fine?\n- Which languages can you work in: Dutch, English or both?\n- Is anywhere in the Netherlands fine, or are you tied to one place? And is abroad an option?",
     present:
       "This is the demo's summary: only what you typed in your first answers. The real conversation builds a much fuller picture. You told me about a moment that gave you energy, and how much time you have. I haven't written down a choice of sector. That would go further than what you know now.\n\nThe points are below, each next to your own words. On the next screen you can change anything.",
     offer: "In this demo I stop here already. The real conversation only now starts to go deeper, and the summary comes once there is a good picture of you.\n\nDo you want to see the demo's summary now, or would you like to tell more first?",
@@ -259,6 +259,8 @@ export function fakeBackend(): Backend {
   let messages: ChatMessage[] = [];
   let analysis: Analysis | null = null;
   let batch: Batch | null = null;
+  // The cards of conversations that were closed with "Start over", the newest first.
+  let earlier: EarlierRow[] = [];
   // The pretend tracker. It starts empty, like a real student's, and follows the likes.
   let tracked: Tracked[] = [];
   let alumni = PRETEND_ALUMNI;
@@ -266,6 +268,12 @@ export function fakeBackend(): Backend {
   const id = (kind: string) => `demo-${kind}-${++count}`;
   const lines = () => SCRIPT[conversation?.language ?? "nl"];
   const said = () => messages.filter((message) => message.role === "student");
+
+  function putOnTracker(programme: NonNullable<EarlierRow["programme"]>) {
+    if (tracked.some((item) => item.programmeId === programme.id)) return;
+    const item = readTracked({ id: `demo-tracked-${programme.id}`, stage: "saved", programme }, now().slice(0, 10));
+    if (item) tracked = [...tracked, item];
+  }
 
   // Writes the guide's message word by word, like the real one.
   async function write(text: string, onProgress?: (progress: Progress) => void, startOver = false): Promise<void> {
@@ -323,6 +331,11 @@ export function fakeBackend(): Backend {
   async function ask(body: Record<string, unknown>, onProgress?: (progress: Progress) => void): Promise<GuideResult> {
     await pause(300);
     if (body.action === "start") {
+      if (batch && conversation) {
+        const closed = conversation.id;
+        const cards = allCards(batch).map(({ id, reaction, programme }) => ({ id, conversation_id: closed, reaction, programme }));
+        earlier = [...cards, ...earlier];
+      }
       conversation = {
         id: id("conversation"),
         route: body.route as Route,
@@ -473,12 +486,9 @@ export function fakeBackend(): Backend {
       const card = batch ? allCards(batch).find((one) => one.id === cardId) : undefined;
       if (!batch || !card) return { ok: false, code: "not_found" };
       batch = withReaction(batch, cardId, reaction);
-      const rowId = `demo-tracked-${card.programme.id}`;
-      if (reaction === "like" && !tracked.some((item) => item.id === rowId)) {
-        const item = readTracked({ id: rowId, stage: "saved", programme: card.programme }, now().slice(0, 10));
-        if (item) tracked = [...tracked, item];
-      } else if (reaction !== "like" && card.reaction === "like") {
-        tracked = tracked.filter((item) => item.id !== rowId || item.stage !== "saved");
+      if (reaction === "like") putOnTracker(card.programme);
+      else if (card.reaction === "like") {
+        tracked = tracked.filter((item) => item.programmeId !== card.programme.id || item.stage !== "saved");
       }
       return { ok: true };
     },
@@ -517,6 +527,18 @@ export function fakeBackend(): Backend {
     },
     removeTracked: async (rowId) => {
       tracked = takeOff(tracked, rowId);
+    },
+    loadEarlier: async () => readEarlier(earlier, now().slice(0, 10)),
+    keepEarlier: async (item) => {
+      await pause(400);
+      const row = earlier.find((one) => one.id === item.cardId);
+      if (!row?.programme) throw new Error("not_found");
+      earlier = earlier.map((one) => (one.id === item.cardId ? { ...one, reaction: "like" } : one));
+      putOnTracker(row.programme);
+    },
+    discardEarlier: async () => {
+      await pause(200);
+      earlier = [];
     },
   };
 

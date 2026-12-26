@@ -1,14 +1,14 @@
 // What the website reads straight from the database. The database's own security rules decide
-// what comes back: a student only ever gets their own rows. The website writes four things
-// here: the consent, the language, the two privacy choices, and what the student does on the
-// tracker (moving a programme to another stage, taking it off). Everything else is written by
-// the server functions.
+// what comes back: a student only ever gets their own rows. The website writes five things
+// here: the consent, the language, the two privacy choices, what the student does on the
+// tracker (moving a programme to another stage, taking it off), and throwing away the
+// recommendations of earlier conversations. Everything else is written by the server functions.
 
 import type { Analysis, ChatMessage, Conversation, Student } from "./guide";
 import type { Language } from "./i18n";
 import type { PrivacyChoices } from "./privacy";
 import { getSupabase } from "./supabase";
-import { readTracked, type Stage, type Tracked, type TrackedRow } from "./tracker";
+import { type Earlier, type EarlierRow, readEarlier, readTracked, type Stage, type Tracked, type TrackedRow } from "./tracker";
 
 export type Loaded = {
   student: Student | null;
@@ -83,12 +83,15 @@ export async function saveLanguage(userId: string, language: Language): Promise<
   await getSupabase().from("students").update({ language }).eq("id", userId);
 }
 
+// What the tracker page shows of a programme.
+const PROGRAMME = "programme:programmes(id, name, host, type, url, deadline_status, next_deadline, logo:programme_logos(path))";
+
 // The programmes on the student's tracker, in the order they were saved. A like on a
 // recommendation card puts a programme there: the database does that itself.
 export async function loadTracker(userId: string): Promise<Tracked[]> {
   const { data, error } = await getSupabase()
     .from("shortlist")
-    .select("id, stage, programme:programmes(name, host, type, url, deadline_status, next_deadline, logo:programme_logos(path))")
+    .select(`id, stage, ${PROGRAMME}`)
     // Staff may read every tracker. On this screen everyone sees only their own.
     .eq("student_id", userId)
     .order("added_at")
@@ -109,5 +112,32 @@ export async function moveTracked(id: string, stage: Stage): Promise<void> {
 // Takes a programme off the student's own tracker. The like on its card stays as it is.
 export async function removeTracked(id: string): Promise<void> {
   const { error } = await getSupabase().from("shortlist").delete().eq("id", id);
+  if (error) throw error;
+}
+
+// The programmes on the cards of the student's earlier conversations: the ones that were closed
+// with "Start over". The newest come first.
+export async function loadEarlier(userId: string): Promise<Earlier[]> {
+  const { data, error } = await getSupabase()
+    .from("recommendations")
+    .select(`id, conversation_id, reaction, ${PROGRAMME}, conversations!inner(ended_at)`)
+    .eq("student_id", userId)
+    .not("conversations.ended_at", "is", null)
+    .order("created_at", { ascending: false })
+    .order("position");
+  if (error) throw error;
+  const today = new Date().toISOString().slice(0, 10);
+  return readEarlier((data ?? []) as unknown as EarlierRow[], today);
+}
+
+// Throws the cards of the student's earlier conversations away, for good. The tracker and the
+// open conversation stay as they are: the database lets nothing else go
+// (supabase/migrations/20261226160706_throw_away_earlier_recommendations.sql).
+export async function discardEarlier(userId: string): Promise<void> {
+  const supabase = getSupabase();
+  const closed = await supabase.from("conversations").select("id").eq("student_id", userId).not("ended_at", "is", null);
+  if (closed.error) throw closed.error;
+  const ids = (closed.data as { id: string }[]).map((conversation) => conversation.id);
+  const { error } = await supabase.from("recommendations").delete().eq("student_id", userId).in("conversation_id", ids);
   if (error) throw error;
 }

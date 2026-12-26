@@ -249,9 +249,16 @@ export function groupPoints(points: Point[]): { category: Category; points: Poin
 
 // The guide ends most messages with a question. The screen shows it in bold, every time, so it is
 // easy to find again: the question sentences at the end of the last paragraph, whether they stand
-// on their own line or not. A message that doesn't end with a question stays as it is.
+// on their own line or not. When the message ends with a list of questions (the practical points),
+// the whole list is bold and not only its last line. A message that doesn't end with a question
+// stays as it is.
 export function splitQuestion(text: string): { before: string; question: string | null } {
   if (!text.trimEnd().endsWith("?")) return { before: text, question: null };
+  const list = /(?:^|\n)((?:[-•*] [^\n]*(?:\n|$))+)$/.exec(text.trimEnd());
+  if (list) {
+    const from = text.trimEnd().length - list[1].length;
+    return { before: text.slice(0, from), question: text.slice(from) };
+  }
   const paragraph = text.lastIndexOf("\n\n");
   let start = paragraph === -1 ? 0 : paragraph + 2;
   // The question starts after the last sentence of the paragraph that is not a question.

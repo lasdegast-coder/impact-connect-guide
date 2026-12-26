@@ -1,4 +1,4 @@
-import { type PointerEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import { type PointerEvent, type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
 import { type Alumnus, alumniIn, FIELD_TEXTS, fieldsWithAlumni, withRequest } from "../alumni";
 import {
   aboutText,
@@ -69,11 +69,17 @@ export function Cards({
   guide,
   onTalk,
   onTracker,
+  answers,
+  onShown,
 }: {
   language: Language;
   guide: Guide;
   onTalk: () => void;
   onTracker: () => void;
+  // Answers are sent one after the other, so a change of mind never arrives before the first
+  // answer. The step bar waits for them too, before it opens the tracker.
+  answers: RefObject<Promise<void>>;
+  onShown: (shown: boolean) => void; // whether there are cards on the screen
 }) {
   const [state, setState] = useState<State>({ status: "loading" });
   const [more, setMore] = useState<More>({ status: "idle" });
@@ -94,8 +100,6 @@ export function Cards({
   const [lookingAt, setLookingAt] = useState<{ card: Card; field: string } | null>(null); // the open alumni window
   const [me, setMe] = useState<AboutMe>({ name: "", study: "" });
   const heading = useFocusOnMount<HTMLHeadingElement>();
-  // Answers are sent one after the other, so a change of mind never arrives before the first answer.
-  const sending = useRef<Promise<void>>(Promise.resolve());
 
   // Shows the cards as the server holds them: the deck at the first card without an answer, or
   // the shortlist when every card has one.
@@ -143,6 +147,10 @@ export function Cards({
   const all = batch ? allCards(batch) : [];
   const empty = batch !== null && all.length === 0;
   const shown = batch !== null && !empty && !searching; // the cards are on the screen
+  useEffect(() => {
+    onShown(shown);
+    return () => onShown(false);
+  }, [shown, onShown]);
   const inDeck = shown && view === "deck" && batch.cards.length > 0;
   const listed = shown && !inDeck;
   const liked = all.filter((card) => card.reaction === "like").length;
@@ -180,7 +188,7 @@ export function Cards({
   const answer = (card: Card, reaction: Reaction | null, deckIndex?: number) => {
     setUnsaved(null);
     change(card.id, reaction);
-    sending.current = sending.current.then(async () => {
+    answers.current = answers.current.then(async () => {
       const result = await guide.react(card.id, reaction).catch(() => ({ ok: false as const }));
       if (result.ok) return;
       const saved = await guide.recommend().catch(() => ({ ok: false as const }));
@@ -212,7 +220,7 @@ export function Cards({
         document.querySelector<HTMLElement>(`.rec-passed [data-reason-edit="${card.id}"]`);
       button?.focus();
     });
-    sending.current = sending.current.then(async () => {
+    answers.current = answers.current.then(async () => {
       const result = await guide.reason(card.id, reason).catch(() => ({ ok: false as const, code: "connection" }));
       if (result.ok) return;
       setState((now) => (now.status === "ready" ? { ...now, batch: withReason(now.batch, card.id, before) } : now));
@@ -263,7 +271,7 @@ export function Cards({
     setReasonOpen(null);
     setSaid(""); // what was said about the last card is over
     toTop();
-    void sending.current
+    void answers.current
       .then(() => guide.more())
       .catch(() => ({ ok: false as const, code: "failed" }))
       .then(async (result) => {
@@ -285,7 +293,7 @@ export function Cards({
 
   // "I'm satisfied": on to the tracker, after the answers that are still on their way, so every
   // like is there when the tracker opens.
-  const toTracker = () => void sending.current.then(onTracker);
+  const toTracker = () => void answers.current.then(onTracker);
 
   const analysisButton = (
     <button type="button" className={empty ? "primary" : "secondary"} disabled={guide.state.busy} onClick={() => void guide.open("analysis")}>
@@ -295,7 +303,8 @@ export function Cards({
 
   return (
     <>
-      <section className="rec-head" aria-busy={searching}>
+      {/* While the search runs, what it does stands in a box, so it reads easily. */}
+      <section className={searching ? "rec-head waiting" : "rec-head"} aria-busy={searching}>
         <h2 ref={heading} tabIndex={-1}>
           {t(language, title)}
         </h2>
@@ -440,7 +449,7 @@ export function Cards({
 
 // How long a card takes to leave the screen after an answer, in milliseconds. The same time is
 // in styles.css (.deck-card).
-const LEAVE_TIME = 220;
+export const LEAVE_TIME = 220;
 
 // One card at a time, with a thumb down and a thumb up. The card can also be dragged sideways
 // (with a finger or the mouse), and the arrow keys do the same as the thumbs.
